@@ -1,0 +1,270 @@
+{
+ "fonte": "Poly Haven CC0 1.0 https://polyhaven.com/license",
+ "resolucao": "4k",
+ "sets": [
+  {
+   "slug": "cobblestone_square",
+   "uso": "Cidade Central - praca",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "medieval_blocks_06",
+   "uso": "Cidade Central - casas",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "castle_brick_01",
+   "uso": "Castelo",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "forest_ground_04",
+   "uso": "Floresta Antiga",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "forest_floor",
+   "uso": "Floresta profunda",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "mossy_cobblestone",
+   "uso": "Pântano Verde",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "stone_tiles",
+   "uso": "Templo",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "rocky_trail",
+   "uso": "Montanhas",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "stony_dirt_path",
+   "uso": "Estradas",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "dirt_floor",
+   "uso": "Vilas",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "gravel_floor_04",
+   "uso": "Pedreira",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "dry_ground_rocks",
+   "uso": "Deserto Dourado",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "red_laterite_soil_stones",
+   "uso": "Terras Vermelhas",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "cracked_red_ground",
+   "uso": "Vulcão da Miragem",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "rock_wall_05",
+   "uso": "Caverna",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "stone_wall",
+   "uso": "Muralhas",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "medieval_wood",
+   "uso": "Interiores - madeira",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "wood_planks_dirt",
+   "uso": "Porto da Névoa",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "burned_ground_01",
+   "uso": "Ruínas",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "coral_ground_02",
+   "uso": "Praia",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "coast_land_rocks_01",
+   "uso": "Costa",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "mossy_sandstone",
+   "uso": "Masmorra",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "sandstone_cracks",
+   "uso": "Deserto profundo",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "red_slate_roof_tiles_01",
+   "uso": "Telhados",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  }
+ ]
+}
