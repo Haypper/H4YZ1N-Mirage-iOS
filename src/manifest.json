@@ -1,0 +1,10 @@
+[
+  "src/engine/three-r128.js",
+  "src/assets/assets.js",
+  "src/world/world.js",
+  "src/ui/ui-core.js",
+  "src/player/player-combat-creatures.js",
+  "src/engine/engine3d.js",
+  "src/systems/mmo-systems.js",
+  "src/multiplayer/client-ws.js"
+]

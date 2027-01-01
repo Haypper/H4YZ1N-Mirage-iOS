@@ -1,0 +1,8 @@
+function log(s){logs.unshift(s);logs=logs.slice(0,4);$('log').innerHTML=logs.join('<br>');}
+function save(){try{const s={...P};if(inside&&outsidePos){s.x=outsidePos.x;s.y=outsidePos.y;}localStorage.setItem('h4miragem2',JSON.stringify(s));}catch(e){}}
+let AC;function beep(f,d=.08,type='square',v=.04){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d);}catch(e){}}
+function questText(){return ['Missão: fale com a Anciã Luma na praça (E).',`Missão: derrote slimes ${Math.min(P.kills,8)}/8. Volte à Anciã.`,`Missão: derrote o Dragão da Miragem no Vulcão ao nordeste.`,'🏆 Você salvou os Reinos da Miragem! Continue explorando.'][P.quest];}
+function hud(){$('hp').style.width=Math.max(0,P.hp/P.maxhp*100)+'%';$('mp').style.width=Math.max(0,P.mp/P.maxmp*100)+'%';$('xp').style.width=(P.xp/(P.lv*100)*100)+'%';$('gold').textContent=P.gold;$('pot').textContent=P.pot;$('name').textContent=`H4 · Nv ${P.lv} · ⚔ ${P.dmg}`;$('quest').textContent=questText();$('area').textContent=areaName(P.x,P.y);}
+function panel(html){const p=$('panel');p.innerHTML=html+'<br><button onclick="closePanel()">Fechar</button>';p.style.display='block';}
+window.closePanel=()=>$('panel').style.display='none';
+window.buy=(what,cost)=>{if(P.gold<cost){log('Ouro insuficiente.');return;}P.gold-=cost;if(what==='sword')P.dmg+=8;if(what==='armor'){P.maxhp+=30;P.hp+=30;}if(what==='pot')P.pot+=3;beep(880,.15,'triangle');log('Compra feita!');hud();save();interact(true);};
