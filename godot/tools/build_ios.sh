@@ -9,12 +9,12 @@ cd "$(dirname "$0")/.."   # raiz do projeto Godot (godot/)
 
 GODOT_VER="4.3-stable"
 WORK="$(mktemp -d)"
-echo "== Godot $GODOT_VER + export templates =="
-curl -fL --retry 3 -o "$WORK/godot.zip" \
+echo "::notice::ETAPA Godot $GODOT_VER + export templates =="
+curl -fL -sS --retry 5 --retry-all-errors --retry-delay 5 -o "$WORK/godot.zip" \
   "https://github.com/godotengine/godot/releases/download/$GODOT_VER/Godot_v${GODOT_VER}_macos.universal.zip"
 unzip -q "$WORK/godot.zip" -d "$WORK"
 GODOT="$WORK/Godot.app/Contents/MacOS/Godot"
-curl -fL --retry 3 -o "$WORK/templates.tpz" \
+curl -fL -sS --retry 5 --retry-all-errors --retry-delay 5 -o "$WORK/templates.tpz" \
   "https://github.com/godotengine/godot/releases/download/$GODOT_VER/Godot_v${GODOT_VER}_export_templates.tpz"
 TPL_DIR="$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
 mkdir -p "$TPL_DIR"
@@ -24,7 +24,7 @@ cp "$WORK/tpz/templates/"* "$TPL_DIR/" 2>/dev/null || cp "$WORK/tpz/"* "$TPL_DIR
 ls "$TPL_DIR"
 
 cp -f ../iOS/AppIcon1024.png icon.png 2>/dev/null || true
-echo "== importar + exportar projeto Xcode =="
+echo "::notice::ETAPA importar + exportar projeto Xcode =="
 "$GODOT" --headless --path . --import || true
 rm -rf ../build-ios && mkdir -p ../build-ios
 df -h . | tail -1; du -sh assets
@@ -42,7 +42,7 @@ test -n "$XCODEPROJ"
 SCHEME="$(basename "$XCODEPROJ" .xcodeproj)"
 echo "projeto: $XCODEPROJ  scheme: $SCHEME"
 
-echo "== xcodebuild iphoneos sem assinatura =="
+echo "::notice::ETAPA xcodebuild iphoneos sem assinatura =="
 xcodebuild -project "$XCODEPROJ" -scheme "$SCHEME" -configuration Release \
   -sdk iphoneos -destination 'generic/platform=iOS' \
   -derivedDataPath ../build-ios/derived build \
@@ -51,11 +51,11 @@ APP="$(find ../build-ios/derived -name '*.app' -path '*Release-iphoneos*' | head
 test -n "$APP"
 echo "app: $APP"
 
-echo "== empacotar IPA =="
+echo "::notice::ETAPA empacotar IPA =="
 rm -rf ../build-ios/Payload ../build-ios/H4Miragem-Godot-iOS-unsigned.ipa
 mkdir -p ../build-ios/Payload
 cp -R "$APP" ../build-ios/Payload/H4Miragem.app
-echo "== assets reais (Poly Haven CC0 4K) dentro do .app =="
+echo "::notice::ETAPA assets reais (Poly Haven CC0 4K) dentro do .app =="
 python3 tools/download_assets.py --min-gb 1.0
 mkdir -p ../build-ios/Payload/H4Miragem.app/assets
 mv assets/texturas-4k ../build-ios/Payload/H4Miragem.app/assets/
