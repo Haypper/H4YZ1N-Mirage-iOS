@@ -69,6 +69,10 @@ var facing := Vector2(0, 1)
 var portal_armado := true
 var ultimo_tile := Vector2i(-1, -1)
 var cur_bioma := -1
+var cur_regiao := ""
+var log_vistos := {}  # msg -> ticks (anti-spam do chat)
+var andando := false
+var tint_casa: Array = []  # overlays de cor por lote de casa
 
 # HP/MP/nivel/XP/ouro/kills: sis.jogador (autoritativo, nao duplicar aqui)
 var swing_t := 0.0
@@ -167,7 +171,9 @@ func _gerar_tiles() -> void:
 	for b in MapaScript.BIOMA_COR.size():
 		var variantes: Array = []
 		for v in 4:
-			variantes.append(_tile_img(b, v))
+			var t := _tile_img(b, v)
+			t.convert(Image.FORMAT_RGBA8)
+			variantes.append(t)
 		tile_imgs[b] = variantes
 
 func _tile_img(b: int, v: int) -> Image:
@@ -433,7 +439,7 @@ func _carregar_assets_pixel() -> void:
 			if img:
 				if img.get_width() != TILE_TEX or img.get_height() != TILE_TEX:
 					img.resize(TILE_TEX, TILE_TEX, Image.INTERPOLATE_NEAREST)
-				img.convert(Image.FORMAT_RGB8)
+				img.convert(Image.FORMAT_RGBA8)
 				if TILE_TINT.has(b):
 					_escurecer(img, float(TILE_TINT[b]))
 				imgs.append(img)
@@ -509,6 +515,7 @@ func _build_world() -> void:
 	layer.add_child(tela)
 	_colocar_npcs()
 	_povoar_hunts()
+	_povoar_arredores_capital()
 
 func _colocar_npcs() -> void:
 	# NPCs de trade/quest do sistemas1024, nas 7 cidades do mapa.
@@ -550,17 +557,40 @@ func _povoar_hunts() -> void:
 			for id in ids:
 				sis.spawn_monstro(String(id), _pos_spawn_hunt(h), int(h[3]))
 			continue
-		var qtd := 8
+		var qtd := 14 if int(h[3]) == 7 else 10
 		for i in qtd:
 			sis.spawn_monstro(String(ids[i % ids.size()]),
 				_pos_spawn_hunt(h), int(h[3]))
+
+func _povoar_arredores_capital() -> void:
+	# Quest inicial (Peles pra Capital): alcateias logo fora dos 4 portoes,
+	# a ~15 tiles da muralha — sair da Capital e ja ver lobo perseguindo.
+	# v10.0.0: hunt mais perto ficava a ~100 tiles, Felipe andou 60s sem ver monstro.
+	var centros := [Vector2(512, 578), Vector2(578, 512),
+		Vector2(446, 512), Vector2(512, 446),
+		Vector2(560, 560), Vector2(464, 560)]
+	for ci in centros.size():
+		var centro: Vector2 = centros[ci]
+		var qtd_pack := 4 if ci == 0 else 3  # sul e a quest; resto leve
+		for i in qtd_pack:
+			var id := "lobo" if i < qtd_pack - 1 or ci == 0 else "aranha"
+			for tentativa in 30:
+				var ang := rng.randf_range(0.0, TAU)
+				var dist := rng.randf_range(4.0, 14.0)
+				var x := int(centro.x + cos(ang) * dist)
+				var y := int(centro.y + sin(ang) * dist)
+				if Vector2(x - 512, y - 512).length() < 54.0:
+					continue  # nunca dentro da muralha
+				if mapa.andavel(x, y, 7):
+					sis.spawn_monstro(id, Vector2(x + 0.5, y + 0.5), 7)
+					break
 
 func _pos_spawn_hunt
 (h: Array) -> Vector2:
 	var z := int(h[3])
 	for tentativa in 40:
 		var ang := rng.randf_range(0.0, TAU)
-		var dist := rng.randf_range(4.0, float(h[4]) * 0.8)
+		var dist := 3.0 + sqrt(rng.randf()) * float(h[4]) * 0.75
 		var x := int(h[1]) + int(cos(ang) * dist)
 		var y := int(h[2]) + int(sin(ang) * dist)
 		if mapa.andavel(x, y, z):
@@ -599,7 +629,7 @@ func _atualizar_chunks(force := false) -> void:
 
 func _assar_chunk(cx: int, cy: int, z: int) -> ImageTexture:
 	var img := Image.create(CHUNK_TILES * TILE_TEX, CHUNK_TILES * TILE_TEX,
-		false, Image.FORMAT_RGB8)
+		false, Image.FORMAT_RGBA8)
 	for ty in CHUNK_TILES:
 		for tx in CHUNK_TILES:
 			var wx := cx * CHUNK_TILES + tx
@@ -611,6 +641,21 @@ func _assar_chunk(cx: int, cy: int, z: int) -> ImageTexture:
 			var tile: Image = tile_imgs[b][variante]
 			img.blit_rect(tile, Rect2i(0, 0, TILE_TEX, TILE_TEX),
 				Vector2i(tx * TILE_TEX, ty * TILE_TEX))
+			if b == MapaScript.T_TELHADO or b == MapaScript.T_PAREDE:
+				# cor da casa varia por lote (telhado vermelho/marrom/azul/verde)
+				if tint_casa.is_empty():
+					for cor in [Color(0.75, 0.25, 0.15, 0.38),
+							Color(0.45, 0.28, 0.14, 0.38),
+							Color(0.20, 0.35, 0.70, 0.34),
+							Color(0.20, 0.50, 0.30, 0.34)]:
+						var ov := Image.create(TILE_TEX, TILE_TEX, false,
+							Image.FORMAT_RGBA8)
+						ov.fill(cor)
+						tint_casa.append(ov)
+				var lote := int(abs((wx / 9) * 31 + (wy / 8) * 57)) % 4
+				img.blend_rect(tint_casa[lote],
+					Rect2i(0, 0, TILE_TEX, TILE_TEX),
+					Vector2i(tx * TILE_TEX, ty * TILE_TEX))
 	return ImageTexture.create_from_image(img)
 
 func _atualizar_grade_animada() -> void:
@@ -665,6 +710,7 @@ func _desenhar_mundo(c: Control) -> void:
 			else Color(1.0, 0.80, 0.25, 0.12 + fase * 0.22)
 		c.draw_rect(Rect2(pos + Vector2(tile_px * 0.18, tile_px * (0.25 + fase * 0.4)),
 			Vector2(tile_px * 0.64, 3.0)), cor)
+	_desenhar_decor(c)
 	if andar == 7:
 		_desenhar_praca(c)
 	# entidades ordenadas por y (profundidade top-down)
@@ -749,22 +795,140 @@ func _desenhar_mundo(c: Control) -> void:
 		c.draw_texture_rect(glow_tex, Rect2(centro - Vector2(190, 190),
 			Vector2(380, 380)), false, Color(1, 1, 1, 0.5))
 
+func _hash_tile(x: int, y: int, sal: int) -> float:
+	var h := x * 374761393 + y * 668265263 + sal * 974634211
+	h = (h ^ (h >> 13)) * 1274126177
+	h = h ^ (h >> 16)
+	return float(h & 0xffff) / 65535.0
+
+func _desenhar_decor(c: Control) -> void:
+	# Variedade no chao: flores, tufos, pedras, arbustos, cogumelos —
+	# deterministico por tile, so nos tiles visiveis (barato, 60 FPS).
+	var vp := c.size
+	var rx := int(vp.x / tile_px * 0.5) + 2
+	var ry := int(vp.y / tile_px * 0.5) + 2
+	var cx := int(cam.x); var cy := int(cam.y)
+	for y in range(cy - ry, cy + ry + 1):
+		for x in range(cx - rx, cx + rx + 1):
+			var b: int = mapa.bioma_em(x, y, andar)
+			if b not in [1, 2, 4, 5, 7, 3, 6, 8, 13]:
+				continue
+			var h := _hash_tile(x, y, andar * 17 + 5)
+			if h > 0.20:
+				continue
+			var pos := _tela_pos(Vector2(x, y)) + Vector2(
+				_hash_tile(x, y, 91) * tile_px * 0.7 + 4.0,
+				_hash_tile(x, y, 97) * tile_px * 0.7 + 6.0)
+			match int(h * 100.0) % 5:
+				0:  # flor
+					if b in [1, 2, 7]:
+						var cor: Color = [Color(1, 0.55, 0.65), Color(1, 0.85, 0.3),
+							Color.WHITE, Color(0.75, 0.55, 1)][int(h * 997.0) % 4]
+						for p in 4:
+							c.draw_circle(pos + Vector2(cos(p * TAU / 4.0),
+								sin(p * TAU / 4.0)) * 3.2, 2.6, cor)
+						c.draw_circle(pos, 2.0, Color(1, 0.9, 0.35))
+				1:  # tufo de grama / junco
+					var cor2: Color = Color(0.22, 0.52, 0.24) if b != 3 \
+						else Color(0.62, 0.55, 0.30)
+					for p in 5:
+						c.draw_line(pos + Vector2(p * 2.4 - 5.0, 3.0),
+							pos + Vector2(p * 2.4 - 6.0, -6.0 - (p % 3) * 2.0),
+							cor2, 2.0)
+				2:  # pedra
+					c.draw_circle(pos + Vector2(0, 2), 5.5, Color(0, 0, 0, 0.22))
+					c.draw_circle(pos, 5.0, Color(0.55, 0.54, 0.52))
+					c.draw_circle(pos + Vector2(-1.5, -1.5), 3.0,
+						Color(0.72, 0.71, 0.68))
+				3:  # arbusto
+					if b in [1, 2, 4, 7]:
+						c.draw_circle(pos + Vector2(0, 3), 8.0,
+							Color(0, 0, 0, 0.22))
+						c.draw_circle(pos, 7.5, Color(0.16, 0.44, 0.20))
+						c.draw_circle(pos + Vector2(-4, -3), 5.0,
+							Color(0.24, 0.56, 0.26))
+						c.draw_circle(pos + Vector2(4, -2), 4.5,
+							Color(0.20, 0.50, 0.23))
+				4:  # cogumelo / cristalzinho / osso por bioma
+					if b == 8:
+						c.draw_circle(pos, 3.5, Color(0.62, 0.92, 1.0, 0.85))
+					elif b == 13:
+						c.draw_rect(Rect2(pos - Vector2(7, 3),
+							Vector2(14, 6)), Color(0.45, 0.30, 0.16))
+						c.draw_rect(Rect2(pos - Vector2(7, 3),
+							Vector2(14, 2)), Color(0.58, 0.40, 0.22))
+					else:
+						c.draw_rect(Rect2(pos + Vector2(-1.5, 0),
+							Vector2(3, 5)), Color(0.92, 0.88, 0.78))
+						c.draw_circle(pos, 4.5, Color(0.82, 0.28, 0.22))
+						c.draw_circle(pos + Vector2(-1.5, -1), 1.2, Color.WHITE)
+
 func _desenhar_praca(c: Control) -> void:
-	# fonte central da Capital (512,512) + postes
+	# fonte de verdade da Capital (512,512): borda de pedra, agua animada,
+	# pedestal + estatua, jatos; postes e canteiros em volta
 	var centro := _tela_pos(Vector2(512.5, 512.5))
-	if centro.x < -200 or centro.y < -200 or centro.x > c.size.x + 200 \
-			or centro.y > c.size.y + 200:
+	if centro.x < -260 or centro.y < -260 or centro.x > c.size.x + 260 \
+			or centro.y > c.size.y + 260:
 		return
-	c.draw_circle(centro, tile_px * 1.55, Color(0.55, 0.53, 0.50))
-	c.draw_circle(centro, tile_px * 1.30, Color(0.16, 0.48, 0.95))
-	c.draw_circle(centro, tile_px * 0.42, Color(0.62, 0.60, 0.57))
-	c.draw_circle(centro + Vector2(0, -tile_px * 0.25), tile_px * 0.20,
-		Color(0.65, 0.86, 1.0))
+	var t := Time.get_ticks_msec() / 1000.0
+	# canteiros de flores nos 4 cantos da praca
+	for canto in [Vector2(-8, -8), Vector2(8, -8), Vector2(-8, 8), Vector2(8, 8)]:
+		var p := _tela_pos(Vector2(512.5, 512.5) + canto)
+		c.draw_rect(Rect2(p - Vector2(tile_px * 0.9, tile_px * 0.55),
+			Vector2(tile_px * 1.8, tile_px * 1.1)), Color(0.36, 0.26, 0.16))
+		for i in 9:
+			var fp := p + Vector2((i % 3 - 1) * tile_px * 0.5,
+				(i / 3 - 1) * tile_px * 0.32)
+			c.draw_circle(fp, 4.5, Color(0.20, 0.52, 0.24))
+			c.draw_circle(fp + Vector2(0, -3), 2.6,
+				[Color(1, 0.5, 0.6), Color(1, 0.85, 0.3),
+				Color(0.8, 0.55, 1)][i % 3])
+	# borda + agua
+	c.draw_circle(centro + Vector2(0, 6), tile_px * 1.72, Color(0, 0, 0, 0.25))
+	c.draw_circle(centro, tile_px * 1.70, Color(0.50, 0.48, 0.45))
+	for i in 16:  # pedras da borda
+		var ang := TAU * float(i) / 16.0
+		c.draw_circle(centro + Vector2(cos(ang), sin(ang)) * tile_px * 1.58,
+			tile_px * 0.17, Color(0.62, 0.60, 0.56) if i % 2 == 0
+			else Color(0.54, 0.52, 0.49))
+	c.draw_circle(centro, tile_px * 1.38, Color(0.13, 0.42, 0.88))
+	for i in 7:  # ondinhas animadas
+		var fase := sin(t * 2.2 + float(i) * 1.7) * 0.5 + 0.5
+		var rp := centro + Vector2(cos(i * 2.4), sin(i * 2.4)) * tile_px \
+			* (0.55 + fase * 0.55)
+		c.draw_arc(rp, 6.0 + fase * 9.0, 0, TAU, 18,
+			Color(0.65, 0.86, 1.0, 0.35 + fase * 0.3), 2.0)
+	# pedestal + estatua
+	c.draw_circle(centro, tile_px * 0.46, Color(0.58, 0.56, 0.53))
+	c.draw_circle(centro, tile_px * 0.34, Color(0.66, 0.64, 0.60))
+	c.draw_rect(Rect2(centro + Vector2(-5, -tile_px * 0.95),
+		Vector2(10, tile_px * 0.75)), Color(0.72, 0.70, 0.66))
+	c.draw_circle(centro + Vector2(0, -tile_px * 1.08), 8.0,
+		Color(0.78, 0.76, 0.72))
+	c.draw_arc(centro + Vector2(-13, -tile_px * 0.72), 13.0, PI * 0.9,
+		PI * 1.9, 12, Color(0.72, 0.70, 0.66), 5.0)  # asa esq
+	c.draw_arc(centro + Vector2(13, -tile_px * 0.72), 13.0, PI * 1.1,
+		PI * 2.1, 12, Color(0.72, 0.70, 0.66), 5.0)  # asa dir
+	# jatos de agua da estatua pra bacia
+	for i in 6:
+		var ang := TAU * float(i) / 6.0 + 0.4
+		var queda := centro + Vector2(cos(ang), sin(ang) * 0.8) * tile_px * 1.05
+		var topo := centro + Vector2(0, -tile_px * 0.95)
+		var meio := (topo + queda) * 0.5 + Vector2(0, -tile_px * 0.35)
+		var pts := PackedVector2Array()
+		for j in 9:
+			var f := float(j) / 8.0
+			pts.append(topo.lerp(meio, f).lerp(meio.lerp(queda, f), f))
+		c.draw_polyline(pts, Color(0.70, 0.88, 1.0, 0.75), 2.5)
+		c.draw_circle(queda, 3.0 + sin(t * 6.0 + i) * 1.2,
+			Color(0.85, 0.94, 1.0, 0.8))
+	# postes
 	for i in 8:
 		var ang := TAU * float(i) / 8.0
 		var p := _tela_pos(Vector2(512.5, 512.5) + Vector2(cos(ang), sin(ang)) * 6.0)
 		c.draw_rect(Rect2(p + Vector2(-2, -22), Vector2(4, 24)), Color(0.36, 0.23, 0.13))
-		c.draw_circle(p + Vector2(0, -26), 7.0, Color(1.0, 0.82, 0.42))
+		c.draw_circle(p + Vector2(0, -26), 8.5, Color(1.0, 0.82, 0.42, 0.35))
+		c.draw_circle(p + Vector2(0, -26), 5.5, Color(1.0, 0.88, 0.52))
 
 func _desenhar_personagem(c: Control, pos: Vector2, tex: Texture2D, nome: String,
 		cor_nome: Color, fracao_hp: float, escala := 1.0,
@@ -775,7 +939,9 @@ func _desenhar_personagem(c: Control, pos: Vector2, tex: Texture2D, nome: String
 	var h := w if quadrado else tile_px * 1.26 * escala
 	# sombra
 	c.draw_circle(centro + Vector2(0, h * 0.34), w * 0.34, Color(0, 0, 0, 0.30))
-	c.draw_texture_rect(tex, Rect2(centro - Vector2(w * 0.5, h * 0.72),
+	# bob de andar: fase pela posicao (anda = balanca; parado = firme)
+	var bob := absf(sin((pos.x + pos.y) * 3.4)) * 3.5
+	c.draw_texture_rect(tex, Rect2(centro - Vector2(w * 0.5, h * 0.72 + bob),
 		Vector2(w, h)), false, tint)
 	var topo := centro - Vector2(80.0, h * 0.72 + 8.0)
 	c.draw_string_outline(fonte, topo, nome, HORIZONTAL_ALIGNMENT_CENTER,
@@ -941,6 +1107,13 @@ func _round(parent: Control, texto: String, ax: float, ay: float,
 	return p
 
 func _log(msg: String) -> void:
+	# anti-spam: mesma mensagem nao repete em 6s (NPC/regiao/magia nivel)
+	var agora := Time.get_ticks_msec()
+	if agora - int(log_vistos.get(msg, -999999)) < 6000:
+		return
+	log_vistos[msg] = agora
+	if log_vistos.size() > 80:
+		log_vistos.clear()
 	chat_log.append(msg)
 	while chat_log.size() > 3:
 		chat_log.remove_at(0)
@@ -1075,7 +1248,7 @@ func _checar_portal() -> void:
 	ultimo_tile = Vector2i(destino.x, destino.y)
 	chunk_centro = Vector3i(-99, -99, -99)
 	grade_tile = Vector2i(-99, -99)
-	cur_bioma = -1
+	cur_bioma = -1; cur_regiao = ""
 	_atualizar_chunks(true)
 	_atualizar_bioma(true)
 	_log("Voce %s para o andar z%d (%s)." % [
@@ -1083,14 +1256,26 @@ func _checar_portal() -> void:
 		MapaScript.BIOMA_NOME[maxi(cur_bioma, 0)]])
 	_save()
 
+func _regiao_de(b: int) -> String:
+	# agrupa tiles: rua/arvore/parede nao sao "regiao nova" (era o spam)
+	match b:
+		13, 16, 17, 12, 24:
+			return "Cidade"
+		27, 26, 22:
+			return ""  # estrada/ponte/arvore: mantem a regiao atual
+		_:
+			return MapaScript.BIOMA_NOME[b]
+
 func _atualizar_bioma(force := false) -> void:
 	var b: int = mapa.bioma_em(int(p_pos.x), int(p_pos.y), andar)
-	if b == cur_bioma and not force:
-		return
 	cur_bioma = b
+	var regiao := _regiao_de(b)
+	if regiao == "" or (regiao == cur_regiao and not force):
+		return
+	cur_regiao = regiao
 	var cidade: String = mapa.cidade_mais_perto(int(p_pos.x), int(p_pos.y)) if andar == 7 else ""
-	_log("Regiao: %s%s (z%d)" % [MapaScript.BIOMA_NOME[b],
-		" - " + cidade if cidade != "" else "", andar])
+	_log("Regiao: %s%s (z%d)" % [regiao,
+		" - " + cidade if cidade != "" and regiao != "Cidade" else "", andar])
 
 func _processar_eventos(eventos: Array) -> void:
 	for ev in eventos:
@@ -1118,7 +1303,7 @@ func _processar_eventos(eventos: Array) -> void:
 				andar = 7
 				p_pos = Vector2(MapaScript.SPAWN.x + 0.5,
 					MapaScript.SPAWN.z + 0.5)
-				cam = p_pos; cur_bioma = -1
+				cam = p_pos; cur_bioma = -1; cur_regiao = ""
 				chunk_centro = Vector3i(-99, -99, -99)
 				grade_tile = Vector2i(-99, -99)
 				sis.definir_posicao_jogador(p_pos, andar)
@@ -1398,7 +1583,7 @@ func _prova_se_pedido() -> void:
 		var p := pos_arg.split(",")
 		andar = clampi(int(p[2]), 0, 15)
 		p_pos = Vector2(float(p[0]) + 0.5, float(p[1]) + 0.5)
-		cam = p_pos; cur_bioma = -1
+		cam = p_pos; cur_bioma = -1; cur_regiao = ""
 		sis.definir_posicao_jogador(p_pos, andar)
 		chunk_centro = Vector3i(-99, -99, -99); grade_tile = Vector2i(-99, -99)
 		_atualizar_chunks(true); _atualizar_bioma(true)

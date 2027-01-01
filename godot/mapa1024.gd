@@ -71,7 +71,7 @@ const BIOMA_NOME := ["Agua", "Planicie da Capital", "Floresta", "Deserto",
 	"Escada (desce)", "Escada (sobe)", "Arvore", "Rocha", "Muralha",
 	"Colina", "Ponte", "Estrada", "Gelo", "?", "Cristal", "Vazio"]
 const BIOMA_ANDAVEL := [false, true, true, true, true, true, true, true,
-	true, true, false, true, true, true, true, false, false, true, true,
+	true, true, false, true, false, true, true, false, false, true, true,
 	true, true, true, false, false, false, true, true, true, true, false,
 	false, false]
 const BIOMA_COR := [Color(0.08, 0.32, 0.72), Color(0.36, 0.62, 0.28),
@@ -243,7 +243,7 @@ func _cidade_tile(x: int, y: int, z: int) -> int:
 			return -1
 		if z == 6:
 			# telhado sobre o miolo das casas; resto e vazio (ceu)
-			return T_TELHADO if _casa_tile(x, y, cx, cy) == T_MADEIRA else T_VAZIO
+			return T_TELHADO if _casa_tile(x, y, cx, cy) >= 0 else T_VAZIO
 		if dist <= 11.0:
 			return T_PAVIMENTO  # praca + fonte (fonte desenhada pelo main)
 		if abs(dx) <= 2 or abs(dy) <= 2:
@@ -265,10 +265,10 @@ func _casa_tile(x: int, y: int, cx: int, cy: int) -> int:
 	if px >= 7 or py >= 5:
 		return -1
 	if px == 3 and py == 4:
-		return T_MADEIRA  # porta
-	if px == 0 or px == 6 or py == 0 or py == 4:
-		return T_PAREDE
-	return T_MADEIRA
+		return T_MADEIRA  # porta na fachada sul
+	if py <= 2:
+		return T_TELHADO  # telhado (topo da casa, bloqueia)
+	return T_PAREDE  # fachada sul: parede com janela/porta
 
 func _torre_tile(x: int, y: int, z: int) -> int:
 	# torre de cada cidade: quadrado encolhendo conforme sobe (z6..z0)
@@ -334,8 +334,8 @@ func _superficie(x: int, y: int) -> int:
 		T_FLORESTA: dens = 0.17
 		T_PANTANO: dens = 0.07
 		T_NEVE: dens = 0.05
-		T_GRAMA: dens = 0.02
-		T_CAMPO: dens = 0.03
+		T_GRAMA: dens = 0.035
+		T_CAMPO: dens = 0.05
 	if dens > 0.0 and _hash(x, y, 71) < dens:
 		return T_ARVORE
 	return b

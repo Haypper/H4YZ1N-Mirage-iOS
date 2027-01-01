@@ -200,7 +200,7 @@ const MONSTROS := {
 }
 # loot: monstro_id -> [[item_id, chance %, min, max], ...]
 const LOOT := {
-    "lobo": [["pele_lobo", 75, 1, 1], ["presa", 30, 1, 1], ["carne_assada", 20, 1, 1]],
+    "lobo": [["pele_lobo", 90, 1, 1], ["presa", 30, 1, 1], ["carne_assada", 20, 1, 1]],
     "aranha": [["teia", 65, 1, 2], ["presa", 25, 1, 1]],
     "bandido": [["moeda", 90, 15, 70], ["capuz_bandido", 45, 1, 1], ["pocao_vida", 15, 1, 1]],
     "escorpiao": [["ferrao_escorpiao", 60, 1, 1], ["moeda", 40, 5, 30]],
@@ -357,7 +357,7 @@ const CD_ATAQUE_JOGADOR := 2.0  # turno continuo classico
 const ALCANCE_MELEE := 1.9
 const ALCANCE_DISTANCIA := 7.0
 const ALCANCE_ARMA_MAGIA := 6.0
-const RESPAWN_PADRAO := 60.0
+const RESPAWN_PADRAO := 25.0  # hunt inicial nao pode secar
 const RESPAWN_BOSS := 3600.0
 const CORPO_EXPIRA := 180.0
 

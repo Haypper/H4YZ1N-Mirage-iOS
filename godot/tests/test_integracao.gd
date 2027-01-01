@@ -28,8 +28,21 @@ func _init() -> void:
 	check(jogo.icones.size() == 10, "10 icones")
 	check(jogo.sprite_jogador != null, "sprite jogador capa azul")
 	# sistemas: hunts povoadas + NPCs nas cidades
-	check(jogo.sis.monstros_ativos.size() == 122,
-		"122 monstros nas hunts, veio %d" % jogo.sis.monstros_ativos.size())
+	check(jogo.sis.monstros_ativos.size() == 199,
+		"199 monstros nas hunts+arredores, veio %d" % jogo.sis.monstros_ativos.size())
+	# quest inicial: lobo perto dos portoes da Capital (nao a 100 tiles)
+	var lobos_perto := 0
+	for m in jogo.sis.monstros_ativos:
+		if String(m["id"]) == "lobo" and int(m["andar"]) == 7 \
+				and (m["pos"] as Vector2).distance_to(Vector2(512, 512)) < 85.0:
+			lobos_perto += 1
+	check(lobos_perto >= 13,
+		"alcateias perto da Capital, veio %d lobos" % lobos_perto)
+	# chat sem spam: mesma msg nao entra duas vezes
+	var antes_chat: int = jogo.chat_log.size()
+	jogo._log("teste anti-spam")
+	jogo._log("teste anti-spam")
+	check(jogo.chat_log.size() <= antes_chat + 1, "chat nao repete a mesma msg")
 	check(jogo.npcs.size() == 11, "11 NPCs colocados")
 	var bosses := 0
 	for m in jogo.sis.monstros_ativos:
