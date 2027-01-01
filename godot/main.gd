@@ -95,6 +95,7 @@ var sprites_npc := {}     # npc_id -> Texture2D (assets_pixel)
 var sprites_monstro := {} # monstro_id -> Texture2D (assets_pixel)
 var sprites_fallback := {} # monstro_id -> Texture2D procedural (sem manifest)
 var icones := {}          # nome -> Texture2D (HUD/corpo)
+var sprites_decor := {}   # nome -> Texture2D (Blender: decor/props/casa/interior)
 var glow_tex: Texture2D
 var chunks := {}          # "z_cx_cy" -> ImageTexture
 var chunks_ordem: Array[String] = []
@@ -507,7 +508,7 @@ func _carregar_assets_pixel() -> void:
 			var img := _img_de_arquivo("res://assets_pixel/" + String(arq))
 			if img:
 				if img.get_width() != TILE_TEX or img.get_height() != TILE_TEX:
-					img.resize(TILE_TEX, TILE_TEX, Image.INTERPOLATE_NEAREST)
+					img.resize(TILE_TEX, TILE_TEX, Image.INTERPOLATE_BILINEAR)  # tile Blender 128px
 				img.convert(Image.FORMAT_RGBA8)
 				if TILE_TINT.has(b):
 					_escurecer(img, float(TILE_TINT[b]))
@@ -515,8 +516,8 @@ func _carregar_assets_pixel() -> void:
 		if not imgs.is_empty():
 			tile_imgs[b] = [imgs[0], imgs[imgs.size() - 1],
 				imgs[0], imgs[imgs.size() - 1]]
-	# arvore (22, procedural) sobre a grama nova do visual, sem quadrado claro
-	if tiles.has("1") and tile_imgs.has(22):
+	# arvore (22): tile Blender proprio; procedural so se faltar no manifest
+	if tiles.has("1") and tile_imgs.has(22) and not tiles.has("22"):
 		for v in 4:
 			var arv: Image = (tile_imgs[1][v] as Image).duplicate()
 			_ret(arv, 14, 20, 4, 9, Color(0.36, 0.23, 0.13))
@@ -534,7 +535,7 @@ func _carregar_assets_pixel() -> void:
 		if t2: sprite_npc = t2
 	for grupo in [["npcs", sprites_npc], ["monstros", sprites_monstro],
 			["icones", icones], ["monstros_frame_b", sprites_monstro_b],
-			["jogador_frames", frames_jogador]]:
+			["jogador_frames", frames_jogador], ["decor", sprites_decor]]:
 		var mapa_sprites: Dictionary = sprites.get(grupo[0], {})
 		for id in mapa_sprites:
 			var tex := _tex_de_arquivo(
@@ -1025,7 +1026,51 @@ func _hash_mapa(x: int, y: int, sal: int) -> float:
 	h = h ^ (h >> 16)
 	return float(h & 0xffff) / 65535.0
 
+func _sprite_decor(c: Control, nome: String, centro: Vector2, w: float,
+		h: float, tint := Color.WHITE) -> bool:
+	if not sprites_decor.has(nome):
+		return false
+	c.draw_texture_rect(sprites_decor[nome],
+		Rect2(centro - Vector2(w * 0.5, h * 0.82), Vector2(w, h)), false, tint)
+	return true
+
 func _desenhar_decor(c: Control) -> void:
+	# Decor Blender (assets_pixel/decor) sobre a lista pre-computada;
+	# sem sprite, cai no desenho procedural abaixo.
+	if not sprites_decor.is_empty():
+		var nomes := ["flor", "tufo", "pedra", "arbusto", "cogumelo", "tronco",
+			"arbusto_fruta"]
+		for item in decor_cache:
+			var pos := _tela_pos(item[0])
+			if pos.x < -40 or pos.y < -40 or pos.x > c.size.x + 40 \
+					or pos.y > c.size.y + 40:
+				continue
+			var tipo: int = int(item[1]); var b: int = int(item[3])
+			var nome: String = nomes[tipo]
+			var tint := Color.WHITE
+			if tipo == 0:
+				if not (b in [1, 2, 7, 25]):
+					continue
+				tint = [Color(1, 0.62, 0.72), Color(1, 0.88, 0.38),
+					Color.WHITE, Color(0.82, 0.62, 1)][int(item[2])]
+			elif tipo == 1 and b == 3:
+				tint = Color(1.15, 1.02, 0.62)
+			elif tipo == 3 and not (b in [1, 2, 4, 7, 25]):
+				continue
+			elif tipo == 4:
+				if b == 13 and int(item[2]) != 0:
+					continue  # caixa rara na cidade, nao entulhar a praca
+				nome = "cristal_decor" if b == 8 else ("caixa" if b == 13 else "cogumelo")
+			elif tipo == 6:
+				if b == 13:
+					if int(item[2]) != 1:
+						continue
+					nome = "barril"
+				elif not (b in [1, 2, 7]):
+					continue
+			var tam := tile_px * (0.62 if tipo in [0, 1] else 0.95)
+			_sprite_decor(c, nome, pos + Vector2(0, 6), tam, tam, tint)
+		return
 	# Decor denso pre-computado (decor_cache): flores, tufos, pedras,
 	# arbustos, cogumelos, troncos, arbusto com fruta. So desenha a lista.
 	for item in decor_cache:
@@ -1139,6 +1184,20 @@ func _desenhar_casas(c: Control) -> void:
 				var tint: Color = tints[int(abs((ox / 9) * 31 + (oy / 8) * 57)) % 4]
 				if dentro:
 					_desenhar_interior(c, ox, oy)
+				elif sprites_decor.has("casa"):
+					# casa inteira modelada no Blender (telhado+fachada+porta)
+					c.draw_rect(Rect2(canto + Vector2(6, 10),
+						Vector2(tile_px * 7, tile_px * 5)), Color(0, 0, 0, 0.22))
+					c.draw_texture_rect(sprites_decor["casa"],
+						Rect2(canto + Vector2(-tile_px * 0.35, -tile_px * 0.55),
+						Vector2(tile_px * 7.7, tile_px * 5.5)), false, tint)
+					c.draw_circle(canto + Vector2(tile_px * 5.85, -tile_px * 0.62),
+						6.0 + sin(Time.get_ticks_msec() / 700.0 + ox) * 1.5,
+						Color(1, 1, 1, 0.35))  # fumaca da chamine
+					_sprite_decor(c, "barril",
+						canto + Vector2(tile_px * 4.45, tile_px * 5.05),
+						tile_px * 0.72, tile_px * 0.72)
+					continue
 				else:
 					# sombra + telhado (4 fileiras) + chamine
 					c.draw_rect(Rect2(canto + Vector2(6, 8),
@@ -1179,9 +1238,23 @@ func _desenhar_casas(c: Control) -> void:
 					Color(0.35, 0.24, 0.14))
 
 func _desenhar_interior(c: Control, ox: int, oy: int) -> void:
-	# interior: tapete, cama, bau, lareira acesa, mesa/cadeira, prateleira
+	# interior: moveis modelados no Blender (fallback procedural abaixo)
 	var canto := _tela_pos(Vector2(ox, oy))
 	var tp := tile_px
+	if not sprites_decor.is_empty():
+		_sprite_decor(c, "tapete", canto + Vector2(tp * 3.5, tp * 2.9),
+			tp * 2.9, tp * 2.0)
+		_sprite_decor(c, "prateleira", canto + Vector2(tp * 3.5, tp * 1.15),
+			tp * 2.4, tp * 1.9)
+		_sprite_decor(c, "cama", canto + Vector2(tp * 1.5, tp * 2.05),
+			tp * 1.25, tp * 1.9)
+		_sprite_decor(c, "bau", canto + Vector2(tp * 5.5, tp * 1.95),
+			tp * 1.35, tp * 1.35)
+		_sprite_decor(c, "lareira", canto + Vector2(tp * 5.5, tp * 3.05),
+			tp * 1.4, tp * 1.9)
+		_sprite_decor(c, "mesa", canto + Vector2(tp * 1.5, tp * 3.15),
+			tp * 1.4, tp * 1.4)
+		return
 	c.draw_rect(Rect2(canto + Vector2(tp * 2.1, tp * 1.6),
 		Vector2(tp * 2.8, tp * 1.9)), Color(0.55, 0.18, 0.22))
 	c.draw_rect(Rect2(canto + Vector2(tp * 2.3, tp * 1.8),
@@ -1232,6 +1305,42 @@ func _desenhar_props(c: Control) -> void:
 	if andar != 7 or Vector2(512, 512).distance_to(cam) > 95.0:
 		return
 	var t := Time.get_ticks_msec() / 1000.0
+	if sprites_decor.has("barraca"):
+		for barraca in [[Vector2(503, 501), Color(1.0, 0.55, 0.50)],
+				[Vector2(519, 501), Color(0.55, 0.72, 1.05)],
+				[Vector2(503, 521), Color(0.60, 1.0, 0.68)],
+				[Vector2(519, 521), Color(1.05, 0.85, 0.45)]]:
+			var p := _tela_pos(barraca[0])
+			if p.x < -180 or p.y < -140 or p.x > c.size.x + 180 or p.y > c.size.y + 140:
+				continue
+			c.draw_circle(p + Vector2(0, tile_px * 0.75), tile_px * 1.5,
+				Color(0, 0, 0, 0.20))
+			_sprite_decor(c, "barraca", p + Vector2(0, tile_px * 0.85),
+				tile_px * 3.1, tile_px * 2.07, barraca[1])
+			_sprite_decor(c, "caixa", p + Vector2(-tile_px * 1.55, tile_px * 0.85),
+				tile_px * 0.8, tile_px * 0.8)
+			_sprite_decor(c, "barril", p + Vector2(tile_px * 1.55, tile_px * 0.85),
+				tile_px * 0.72, tile_px * 0.85)
+		var poco := _tela_pos(Vector2(524.5, 512.5))
+		_sprite_decor(c, "poco", poco + Vector2(0, tile_px * 0.85),
+			tile_px * 2.0, tile_px * 2.25)
+		for placa in [[Vector2(509, 562), "Saida Sul"], [Vector2(562, 509), "Saida Leste"],
+				[Vector2(459, 509), "Saida Oeste"], [Vector2(509, 459), "Saida Norte"]]:
+			var p2 := _tela_pos(placa[0])
+			if p2.x < -90 or p2.y < -80 or p2.x > c.size.x + 90 or p2.y > c.size.y + 80:
+				continue
+			_sprite_decor(c, "placa", p2 + Vector2(0, 14), tile_px * 1.9, tile_px * 1.9)
+			c.draw_string(fonte, p2 + Vector2(-42, -tile_px * 0.92), String(placa[1]),
+				HORIZONTAL_ALIGNMENT_CENTER, 84.0, 14, Color(0.16, 0.10, 0.05))
+		for lado in [-3.2, 3.2]:
+			for i in range(0, 22, 2):
+				var p3 := _tela_pos(Vector2(512.5 + lado, 566.0 + i * 2.0))
+				if p3.x < -60 or p3.y < -60 or p3.x > c.size.x + 60 \
+						or p3.y > c.size.y + 60:
+					continue
+				_sprite_decor(c, "cerca", p3 + Vector2(0, 8),
+					tile_px * 1.9, tile_px * 0.95)
+		return
 	# barracas de mercado em volta da praca
 	for barraca in [[Vector2(503, 501), Color(0.85, 0.30, 0.25)],
 			[Vector2(519, 501), Color(0.25, 0.50, 0.85)],
@@ -1299,6 +1408,41 @@ func _desenhar_praca(c: Control) -> void:
 			or centro.y > c.size.y + 260:
 		return
 	var t := Time.get_ticks_msec() / 1000.0
+	if sprites_decor.has("fonte"):
+		for canto in [Vector2(-8, -8), Vector2(8, -8), Vector2(-8, 8), Vector2(8, 8)]:
+			var p := _tela_pos(Vector2(512.5, 512.5) + canto)
+			_sprite_decor(c, "canteiro", p + Vector2(0, tile_px * 0.55),
+				tile_px * 2.1, tile_px * 1.5)
+		c.draw_circle(centro + Vector2(0, tile_px * 1.55), tile_px * 1.72,
+			Color(0, 0, 0, 0.25))
+		_sprite_decor(c, "fonte", centro + Vector2(0, tile_px * 1.85),
+			tile_px * 4.1, tile_px * 3.42)
+		for i in 6:  # jatos animados por cima da fonte Blender
+			var ang := TAU * float(i) / 6.0 + 0.4
+			var queda := centro + Vector2(cos(ang), sin(ang) * 0.8) * tile_px * 1.05
+			var topo := centro + Vector2(0, -tile_px * 1.15)
+			var meio := (topo + queda) * 0.5 + Vector2(0, -tile_px * 0.35)
+			var pts := PackedVector2Array()
+			for j in 9:
+				var f := float(j) / 8.0
+				pts.append(topo.lerp(meio, f).lerp(meio.lerp(queda, f), f))
+			c.draw_polyline(pts, Color(0.70, 0.88, 1.0, 0.75), 2.5)
+			c.draw_circle(queda, 3.0 + sin(t * 6.0 + i) * 1.2,
+				Color(0.85, 0.94, 1.0, 0.8))
+		for i in 8:  # postes Blender + brilho
+			var ang2 := TAU * float(i) / 8.0
+			var p2 := _tela_pos(Vector2(512.5, 512.5)
+				+ Vector2(cos(ang2), sin(ang2)) * 6.0)
+			c.draw_circle(p2 + Vector2(0, -tile_px * 1.55), tile_px * 0.55,
+				Color(1.0, 0.82, 0.42, 0.20))
+			_sprite_decor(c, "poste", p2 + Vector2(0, 6),
+				tile_px * 0.85, tile_px * 1.9)
+			if i % 2 == 0:
+				_sprite_decor(c, "banco", p2 + Vector2(tile_px * 0.9, 8),
+					tile_px * 1.5, tile_px * 0.95)
+				_sprite_decor(c, "estandarte", p2 + Vector2(-tile_px * 0.9, 6),
+					tile_px * 0.95, tile_px * 1.9)
+		return
 	# canteiros de flores nos 4 cantos da praca
 	for canto in [Vector2(-8, -8), Vector2(8, -8), Vector2(-8, 8), Vector2(8, 8)]:
 		var p := _tela_pos(Vector2(512.5, 512.5) + canto)
@@ -1554,8 +1698,8 @@ func _desenhar_personagem(c: Control, pos: Vector2, tex: Texture2D, nome: String
 		cor_nome: Color, fracao_hp: float, escala := 1.0,
 		tint := Color.WHITE, quadrado := false, chave := "") -> void:
 	var centro := _tela_pos(pos)
-	var w := tile_px * (1.18 if quadrado else 0.95) * escala
-	var h := w if quadrado else tile_px * 1.26 * escala
+	var w := tile_px * (1.18 if quadrado else 1.10) * escala
+	var h := w if quadrado else tile_px * 1.46 * escala
 	var a := _anim_estado(chave) if chave != "" else {}
 	var andando: bool = bool(a.get("andando", false))
 	var fase: float = float(a.get("fase", 0.0))

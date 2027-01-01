@@ -26,6 +26,8 @@ func _init() -> void:
 	check(jogo.sprites_npc.size() == 11,
 		"11 sprites de npc, veio %d" % jogo.sprites_npc.size())
 	check(jogo.icones.size() == 10, "10 icones")
+	check(jogo.sprites_decor.size() == 28,
+		"28 sprites decor Blender, veio %d" % jogo.sprites_decor.size())
 	check(jogo.sprite_jogador != null, "sprite jogador capa azul")
 	# sistemas: hunts povoadas + NPCs nas cidades
 	check(jogo.sis.monstros_ativos.size() == 199,

@@ -10,3 +10,4 @@ bash godot/tools/build_ios.sh
 
 # v10.3.0 minimapa detalhado (casinhas/ruas/muralha) + mapa grande NPC/hunt
 # v11.0.0 vocacoes/loja/quests/casa/guild/party/audio/sprites
+# v12.0.0 Blender: todos sprites/modelos (jogador/NPCs/36 monstros/icones/tiles/decor/casa/fonte/interior)
