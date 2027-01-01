@@ -1,4 +1,4 @@
-// H4 Miragem v7.0 — expansao v6: profissoes, torre de ondas, pet/montaria,
+// H4 Miragem v7.1 — expansao v6: profissoes, torre de ondas, pet/montaria,
 // leilao NPC (rotulado), faccoes/contratos, casa propria, titulos, chefe mundial.
 // Sistemas reais offline, salvos em P.v6 (save existente preservado).
 (function(){
@@ -202,7 +202,7 @@ window.h4Reino=function(sec){
   body='<h3>👑 Títulos</h3>'+(t.length?t.map(x=>`<p>👑 ${esc(x)} ${S.titulo===x?'(equipado)':`<button onclick="h4Titulo('${esc(x)}')">Equipar</button>`}</p>`).join('')
    :'<p>Nenhum título ainda: sobe de nível, vence ondas da Torre, upa profissão…</p>');}
  else body='<p>Escolhe um sistema acima. Tudo salvo no aparelho.</p>';
- panel(`<h2>🏰 Reino da Miragem · v7.0 (~100% offline)</h2><p>${nav}</p>${body}`);};
+ panel(`<h2>🏰 Reino da Miragem · v7.1 (~100% offline)</h2><p>${nav}</p>${body}`);};
 const btn=document.createElement('button');
 btn.textContent='🏰 Reino';
 btn.style.cssText='position:absolute;bottom:88px;right:12px;z-index:8;padding:8px 12px;border-radius:999px;background:#140b2bd9;color:#ffd76a;border:1px solid #ffd76a88;font:600 13px system-ui';

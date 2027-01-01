@@ -1,4 +1,4 @@
-// H4 Miragem v7.0 — forja/crafting + coleta de materiais (sistema real, salvo em P.mats)
+// H4 Miragem v7.1 — forja/crafting + coleta de materiais (sistema real, salvo em P.mats)
 (function(){
 function mats(){if(typeof P==='undefined')return null;if(!P.mats)P.mats={ferro:0,madeira:0,cristal:0};return P.mats;}
 const RECIPES=[
@@ -28,7 +28,7 @@ window.h4Forja=function(){
   const custo=Object.entries(r.custo).map(([k,v])=>v+' '+k).join(' + ')+' + '+r.ouro+' ouro';
   return `<button onclick="h4Craft('${r.id}')">${r.nome} — ${r.desc}<br><small>${custo}</small></button>`;
  }).join('');
- panel(`<h2>⚒️ Forja da Miragem · v7.0</h2><p>⛏️ Ferro: ${m.ferro} · 🪵 Madeira: ${m.madeira} · 🔮 Cristal: ${m.cristal}<br>🪙 Ouro: ${typeof P!=='undefined'?P.gold:0}</p><button onclick="h4Coletar()">⛏️ Coletar materiais (20s)</button>${linhas}`);
+ panel(`<h2>⚒️ Forja da Miragem · v7.1</h2><p>⛏️ Ferro: ${m.ferro} · 🪵 Madeira: ${m.madeira} · 🔮 Cristal: ${m.cristal}<br>🪙 Ouro: ${typeof P!=='undefined'?P.gold:0}</p><button onclick="h4Coletar()">⛏️ Coletar materiais (20s)</button>${linhas}`);
 };
 const btn=document.createElement('button');
 btn.textContent='⚒️ Forja';

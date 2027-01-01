@@ -67,5 +67,5 @@ ctx.h4Corrida();A(ctx.__h4v7.corrida().ativa,'corrida ativa');
 const g3=ctx.P.gold;ctx.h4Conq('cacador');A(ctx.P.gold===g3+300,'conquista cacador +300');
 // backup export/import
 ctx.save();ctx.h4SaveExport();A(ctx._panel.includes('Backup'),'export backup');
-ctx.h4Lenda('config');A(ctx._panel.includes('Multiplayer real'),'hub lenda config+aviso servidor');
+ctx.h4Lenda('config');A(ctx._panel.includes('Backup do Save')&&!ctx._panel.includes('Multiplayer'),'hub lenda config offline sem servidor');
 console.log('TODOS TESTES V7 OK');

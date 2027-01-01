@@ -30,10 +30,5 @@ Nada removido; save antigo preservado (novo estado em `P.v7`).
 - `python3 build.py`: index.html gerado com módulo v7.
 - IPA: GitHub Actions macOS, sem assinatura p/ ESign. Não testado no iPhone.
 
-## Pendência honesta — servidor
-Multiplayer com jogadores reais NÃO está no ar: o servidor autoritativo
-(`server/ws_server.py`, WebSocket+SQLite) e o cliente no jogo existem e foram
-testados localmente com 2 clientes, mas falta hospedar em WSS público
-(VPS/Caddy/Cloudflare Tunnel) e apontar o cliente pra esse endereço.
-Sem host, o online não conecta; party/guild/chat seguem NPCs locais rotulados.
-Os ~100% aqui são do offline; online real é a única pendência estrutural.
+## Online/servidor removidos (v7.1.0)
+A pedido do Felipe, online e servidor foram removidos do jogo e do repo: sem cliente WebSocket, sem `server/`, sem botão Online e sem URL de servidor. Party/guild/chat seguem locais com NPC. Jogo 100% offline, save no aparelho.

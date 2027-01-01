@@ -1,9 +1,8 @@
-// H4 Miragem v7.0 — expansao maxima offline (~100% do offline):
+// H4 Miragem v7.1 — expansao maxima 100% offline:
 // masmorra procedural, boss rush, codex/cacadas, encantamento, especializacao,
 // culinaria/buffs, mapa do tesouro, exploracao, minigames (runas/corrida),
 // correio, investimento, paragon, dificuldade, auto-pocao, backup de save.
 // Tudo real e salvo em P.v7 (save existente preservado, nada removido).
-// Multiplayer real continua dependendo de hospedar server/ws_server.py em WSS.
 (function(){
 'use strict';
 function st(){if(typeof P==='undefined')return null;
@@ -281,10 +280,9 @@ window.h4Lenda=function(sec){
    <h3>💾 Backup do Save</h3>
    <button onclick="h4SaveExport()">Exportar código do save</button>
    <p><textarea id="h4savein" rows="4" style="width:100%" placeholder="Cola aqui o código do backup"></textarea>
-   <button onclick="h4SaveImport()">Importar save</button></p>
-   <p><small>🌐 Multiplayer real: servidor WebSocket pronto no repo (server/ws_server.py), mas precisa hospedar em WSS público pra conectar jogadores de verdade. Offline segue completo.</small></p>`;}
+   <button onclick="h4SaveImport()">Importar save</button></p>`;}
  else body='<p>Escolhe um sistema acima. Tudo salvo no aparelho.</p>';
- panel(`<h2>🌌 Lenda da Miragem · v7.0 (máximo offline)</h2><p>${nav}</p>${body}`);};
+ panel(`<h2>🌌 Lenda da Miragem · v7.1 (100% offline)</h2><p>${nav}</p>${body}`);};
 const btn=document.createElement('button');
 btn.textContent='🌌 Lenda';
 btn.style.cssText='position:absolute;bottom:88px;left:12px;z-index:8;padding:8px 12px;border-radius:999px;background:#140b2bd9;color:#ffd76a;border:1px solid #ffd76a88;font:600 13px system-ui';

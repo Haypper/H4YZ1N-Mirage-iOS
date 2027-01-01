@@ -1,7 +1,6 @@
 
-/* H4 Miragem v4 MMORPG — sistemas reais offline + cliente de servidor opcional.
-   Nao finge multiplayer: party/guild/chat locais sao NPCs rotulados; online real
-   so com servidor configurado (server/server.py) respondendo. */
+/* H4 Miragem — sistemas reais 100% offline.
+   Party/guild/chat locais sao NPCs rotulados; sem online e sem servidor. */
 (function(){
 'use strict';
 const CLASSES={
@@ -36,9 +35,9 @@ const LOOT={slime:'gosma',skeleton:'ossos',orc:'ossos',spider:'gosma',wolf:'pele
 const NPC_AV=['Lyra (arqueira NPC)','Thom (cavaleiro NPC)','Mira (druida NPC)','Kael (mago NPC)'];
 function defM(){return{created:false,name:'H4',cls:'guerreiro',look:'#2e7b8a',inv:{pocao_vida:2,pocao_mana:1},equip:{},bonus:{dmg:0,hp:0,mp:0},
  bank:0,skillPts:1,skills:{},cd:{},quests:{},ach:{},killsTotal:0,deaths:[],discovered:{},guild:'',party:[],friends:[],blocked:[],
- chat:[],title:'Aventureiro',weather:'sol',vol:{mus:50,sfx:80,ui:80},quality:'alta',server:'',online:false,duelWins:0,arena:0};}
+ chat:[],title:'Aventureiro',weather:'sol',vol:{mus:50,sfx:80,ui:80},quality:'alta',duelWins:0,arena:0};}
 if(!P.mmo||typeof P.mmo!=='object')P.mmo=defM(); else P.mmo=Object.assign(defM(),P.mmo);
-const M=P.mmo; M.inv=M.inv||{};M.equip=M.equip||{};M.bonus=M.bonus||{dmg:0,hp:0,mp:0};
+const M=P.mmo; delete M.server; delete M.online; M.inv=M.inv||{};M.equip=M.equip||{};M.bonus=M.bonus||{dmg:0,hp:0,mp:0};
 let target=null,shieldUntil=0,buffUntil=0,duel=null,companions=[],weatherT=0;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cls=()=>CLASSES[M.cls]||CLASSES.guerreiro;
@@ -89,7 +88,7 @@ if(startBtn)startBtn.addEventListener('click',e=>{if(!M.created){e.stopImmediate
 const title=document.getElementById('title');
 if(title){const b=document.createElement('button');b.textContent='🧙 PERSONAGEM / CLASSE';b.style.marginTop='10px';
  b.onclick=()=>{title.style.display='none';started=true;mmoCreate();};title.appendChild(b);
- const p=document.createElement('p');p.innerHTML='<small>v4 MMORPG: classes, inventário, equipamentos, mercado, banco, party NPC, guild local, chat local, portais, clima, PvP arena e cliente de servidor opcional. Online real só com servidor hospedado.</small>';title.appendChild(p);}
+ const p=document.createElement('p');p.innerHTML='<small>v4 MMORPG: classes, inventário, equipamentos, mercado, banco, party NPC, guild local, chat local, portais, clima, PvP arena e tudo offline, sem servidor.</small>';title.appendChild(p);}
 /* ---------- alvo / combate / skills ---------- */
 window.mmoTarget=function(){let best=null,bd=1e18;enemies.forEach(e=>{if(e.hp>0){const d=Math.hypot(e.x-P.x,e.y-P.y);if(d<bd){bd=d;best=e;}}});
  target=best;if(target)log('🎯 Alvo: '+target.kind+' ('+Math.round(bd/T)+' tiles)');else log('Sem alvo perto.');return target;};
@@ -198,8 +197,7 @@ window.mmoSocial=function(){panel(`<h2>👥 Social (offline = NPCs)</h2>
  <input id="guildName" maxlength="24" placeholder="Nome da guild" value="${esc(M.guild)}">
  <button onclick="mmoGuild()">Criar guild local</button><br>
  <button onclick="mmoDuel()">⚔ PvP Arena vs Kael (NPC)</button>
- <button onclick="mmoRanking()">🏆 Ranking local</button>
- <p><small>Jogadores reais exigem servidor hospedado — ver ⚙️ Servidor.</small></p>`);};
+ <button onclick="mmoRanking()">🏆 Ranking local</button>`);};
 window.mmoParty=function(i){const n=NPC_AV[i];const ix=M.party.indexOf(n);
  if(ix>=0){M.party.splice(ix,1);const c=companions.find(c=>c.name===n);if(c){scene.remove(c.mesh);companions=companions.filter(x=>x!==c);}}
  else{if(M.party.length>=3){log('Party cheia (3).');return;}M.party.push(n);spawnCompanion(n,[0x2e7b8a,0xb8542e,0x2e7d32,0x7b4aa0][i]);log('👥 '+n+' entrou na party e te segue/ajuda.');}
@@ -219,16 +217,14 @@ window.mmoDuel=function(){if(duel){log('Duelo já rolando.');return;}closePanel(
 function winDuel(){M.duelWins++;P.gold+=300;P.xp+=120;levelCheck();ach('pvp','Vitória na arena');
  panel('<h2>🏆 Vitória PvP!</h2><p>+300 ouro +120 XP. Vitórias: '+M.duelWins+'</p>');
  scene.remove(duel.mesh);duel=null;hud();save();}
-/* ---------- chat local + servidor ---------- */
+/* ---------- chat local NPC ---------- */
 function chatAdd(ch,who,msg){M.chat.push({ch,who,msg,t:Date.now()});M.chat=M.chat.slice(-60);save();}
 window.mmoChat=function(){const lines=M.chat.slice(-18).map(c=>`<p><small>[${esc(c.ch)}]</small> <b>${esc(c.who)}:</b> ${esc(c.msg)}</p>`).join('')||'<p>Sem mensagens. NPCs respondem aqui (offline).</p>';
- panel(`<h2>💬 Chat ${M.online?'🟢 servidor':'⚪ local NPC'}</h2><div style="max-height:40vh;overflow:auto">${lines}</div>
+ panel(`<h2>💬 Chat local NPC</h2><div style="max-height:40vh;overflow:auto">${lines}</div>
  <select id="chatCh"><option>global</option><option>proximidade</option><option>guild</option></select>
  <input id="chatMsg" maxlength="120" placeholder="Mensagem"><button onclick="mmoSendChat()">Enviar</button>`);};
 window.mmoSendChat=function(){const msg=document.getElementById('chatMsg').value.trim();if(!msg)return;
  const ch=document.getElementById('chatCh').value;chatAdd(ch,M.name,msg);
- if(M.online&&M.server)fetch(M.server.replace(/\/$/,'')+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({name:M.name,ch,msg})}).catch(()=>{});
  setTimeout(()=>{const reply=/drag/i.test(msg)?'O dragão fica no vulcão, nordeste. Leva poção!':
   /oi|olá|ola/i.test(msg)?'Oi! Bora caçar nos campos?':/guild/i.test(msg)?(M.guild?'Nossa guild '+M.guild+' tá crescendo!':'Cria uma guild no Social 👥'):
   'Entendido. Te vejo na Cidade Central!';
@@ -248,26 +244,16 @@ window.mmoDungeon=function(){if(inside)exitHouse();P.x=226*T;P.y=48*T;closePanel
   const e=enemies[enemies.length-1];e.hp*=1.8;e.maxhp=e.hp;e.elite=true;e.mesh=makeEnemyMesh(e);
   if(atlasTex)applySprite(e.mesh,EN_SPR[e.kind],3);}
  log('💀 Masmorra do Vulcão: elites! Loot melhor.');ach('dungeon','Entrou na masmorra');};
-/* ---------- settings / servidor ---------- */
-window.mmoSettings=function(){panel(`<h2>⚙️ Configurações e Servidor</h2>
+/* ---------- settings ---------- */
+window.mmoSettings=function(){panel(`<h2>⚙️ Configurações</h2>
  <p>Qualidade: <button onclick="mmoQuality('alta')">Alta</button><button onclick="mmoQuality('leve')">Leve (FPS)</button> atual ${M.quality}<br>
  Som efeitos: <input type="range" min="0" max="100" value="${M.vol.sfx}" onchange="mmoVol(this.value)"></p>
- <h3>🌐 Servidor MMORPG (opcional)</h3>
- <p><small>Sem servidor hospedado o jogo roda offline completo. Com <b>server/server.py</b> rodando num host HTTPS, cola a URL: sincroniza posição/chat e valida movimento no servidor.</small></p>
- <input id="srvUrl" style="width:88%" placeholder="https://teu-servidor" value="${esc(M.server)}">
- <button onclick="mmoConnect()">Conectar / testar</button>
- <p>Status: ${M.online?'🟢 conectado':'⚪ offline'}</p>
+ <p><small>Jogo 100% offline: progresso salvo no aparelho.</small></p>
  <button onclick="mmoCreate()">🧙 Trocar personagem/classe</button>`);};
 window.mmoQuality=function(q){M.quality=q;renderer.setPixelRatio(q==='leve'?1:Math.min(devicePixelRatio||1,2));
  renderer.shadowMap.enabled=q!=='leve';save();log('Qualidade: '+q);mmoSettings();};
 window.mmoVol=function(v){M.vol.sfx=+v;save();beep(660,.15,'sine');};
 const _beep=beep;beep=function(f,d,type,v){_beep(f,d,type,(v==null?.04:v)*(M.vol.sfx/80));};
-window.mmoConnect=async function(){M.server=document.getElementById('srvUrl').value.trim();save();
- if(!M.server){M.online=false;mmoSettings();return;}
- try{const r=await fetch(M.server.replace(/\/$/,'')+'/health');const j=await r.json();
-  M.online=!!j.ok;log(M.online?'🟢 Servidor conectado: '+(j.players??0)+' online':'Servidor respondeu sem ok');}
- catch(e){M.online=false;log('🔴 Servidor não respondeu (precisa HTTPS acessível). Offline continua.');}
- save();mmoSettings();};
 /* morte / level hooks chamados pelo código original editado */
 window.__mmoDeath=function(){M.deaths.push({t:Date.now(),lv:P.lv,area:areaName(P.x,P.y)});M.deaths=M.deaths.slice(-20);
  panel(`<h2>💀 Você caiu</h2><p>Renasceu na Cidade Central. Penalidade: 40🪙 (banco protegido: ${M.bank}🪙).<br>Mortes: ${M.deaths.length}</p>`);save();};
@@ -286,7 +272,7 @@ let rain=null;try{const g=new THREE.BufferGeometry();const pts=[];
 /* loop de sistemas (companions, duelo, status, clima, coords, sync) */
 setInterval(()=>{if(!started)return;const now=Date.now();
  M.discovered[areaName(P.x,P.y)]=1;
- co.textContent=`📍 ${Math.floor(P.x/T)},${Math.floor(P.y/T)} · ${M.weather==='chuva'?'🌧️':M.weather==='neblina'?'🌫️':'☀️'} ${M.weather} · ${M.online?'🟢 online':'⚪ offline'}`;
+ co.textContent=`📍 ${Math.floor(P.x/T)},${Math.floor(P.y/T)} · ${M.weather==='chuva'?'🌧️':M.weather==='neblina'?'🌫️':'☀️'} ${M.weather} · ⚪ offline`;
  if(target&&target.hp>0){tf.style.display='block';
   tf.innerHTML=`🎯 <b>${target.kind}</b> HP ${Math.ceil(target.hp)}/${target.maxhp}<div class="bar" style="width:150px"><div class="fill" style="background:#e11;width:${Math.max(0,target.hp/target.maxhp*100)}%"></div></div>`;}
  else tf.style.display='none';
@@ -313,8 +299,6 @@ setInterval(()=>{if(!started)return;const now=Date.now();
  const dr=enemies.find(e=>e.kind==='dragon'&&e.hp>0);
  if(dr&&dr.hp<dr.maxhp*.5&&!dr.enraged){dr.enraged=true;kinds.dragon.dmg=42;kinds.dragon.sp=95;
   log('🐲 O Dragão enfureceu! Fase 2: mais rápido e forte.');}
- if(M.online&&M.server&&Math.random()<.12)fetch(M.server.replace(/\/$/,'')+'/move',{method:'POST',
-  headers:{'Content-Type':'application/json'},body:JSON.stringify({name:M.name,x:P.x/T,y:P.y/T,lv:P.lv,cls:M.cls})}).catch(()=>{M.online=false;});
 },120);
 M.party.slice().forEach((n,i)=>{if(!companions.find(c=>c.name===n))spawnCompanion(n,[0x2e7b8a,0xb8542e,0x2e7d32,0x7b4aa0][NPC_AV.indexOf(n)]||0x888888);});
 skillBar();ensureQuests();

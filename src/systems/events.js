@@ -1,4 +1,4 @@
-// H4 Miragem v7.0 — eventos mundiais, recompensa diaria, FPS
+// H4 Miragem v7.1 — eventos mundiais, recompensa diaria, FPS
 (function(){
 const EVENTS=[
  {nome:'🐉 Dragão da Miragem desperta no Vulcão!',bonus:'XP +50% na caça'},
@@ -21,6 +21,6 @@ const fps=document.createElement('div');
 fps.style.cssText='position:absolute;bottom:8px;right:12px;z-index:8;color:#7df9ff;font:600 12px system-ui;text-shadow:0 1px 3px #000';
 document.getElementById('game').appendChild(fps);
 let frames=0,last=performance.now();
-(function loop(t){frames++;if(t-last>=1000){fps.textContent=Math.round(frames*1000/(t-last))+' FPS · v7.0';frames=0;last=t;}requestAnimationFrame(loop);})(performance.now());
+(function loop(t){frames++;if(t-last>=1000){fps.textContent=Math.round(frames*1000/(t-last))+' FPS · v7.1';frames=0;last=t;}requestAnimationFrame(loop);})(performance.now());
 window.__h4events={atual:()=>EVENTS[idx]};
 })();
