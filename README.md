@@ -6,3 +6,5 @@ RPG 3D original (Three.js embutido, offline, filtro anisotrópico nas texturas) 
 - iOS: IPA sem assinatura via Actions (assinar no ESign)
 - Xbox One S DevMode: pacote via Actions (Device Portal > Add > .appx + Dependencies + .cer)
 - v3.0.0: mapa, casas e interiores tudo em 3D — entrar nas casas pela porta (mesa, cama, lareira, estante, baú com ouro), câmera arrastável, sombras, dia/noite
+
+- v4.0.0 MMORPG: classes/habilidades, inventário/equipamentos, mercado/banco, quests diária/semanal, party NPC, guild/chat locais, PvP arena, portais, clima, masmorra, servidor opcional em `server/server.py` (online real só hospedando HTTPS). Auditoria em `AUDITORIA-MMORPG.md`
