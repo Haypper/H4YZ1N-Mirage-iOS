@@ -1,8 +1,38 @@
 {
- "autor": "H4YZ1N \u00b7 @xzfelipezs",
+ "autor": "H4YZ1N · @xzfelipezs",
  "jogo": "H4 Miragem",
- "nota": "Pixel-art nossa (setor VISUAL). tiles: id do bioma (mapa1024.gd) -> [variante_a, variante_b]; biomas sem entrada (12 telhado, 15 montanha, 16 parede de casa, 20/21 escada, 22 arvore, 31 vazio) usam o tile procedural do main.gd. sprites.monstros: id do sistemas1024 -> sprite (8 sprites p/ 36 monstros; variante ganha tint da cor do monstro no main).",
+ "nota": "Sprites/modelos Blender (assets_blender/gerar_blender.py, Cycles): jogador+frames, NPCs, 36 monstros+frame B, icones, tiles de todos os biomas, decor/props/casa/fonte/interior. Arte original H4YZ1N.",
  "sprites": {
+  "decor": {
+   "arbusto": "decor/arbusto.png",
+   "arbusto_fruta": "decor/arbusto_fruta.png",
+   "arvore": "decor/arvore.png",
+   "banco": "decor/banco.png",
+   "barraca": "decor/barraca.png",
+   "barril": "decor/barril.png",
+   "bau": "decor/bau.png",
+   "caixa": "decor/caixa.png",
+   "cama": "decor/cama.png",
+   "canteiro": "decor/canteiro.png",
+   "casa": "decor/casa.png",
+   "cerca": "decor/cerca.png",
+   "cogumelo": "decor/cogumelo.png",
+   "cristal_decor": "decor/cristal_decor.png",
+   "estandarte": "decor/estandarte.png",
+   "flor": "decor/flor.png",
+   "fonte": "decor/fonte.png",
+   "lareira": "decor/lareira.png",
+   "mesa": "decor/mesa.png",
+   "pedra": "decor/pedra.png",
+   "pinheiro": "decor/pinheiro.png",
+   "placa": "decor/placa.png",
+   "poco": "decor/poco.png",
+   "poste": "decor/poste.png",
+   "prateleira": "decor/prateleira.png",
+   "tapete": "decor/tapete.png",
+   "tronco": "decor/tronco.png",
+   "tufo": "decor/tufo.png"
+  },
   "icones": {
    "cajado": "icones/cajado.png",
    "chave": "icones/chave.png",
@@ -16,43 +46,101 @@
    "vida": "icones/vida.png"
   },
   "jogador": "personagens/jogador_capa_azul.png",
+  "jogador_frames": {
+   "attack": "jogador/attack.png",
+   "down_0": "jogador/down_0.png",
+   "down_1": "jogador/down_1.png",
+   "down_2": "jogador/down_2.png",
+   "down_3": "jogador/down_3.png",
+   "idle": "jogador/idle.png",
+   "left_0": "jogador/left_0.png",
+   "left_1": "jogador/left_1.png",
+   "left_2": "jogador/left_2.png",
+   "left_3": "jogador/left_3.png",
+   "right_0": "jogador/right_0.png",
+   "right_1": "jogador/right_1.png",
+   "right_2": "jogador/right_2.png",
+   "right_3": "jogador/right_3.png",
+   "up_0": "jogador/up_0.png",
+   "up_1": "jogador/up_1.png",
+   "up_2": "jogador/up_2.png",
+   "up_3": "jogador/up_3.png"
+  },
   "monstros": {
-   "lobo": "monstros/lobo.png",
    "aranha": "monstros/aranha.png",
-   "bandido": "monstros/bandido.png",
-   "escorpiao": "monstros/escorpiao.png",
-   "cobra": "monstros/cobra.png",
-   "mumia": "monstros/mumia.png",
-   "lobo_branco": "monstros/lobo_branco.png",
-   "yeti": "monstros/yeti.png",
-   "bandido_gelo": "monstros/bandido_gelo.png",
-   "sapo_venenoso": "monstros/sapo_venenoso.png",
-   "crocodilo": "monstros/crocodilo.png",
-   "bruxa": "monstros/bruxa.png",
-   "lagarto_fogo": "monstros/lagarto_fogo.png",
-   "elemental_lava": "monstros/elemental_lava.png",
-   "rato": "monstros/rato.png",
-   "morcego": "monstros/morcego.png",
-   "esqueleto": "monstros/esqueleto.png",
-   "goblin_mineiro": "monstros/goblin_mineiro.png",
    "aranha_caverna": "monstros/aranha_caverna.png",
+   "bandido": "monstros/bandido.png",
+   "bandido_gelo": "monstros/bandido_gelo.png",
+   "bruxa": "monstros/bruxa.png",
+   "cavaleiro_morto_vivo": "monstros/cavaleiro_morto_vivo.png",
+   "cobra": "monstros/cobra.png",
+   "crocodilo": "monstros/crocodilo.png",
+   "demonio_fogo": "monstros/demonio_fogo.png",
+   "dragao_anciao": "monstros/dragao_anciao.png",
+   "dragao_jovem": "monstros/dragao_jovem.png",
+   "dragao_lava": "monstros/dragao_lava.png",
+   "elemental_gelo": "monstros/elemental_gelo.png",
+   "elemental_lava": "monstros/elemental_lava.png",
+   "elemental_maior": "monstros/elemental_maior.png",
+   "escorpiao": "monstros/escorpiao.png",
+   "esqueleto": "monstros/esqueleto.png",
+   "fantasma": "monstros/fantasma.png",
+   "goblin_mineiro": "monstros/goblin_mineiro.png",
+   "golem_cristal": "monstros/golem_cristal.png",
+   "guardiao_miragem": "monstros/guardiao_miragem.png",
+   "lagarto_fogo": "monstros/lagarto_fogo.png",
+   "lich_menor": "monstros/lich_menor.png",
+   "lobo": "monstros/lobo.png",
+   "lobo_branco": "monstros/lobo_branco.png",
+   "minotauro": "monstros/minotauro.png",
+   "morcego": "monstros/morcego.png",
+   "mumia": "monstros/mumia.png",
    "orc_guerreiro": "monstros/orc_guerreiro.png",
    "orc_xama": "monstros/orc_xama.png",
+   "rato": "monstros/rato.png",
+   "sapo_venenoso": "monstros/sapo_venenoso.png",
    "troll": "monstros/troll.png",
-   "minotauro": "monstros/minotauro.png",
-   "cavaleiro_morto_vivo": "monstros/cavaleiro_morto_vivo.png",
-   "zumbi": "monstros/zumbi.png",
-   "fantasma": "monstros/fantasma.png",
    "vampiro": "monstros/vampiro.png",
-   "lich_menor": "monstros/lich_menor.png",
-   "golem_cristal": "monstros/golem_cristal.png",
-   "elemental_gelo": "monstros/elemental_gelo.png",
-   "dragao_jovem": "monstros/dragao_jovem.png",
-   "demonio_fogo": "monstros/demonio_fogo.png",
-   "elemental_maior": "monstros/elemental_maior.png",
-   "dragao_lava": "monstros/dragao_lava.png",
-   "dragao_anciao": "monstros/dragao_anciao.png",
-   "guardiao_miragem": "monstros/guardiao_miragem.png"
+   "yeti": "monstros/yeti.png",
+   "zumbi": "monstros/zumbi.png"
+  },
+  "monstros_frame_b": {
+   "aranha": "monstros/aranha_b.png",
+   "aranha_caverna": "monstros/aranha_caverna_b.png",
+   "bandido": "monstros/bandido_b.png",
+   "bandido_gelo": "monstros/bandido_gelo_b.png",
+   "bruxa": "monstros/bruxa_b.png",
+   "cavaleiro_morto_vivo": "monstros/cavaleiro_morto_vivo_b.png",
+   "cobra": "monstros/cobra_b.png",
+   "crocodilo": "monstros/crocodilo_b.png",
+   "demonio_fogo": "monstros/demonio_fogo_b.png",
+   "dragao_anciao": "monstros/dragao_anciao_b.png",
+   "dragao_jovem": "monstros/dragao_jovem_b.png",
+   "dragao_lava": "monstros/dragao_lava_b.png",
+   "elemental_gelo": "monstros/elemental_gelo_b.png",
+   "elemental_lava": "monstros/elemental_lava_b.png",
+   "elemental_maior": "monstros/elemental_maior_b.png",
+   "escorpiao": "monstros/escorpiao_b.png",
+   "esqueleto": "monstros/esqueleto_b.png",
+   "fantasma": "monstros/fantasma_b.png",
+   "goblin_mineiro": "monstros/goblin_mineiro_b.png",
+   "golem_cristal": "monstros/golem_cristal_b.png",
+   "guardiao_miragem": "monstros/guardiao_miragem_b.png",
+   "lagarto_fogo": "monstros/lagarto_fogo_b.png",
+   "lich_menor": "monstros/lich_menor_b.png",
+   "lobo": "monstros/lobo_b.png",
+   "lobo_branco": "monstros/lobo_branco_b.png",
+   "minotauro": "monstros/minotauro_b.png",
+   "morcego": "monstros/morcego_b.png",
+   "mumia": "monstros/mumia_b.png",
+   "orc_guerreiro": "monstros/orc_guerreiro_b.png",
+   "orc_xama": "monstros/orc_xama_b.png",
+   "rato": "monstros/rato_b.png",
+   "sapo_venenoso": "monstros/sapo_venenoso_b.png",
+   "troll": "monstros/troll_b.png",
+   "vampiro": "monstros/vampiro_b.png",
+   "yeti": "monstros/yeti_b.png",
+   "zumbi": "monstros/zumbi_b.png"
   },
   "npc": "personagens/npc_aldeao.png",
   "npcs": {
@@ -67,64 +155,6 @@
    "maga_capital": "personagens/npc_mago.png",
    "marinheiro_porto": "personagens/npc_aldeao.png",
    "mercador_oasis": "personagens/npc_mercador.png"
-  },
-  "monstros_frame_b": {
-   "lobo": "monstros/lobo_b.png",
-   "aranha": "monstros/aranha_b.png",
-   "bandido": "monstros/bandido_b.png",
-   "escorpiao": "monstros/escorpiao_b.png",
-   "cobra": "monstros/cobra_b.png",
-   "mumia": "monstros/mumia_b.png",
-   "lobo_branco": "monstros/lobo_branco_b.png",
-   "yeti": "monstros/yeti_b.png",
-   "bandido_gelo": "monstros/bandido_gelo_b.png",
-   "sapo_venenoso": "monstros/sapo_venenoso_b.png",
-   "crocodilo": "monstros/crocodilo_b.png",
-   "bruxa": "monstros/bruxa_b.png",
-   "lagarto_fogo": "monstros/lagarto_fogo_b.png",
-   "elemental_lava": "monstros/elemental_lava_b.png",
-   "rato": "monstros/rato_b.png",
-   "morcego": "monstros/morcego_b.png",
-   "esqueleto": "monstros/esqueleto_b.png",
-   "goblin_mineiro": "monstros/goblin_mineiro_b.png",
-   "aranha_caverna": "monstros/aranha_caverna_b.png",
-   "orc_guerreiro": "monstros/orc_guerreiro_b.png",
-   "orc_xama": "monstros/orc_xama_b.png",
-   "troll": "monstros/troll_b.png",
-   "minotauro": "monstros/minotauro_b.png",
-   "cavaleiro_morto_vivo": "monstros/cavaleiro_morto_vivo_b.png",
-   "zumbi": "monstros/zumbi_b.png",
-   "fantasma": "monstros/fantasma_b.png",
-   "vampiro": "monstros/vampiro_b.png",
-   "lich_menor": "monstros/lich_menor_b.png",
-   "golem_cristal": "monstros/golem_cristal_b.png",
-   "elemental_gelo": "monstros/elemental_gelo_b.png",
-   "dragao_jovem": "monstros/dragao_jovem_b.png",
-   "demonio_fogo": "monstros/demonio_fogo_b.png",
-   "elemental_maior": "monstros/elemental_maior_b.png",
-   "dragao_lava": "monstros/dragao_lava_b.png",
-   "dragao_anciao": "monstros/dragao_anciao_b.png",
-   "guardiao_miragem": "monstros/guardiao_miragem_b.png"
-  },
-  "jogador_frames": {
-   "down_0": "jogador/down_0.png",
-   "down_1": "jogador/down_1.png",
-   "down_2": "jogador/down_2.png",
-   "down_3": "jogador/down_3.png",
-   "up_0": "jogador/up_0.png",
-   "up_1": "jogador/up_1.png",
-   "up_2": "jogador/up_2.png",
-   "up_3": "jogador/up_3.png",
-   "left_0": "jogador/left_0.png",
-   "left_1": "jogador/left_1.png",
-   "left_2": "jogador/left_2.png",
-   "left_3": "jogador/left_3.png",
-   "right_0": "jogador/right_0.png",
-   "right_1": "jogador/right_1.png",
-   "right_2": "jogador/right_2.png",
-   "right_3": "jogador/right_3.png",
-   "attack": "jogador/attack.png",
-   "idle": "jogador/idle.png"
   }
  },
  "tiles": {
@@ -144,6 +174,10 @@
    "tiles/cristal_a.png",
    "tiles/cristal_b.png"
   ],
+  "12": [
+   "tiles/telhado.png",
+   "tiles/telhado.png"
+  ],
   "13": [
    "tiles/pedra_cidade_a.png",
    "tiles/pedra_cidade_b.png"
@@ -151,6 +185,14 @@
   "14": [
    "tiles/areia_b.png",
    "tiles/areia_a.png"
+  ],
+  "15": [
+   "tiles/montanha.png",
+   "tiles/montanha.png"
+  ],
+  "16": [
+   "tiles/parede_casa.png",
+   "tiles/parede_casa.png"
   ],
   "17": [
    "tiles/madeira.png",
@@ -168,29 +210,45 @@
    "tiles/grama_b.png",
    "tiles/grama_a.png"
   ],
+  "20": [
+   "tiles/escada_desce.png",
+   "tiles/escada_desce.png"
+  ],
+  "21": [
+   "tiles/escada_sobe.png",
+   "tiles/escada_sobe.png"
+  ],
+  "22": [
+   "tiles/arvore.png",
+   "tiles/arvore.png"
+  ],
   "23": [
-   "tiles/parede_pedra.png",
-   "tiles/caverna_b.png"
+   "tiles/rocha.png",
+   "tiles/rocha.png"
   ],
   "24": [
-   "tiles/parede_pedra.png",
-   "tiles/parede_pedra.png"
+   "tiles/muralha.png",
+   "tiles/muralha.png"
   ],
   "25": [
    "tiles/grama_a.png",
    "tiles/grama_b.png"
   ],
   "26": [
-   "tiles/madeira.png",
-   "tiles/madeira.png"
+   "tiles/ponte.png",
+   "tiles/ponte.png"
   ],
   "27": [
    "tiles/terra_estrada.png",
    "tiles/terra_estrada.png"
   ],
   "28": [
-   "tiles/neve_b.png",
-   "tiles/neve_a.png"
+   "tiles/gelo.png",
+   "tiles/gelo.png"
+  ],
+  "29": [
+   "tiles/cristal_a.png",
+   "tiles/cristal_b.png"
   ],
   "3": [
    "tiles/areia_a.png",
@@ -199,6 +257,10 @@
   "30": [
    "tiles/cristal_a.png",
    "tiles/cristal_b.png"
+  ],
+  "31": [
+   "tiles/caverna_a.png",
+   "tiles/caverna_a.png"
   ],
   "4": [
    "tiles/pantano_a.png",
