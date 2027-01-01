@@ -1,0 +1,85 @@
+extends SceneTree
+## Teste de integracao (setor INTEGRACAO+BUILD): sobe o main.tscn de verdade
+## e exercita a fiacao visual+sistemas: manifest, NPCs, hunts povoadas,
+## quest na Ancia, trade no comerciante, alvo/combate, corpo/loot/mochila.
+## godot --headless --path . -s tests/test_integracao.gd
+
+var falhas := 0
+
+func check(cond: bool, msg: String) -> void:
+	if not cond:
+		falhas += 1
+		print("FALHOU ", msg)
+
+func _init() -> void:
+	var save_path := ProjectSettings.globalize_path(
+		"user://h4miragem_godot_save_1024.json")
+	DirAccess.remove_absolute(save_path)
+	var jogo = load("res://main.tscn").instantiate()
+	root.add_child(jogo)
+	for i in 10:
+		await process_frame
+	check(jogo.pronto, "main pronto")
+	# visual ligado pelo manifest
+	check(jogo.sprites_monstro.size() == 36,
+		"36 sprites de monstro, veio %d" % jogo.sprites_monstro.size())
+	check(jogo.sprites_npc.size() == 11,
+		"11 sprites de npc, veio %d" % jogo.sprites_npc.size())
+	check(jogo.icones.size() == 10, "10 icones")
+	check(jogo.sprite_jogador != null, "sprite jogador capa azul")
+	# sistemas: hunts povoadas + NPCs nas cidades
+	check(jogo.sis.monstros_ativos.size() == 122,
+		"122 monstros nas hunts, veio %d" % jogo.sis.monstros_ativos.size())
+	check(jogo.npcs.size() == 11, "11 NPCs colocados")
+	var bosses := 0
+	for m in jogo.sis.monstros_ativos:
+		if bool(m["boss"]):
+			bosses += 1
+	check(bosses == 2, "2 bosses no fundo z15")
+	# quest na Ancia Luma (Capital): aceitar q_capital
+	jogo.p_pos = Vector2(509.5, 509.5)
+	jogo.andar = 7
+	jogo.acao_cd = 0.0
+	jogo._talk()
+	check(jogo.sis.estado_quest("q_capital") == "ativa",
+		"quest da Capital aceita falando com a Ancia")
+	# trade no comerciante: sem loot, compra pocao (ouro do sis.jogador)
+	var ouro_antes: int = int(jogo.sis.jogador["ouro"])
+	var pocoes_antes: int = jogo.sis.mochila_contar("pocao_vida")
+	jogo.p_pos = Vector2(518.5, 507.5)
+	jogo.acao_cd = 0.0
+	jogo._talk()
+	check(int(jogo.sis.jogador["ouro"]) < ouro_antes, "trade debitou ouro")
+	check(jogo.sis.mochila_contar("pocao_vida") == pocoes_antes + 1,
+		"trade entregou pocao na mochila")
+	# combate: lobo fraco do lado, alvo + golpe -> corpo com loot -> pegar
+	var uid: int = jogo.sis.spawn_monstro("lobo", Vector2(513.5, 528.5), 7)
+	jogo.p_pos = Vector2(512.5, 528.5)
+	jogo.sis.definir_posicao_jogador(jogo.p_pos, 7)
+	var lobo: Dictionary = jogo.sis.monstro_por_uid(uid)
+	lobo["hp"] = 1
+	jogo._attack()
+	check(String(lobo["estado"]) == "morto", "golpe matou o lobo (alvo)")
+	check(int(jogo.sis.jogador["kills"]) == 1, "kill contado no sis.jogador")
+	check(int(jogo.sis.jogador["xp"]) > 0, "XP creditado no sis.jogador")
+	check(jogo.sis.corpos.size() >= 1, "corpo com loot criado")
+	if jogo.sis.corpos.size() >= 1:
+		jogo.p_pos = jogo.sis.corpos[0]["pos"]
+		jogo._pegar_loot_perto()
+		check(jogo.sis.corpos.is_empty()
+			or not (jogo.sis.corpos[0]["itens"] as Array).is_empty() == false,
+			"loot pego do corpo (ou resto por peso)")
+	# magia sem nivel: nao quebra, so avisa
+	jogo.acao_cd = 0.0
+	jogo._skill(0)
+	check(int(jogo.sis.jogador["mp"]) == int(jogo.sis.jogador["mp_max"]),
+		"magia nivel baixo nao gastou mana")
+	# save novo formato
+	jogo._save()
+	var dados: Variant = JSON.parse_string(
+		FileAccess.get_file_as_string("user://h4miragem_godot_save_1024.json"))
+	check(dados is Dictionary and dados.get("sis") is Dictionary,
+		"save com sis.serializar()")
+	DirAccess.remove_absolute(save_path)
+	print("TESTE INTEGRACAO ", "OK" if falhas == 0 else "FALHOU (%d)" % falhas)
+	quit(1 if falhas > 0 else 0)

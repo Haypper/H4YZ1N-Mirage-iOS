@@ -3,4 +3,4 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bash godot/tools/build_ios.sh
-# v9.2.0 mapa 2048x2048 x16 andares + sistemas
+# v10.0.0 mapa 1024x1024 x16 + sistemas1024 + assets_pixel (IPA leve)

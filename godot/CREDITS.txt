@@ -1,9 +1,12 @@
 H4 MIRAGEM (Godot nativo) — CREDITOS
-Jogo original por H4YZ1N (@xzfelipezs). Nao e o Mirage Realms, sem assets dele.
-Engine: Godot 4.3 (MIT, godotengine.org). Codigo GDScript proprio, sem HTML/WebView.
+© H4YZ1N · @xzfelipezs. Jogo original refeito; nao e o Mirage Realms,
+sem assets/codigo da CipSoft nem do Mirage Realms.
+Engine: Godot 4.3 (MIT, godotengine.org). Codigo GDScript proprio,
+sem HTML/WebView, 100% offline.
 
-TEXTURAS PBR 4K — Poly Haven, licenca CC0 1.0 (dominio publico):
-https://polyhaven.com/license
-Sets (diff/nor_gl/rough/ao/disp) listados em assets_manifest.json, baixados de
-dl.polyhaven.org por tools/download_assets.py e usados nos materiais das
-regioes/casas do jogo (runtime reduz p/ 1024px; pacote guarda os originais 4K).
+MAPA 1024x1024 x 16 andares: geracao procedural deterministica propria
+(mapa1024.gd), sem pack. SISTEMAS: sistemas1024.gd (combate/loot/trade/
+quests proprios). ARTE: pixel-art nossa em assets_pixel/ (tiles,
+personagens, icones procedurais; monstros da folha de sprites gerada
+por nos) — ver assets_pixel/MANIFEST.md no repo.
+IPA leve: sem texturas PBR 4K e sem mapa2048.pack (removidos na v10).

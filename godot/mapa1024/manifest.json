@@ -1,0 +1,26 @@
+{
+ "jogo": "H4 Miragem",
+ "autor": "H4YZ1N · @xzfelipezs",
+ "largura": 1024, "altura": 1024, "andares": 16, "chunk_render": 32,
+ "geracao": "procedural deterministica em mapa1024.gd (seed 20270101, ruido de valor proprio); sem pack, 0 bytes no IPA",
+ "origem": "mapa original desenhado do zero; sem dados/sprites/codigo da CipSoft",
+ "andares_descricao": {
+  "0": "topo das torres", "1": "torres", "2": "torres", "3": "picos",
+  "4": "montanha", "5": "colinas altas", "6": "telhados/muralhas/colinas",
+  "7": "superficie - 7 cidades", "8": "cavernas", "9": "cavernas profundas",
+  "10": "masmorras", "11": "masmorras profundas", "12": "catacumbas",
+  "13": "gruta de cristal", "14": "lava", "15": "fundo (boss)"
+ },
+ "spawn_inicial": {"x": 512, "y": 528, "z": 7, "cidade": "Capital Miragem"},
+ "cidades": [
+  {"nome": "Capital Miragem", "x": 512, "y": 512, "z": 7, "raio_muralha": 48},
+  {"nome": "Cidade da Neve", "x": 512, "y": 215, "z": 7, "raio_muralha": 36},
+  {"nome": "Cidade da Floresta", "x": 810, "y": 260, "z": 7, "raio_muralha": 36},
+  {"nome": "Vila do Porto", "x": 280, "y": 270, "z": 7, "raio_muralha": 36},
+  {"nome": "Forja do Vulcao", "x": 750, "y": 575, "z": 7, "raio_muralha": 36},
+  {"nome": "Oasis do Sul", "x": 260, "y": 810, "z": 7, "raio_muralha": 36},
+  {"nome": "Porto do Pantano", "x": 810, "y": 810, "z": 7, "raio_muralha": 36}
+ ],
+ "portais": "por cidade: escada SE (cx+18,cy+18) desce z7->z15; torre NO (cx-18,cy-18) sobe z7->z0; pouso 1 tile ao lado e a escada de volta. Entradas de hunt e escadas de montanha em mapa1024.gd (ENTRADAS/MONTANHAS_ESCADA).",
+ "hook_assets_pixel": "opcional: assets_pixel/manifest.json {\"tiles\":{\"<id_bioma>\":\"arquivo.png\"},\"sprites\":{\"jogador\":\"...\",\"npc\":\"...\",\"inimigo\":\"...\"}} - se ausente, tiles/sprites procedurais proprios do main.gd"
+}
