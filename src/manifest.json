@@ -6,5 +6,6 @@
   "src/player/player-combat-creatures.js",
   "src/engine/engine3d.js",
   "src/systems/mmo-systems.js",
-  "src/multiplayer/client-ws.js"
+  "src/multiplayer/client-ws.js",
+  "src/systems/events.js"
 ]
