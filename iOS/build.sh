@@ -9,3 +9,4 @@ bash godot/tools/build_ios.sh
 # v9.0.4 retry download
 # v9.0.5 du assets
 # v9.0.6 icone embutido
+# v9.1.0 splash H4 + HUD ancorado/menor + graficos
