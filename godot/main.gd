@@ -104,7 +104,19 @@ var lbl_hp: Label; var lbl_mp: Label; var lbl_top: Label; var lbl_mission: Label
 var lbl_nivel: Label
 var lbl_chat: Label; var lbl_inv: Label; var lbl_skills: Label; var lbl_equip: Label
 var lbl_minimap: Label
-var bar_hp: ColorRect; var bar_mp: ColorRect
+var bar_hp: ColorRect; var bar_mp: ColorRect; var bar_xp: ColorRect
+var lbl_xp: Label; var lbl_ouro: Label; var lbl_battle: Label
+var inv_slots: Array = []       # [{icon, qty, nome}]
+var equip_slots := {}           # slot -> {icon, nome}
+var skill_rows: Array = []      # [{bar, lbl}]
+var battle_rows: Array = []     # [{lbl, bar}]
+var lbl_btn_pocao: Label; var lbl_btn_pao: Label
+var inv_assinatura := ""
+var icones_extra := {}
+var roof_tex: Texture2D; var wall_tex: Texture2D
+var decor_cache: Array = []
+var decor_tile := Vector2i(-99, -99)
+var npc_t := 0.0
 var hud_t := 0.0; var minimap_t := 0.0
 var minimap_tex: Texture2D
 var minimap_centro := Vector3i(-999, -999, -999)
@@ -128,6 +140,9 @@ func _ready() -> void:
 	_gerar_tiles()
 	_gerar_sprites()
 	_carregar_assets_pixel()
+	_gerar_icones_extra()
+	roof_tex = ImageTexture.create_from_image(tile_imgs[12][0])
+	wall_tex = ImageTexture.create_from_image(tile_imgs[16][1])
 	_build_world()
 	_build_hud()
 	_atualizar_chunks(true)
@@ -505,6 +520,110 @@ func _tex_de_arquivo(caminho: String) -> Texture2D:
 	var img := _img_de_arquivo(caminho)
 	return ImageTexture.create_from_image(img) if img else null
 
+
+func _icone_shape(cor: Color, forma: String) -> Texture2D:
+	var img := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+	match forma:
+		"pao":
+			for y in range(16, 34):
+				for x in range(8, 40):
+					var d := Vector2((x - 24) / 16.0, (y - 25) / 9.0).length()
+					if d <= 1.0:
+						img.set_pixel(x, y, cor.darkened(d * 0.35))
+			for i in 3:
+				_ret(img, 15 + i * 8, 19, 2, 7, cor.darkened(0.45))
+		"armadura":
+			_ret(img, 14, 10, 20, 24, cor)
+			_ret(img, 8, 12, 7, 14, cor.darkened(0.2))
+			_ret(img, 33, 12, 7, 14, cor.darkened(0.2))
+			_ret(img, 14, 10, 20, 4, cor.lightened(0.25))
+			_ret(img, 22, 14, 4, 20, cor.darkened(0.3))
+		"pele":
+			_disco(img, 24, 24, 15, cor)
+			_disco(img, 17, 18, 8, cor.lightened(0.18))
+			_disco(img, 31, 30, 7, cor.darkened(0.18))
+		"cristal":
+			for j in 26:
+				_ret(img, 20 + j / 6, 38 - j, 7 - j / 6, 2, cor)
+			_ret(img, 23, 12, 2, 24, Color.WHITE)
+		"osso":
+			_ret(img, 13, 21, 22, 6, cor)
+			_disco(img, 13, 20, 5, cor); _disco(img, 13, 28, 5, cor)
+			_disco(img, 35, 20, 5, cor); _disco(img, 35, 28, 5, cor)
+		"machado":
+			_ret(img, 22, 12, 4, 28, Color(0.45, 0.30, 0.16))
+			_disco(img, 31, 16, 9, cor)
+			_ret(img, 22, 8, 10, 16, cor)
+		"arco":
+			for j in 30:
+				var t := float(j) / 29.0
+				var x := 16 + int(sin(t * PI) * 10.0)
+				_ret(img, x, 8 + j, 3, 2, cor)
+			_ret(img, 16, 8, 1, 32, Color(0.9, 0.9, 0.85))
+		"flecha":
+			_ret(img, 10, 34, 26, 3, cor)
+			_ret(img, 33, 30, 8, 4, Color(0.75, 0.75, 0.78))
+			_ret(img, 8, 29, 7, 4, Color(0.85, 0.3, 0.25))
+			_ret(img, 8, 36, 7, 4, Color(0.85, 0.3, 0.25))
+		_:
+			_disco(img, 24, 24, 14, cor)
+			_disco(img, 19, 19, 6, cor.lightened(0.3))
+	return ImageTexture.create_from_image(img)
+
+func _gerar_icones_extra() -> void:
+	icones_extra = {
+		"pao": _icone_shape(Color(0.85, 0.62, 0.32), "pao"),
+		"carne_assada": _icone_shape(Color(0.72, 0.32, 0.22), "pao"),
+		"armadura": _icone_shape(Color(0.55, 0.58, 0.65), "armadura"),
+		"tunica": _icone_shape(Color(0.45, 0.55, 0.85), "armadura"),
+		"pele": _icone_shape(Color(0.55, 0.42, 0.30), "pele"),
+		"cristal": _icone_shape(Color(0.55, 0.85, 1.0), "cristal"),
+		"osso": _icone_shape(Color(0.92, 0.89, 0.80), "osso"),
+		"machado": _icone_shape(Color(0.72, 0.74, 0.78), "machado"),
+		"arco": _icone_shape(Color(0.50, 0.34, 0.18), "arco"),
+		"flecha": _icone_shape(Color(0.60, 0.42, 0.24), "flecha"),
+		"generico": _icone_shape(Color(0.65, 0.55, 0.40), "generico"),
+	}
+
+func _icon_item(id: String) -> Texture2D:
+	if id == "":
+		return null
+	if icones.has(id):
+		return icones[id]
+	if id.begins_with("pocao_vida"):
+		return icones.get("pocao_vida")
+	if id.begins_with("pocao_mana"):
+		return icones.get("pocao_mana")
+	if id == "moeda":
+		return icones.get("ouro")
+	if id.begins_with("espada") or id.begins_with("lamina"):
+		return icones.get("espada")
+	if id.begins_with("escudo"):
+		return icones.get("escudo")
+	if id.begins_with("cajado"):
+		return icones.get("cajado")
+	if id in ["sacola", "mochila_grande"]:
+		return icones.get("mochila")
+	if id.begins_with("machado") or id.begins_with("clava"):
+		return icones_extra.get("machado")
+	if id.begins_with("arco"):
+		return icones_extra.get("arco")
+	if id == "flecha":
+		return icones_extra.get("flecha")
+	if id in ["pao", "carne_assada"]:
+		return icones_extra.get(id)
+	if id in ["tunica"]:
+		return icones_extra.get("tunica")
+	if id in ["cota_malha", "armadura_placas"]:
+		return icones_extra.get("armadura")
+	if "cristal" in id:
+		return icones_extra.get("cristal")
+	if "pele" in id or "couro" in id or "capuz" in id or "faixa" in id:
+		return icones_extra.get("pele")
+	if "osso" in id or "presa" in id or "chifre" in id or "ferrao" in id:
+		return icones_extra.get("osso")
+	return icones_extra.get("generico")
+
 # ---------- mundo / entidades ----------
 func _build_world() -> void:
 	var layer := CanvasLayer.new(); layer.layer = 0; add_child(layer)
@@ -531,6 +650,21 @@ func _colocar_npcs() -> void:
 				pos = _tile_andavel_perto(centro, 7)
 			npcs.append({"id": String(def["id"]), "nome": String(def["nome"]),
 				"pos": pos, "andar": 7})
+	# moradores DENTRO de casas da Capital (interior entravel v10.2)
+	for morador in [["aldeao", "Morador", Vector2(497.5, 498.5)],
+			["aldeia", "Moradora", Vector2(526.5, 498.5)],
+			["aldeao", "Pescador", Vector2(497.5, 530.5)]]:
+		if mapa.andavel(int(morador[2].x), int(morador[2].y), 7):
+			npcs.append({"id": String(morador[0]), "nome": String(morador[1]),
+				"pos": morador[2], "andar": 7, "casa": true})
+	# aldeoes andando pela praca/ruas da Capital (cidade viva)
+	for i in 6:
+		var ang := TAU * float(i) / 6.0
+		npcs.append({"id": "aldeao" if i % 2 == 0 else "aldeia",
+			"nome": ["Tomas", "Lia", "Rui", "Marta", "Ivo", "Nina"][i],
+			"pos": Vector2(512.5 + cos(ang) * 9.0, 512.5 + sin(ang) * 9.0),
+			"andar": 7, "anda": true, "casa_pos": Vector2(512.5, 512.5),
+			"alvo": Vector2(512.5, 512.5), "pausa": float(i)})
 	# guarda da Capital (flavor, sprite proprio; sem trade)
 	npcs.append({"id": "guarda", "nome": "Guarda da Capital",
 		"pos": Vector2(506.5, 522.5), "andar": 7})
@@ -664,6 +798,7 @@ func _atualizar_grade_animada() -> void:
 		return
 	grade_tile = t
 	tiles_animados.clear()
+	decor_cache.clear()  # decor pre-computado 1x por tile (FPS)
 	var vp := get_viewport().get_visible_rect().size
 	var rx := int(vp.x / tile_px * 0.5) + 2
 	var ry := int(vp.y / tile_px * 0.5) + 2
@@ -672,6 +807,13 @@ func _atualizar_grade_animada() -> void:
 			var b: int = mapa.bioma_em(x, y, andar)
 			if b == MapaScript.T_AGUA or b == MapaScript.T_LAVA:
 				tiles_animados.append([Vector2i(x, y), b])
+			if b in [1, 2, 3, 4, 5, 6, 7, 8, 13, 25]:
+				var h := _hash_tile(x, y, andar * 17 + 5)
+				if h <= 0.34:  # mapa denso (v10.2)
+					decor_cache.append([Vector2(x, y) + Vector2(
+						_hash_tile(x, y, 91) * 0.7 + 0.1,
+						_hash_tile(x, y, 97) * 0.7 + 0.15),
+						int(h * 100.0) % 7, int(h * 997.0) % 4, b])
 
 # ---------- desenho do mundo ----------
 func _tela_pos(tile_pos: Vector2) -> Vector2:
@@ -711,13 +853,24 @@ func _desenhar_mundo(c: Control) -> void:
 		c.draw_rect(Rect2(pos + Vector2(tile_px * 0.18, tile_px * (0.25 + fase * 0.4)),
 			Vector2(tile_px * 0.64, 3.0)), cor)
 	_desenhar_decor(c)
+	_desenhar_casas(c)
 	if andar == 7:
 		_desenhar_praca(c)
+		_desenhar_props(c)
 	# entidades ordenadas por y (profundidade top-down)
 	var fila: Array = []
+	var minha_casa := _casa_do_jogador()
 	for n in npcs:
-		if int(n["andar"]) == andar:
-			fila.append({"y": (n["pos"] as Vector2).y, "tipo": "npc", "d": n})
+		if int(n["andar"]) != andar:
+			continue
+		if bool(n.get("casa", false)):
+			var casa_npc: Dictionary = mapa.casa_em(
+				int((n["pos"] as Vector2).x), int((n["pos"] as Vector2).y))
+			if minha_casa.is_empty() or casa_npc.is_empty() \
+					or int(casa_npc["ox"]) != int(minha_casa["ox"]) \
+					or int(casa_npc["oy"]) != int(minha_casa["oy"]):
+				continue  # dentro de casa: telhado esconde
+		fila.append({"y": (n["pos"] as Vector2).y, "tipo": "npc", "d": n})
 	for corpo in sis.corpos:
 		if int(corpo["andar"]) == andar \
 				and (corpo["pos"] as Vector2).distance_to(p_pos) < 30.0:
@@ -802,66 +955,270 @@ func _hash_tile(x: int, y: int, sal: int) -> float:
 	return float(h & 0xffff) / 65535.0
 
 func _desenhar_decor(c: Control) -> void:
-	# Variedade no chao: flores, tufos, pedras, arbustos, cogumelos —
-	# deterministico por tile, so nos tiles visiveis (barato, 60 FPS).
-	var vp := c.size
-	var rx := int(vp.x / tile_px * 0.5) + 2
-	var ry := int(vp.y / tile_px * 0.5) + 2
-	var cx := int(cam.x); var cy := int(cam.y)
-	for y in range(cy - ry, cy + ry + 1):
-		for x in range(cx - rx, cx + rx + 1):
-			var b: int = mapa.bioma_em(x, y, andar)
-			if b not in [1, 2, 4, 5, 7, 3, 6, 8, 13]:
+	# Decor denso pre-computado (decor_cache): flores, tufos, pedras,
+	# arbustos, cogumelos, troncos, arbusto com fruta. So desenha a lista.
+	for item in decor_cache:
+		var pos := _tela_pos(item[0])
+		if pos.x < -30 or pos.y < -30 or pos.x > c.size.x + 30 \
+				or pos.y > c.size.y + 30:
+			continue
+		var b: int = int(item[3])
+		match int(item[1]):
+			0:  # flor
+				if b in [1, 2, 7, 25]:
+					var cor: Color = [Color(1, 0.55, 0.65), Color(1, 0.85, 0.3),
+						Color.WHITE, Color(0.75, 0.55, 1)][int(item[2])]
+					for q in 4:
+						c.draw_circle(pos + Vector2(cos(q * TAU / 4.0),
+							sin(q * TAU / 4.0)) * 3.4, 2.8, cor)
+					c.draw_circle(pos, 2.1, Color(1, 0.9, 0.35))
+			1:  # tufo
+				var cor2: Color = Color(0.22, 0.52, 0.24) if b != 3 \
+					else Color(0.62, 0.55, 0.30)
+				for q in 6:
+					c.draw_line(pos + Vector2(q * 2.4 - 6.0, 3.0),
+						pos + Vector2(q * 2.4 - 7.0, -7.0 - (q % 3) * 2.0),
+						cor2, 2.0)
+			2:  # pedra
+				c.draw_circle(pos + Vector2(0, 2), 6.0, Color(0, 0, 0, 0.22))
+				c.draw_circle(pos, 5.5, Color(0.55, 0.54, 0.52))
+				c.draw_circle(pos + Vector2(-1.5, -1.5), 3.2,
+					Color(0.72, 0.71, 0.68))
+			3:  # arbusto
+				if b in [1, 2, 4, 7, 25]:
+					c.draw_circle(pos + Vector2(0, 3), 8.5, Color(0, 0, 0, 0.22))
+					c.draw_circle(pos, 8.0, Color(0.16, 0.44, 0.20))
+					c.draw_circle(pos + Vector2(-4, -3), 5.5,
+						Color(0.24, 0.56, 0.26))
+					c.draw_circle(pos + Vector2(4, -2), 5.0,
+						Color(0.20, 0.50, 0.23))
+			4:  # cogumelo / cristal / caixa
+				if b == 8:
+					c.draw_circle(pos, 3.8, Color(0.62, 0.92, 1.0, 0.85))
+				elif b == 13:
+					c.draw_rect(Rect2(pos - Vector2(7, 3), Vector2(14, 6)),
+						Color(0.45, 0.30, 0.16))
+					c.draw_rect(Rect2(pos - Vector2(7, 3), Vector2(14, 2)),
+						Color(0.58, 0.40, 0.22))
+				else:
+					c.draw_rect(Rect2(pos + Vector2(-1.5, 0), Vector2(3, 5)),
+						Color(0.92, 0.88, 0.78))
+					c.draw_circle(pos, 4.8, Color(0.82, 0.28, 0.22))
+					c.draw_circle(pos + Vector2(-1.5, -1), 1.2, Color.WHITE)
+			5:  # tronco caido / toco
+				c.draw_rect(Rect2(pos - Vector2(10, 3), Vector2(20, 6)),
+					Color(0.42, 0.29, 0.17))
+				c.draw_circle(pos + Vector2(10, 0), 3.5, Color(0.72, 0.56, 0.36))
+				c.draw_circle(pos + Vector2(-10, 0), 3.5, Color(0.62, 0.47, 0.30))
+			6:  # arbusto com fruta / placa / barril na cidade
+				if b == 13:
+					c.draw_rect(Rect2(pos - Vector2(6, 8), Vector2(12, 14)),
+						Color(0.50, 0.35, 0.20))
+					c.draw_rect(Rect2(pos - Vector2(6, -1), Vector2(12, 2)),
+						Color(0.35, 0.24, 0.14))
+					c.draw_circle(pos + Vector2(0, -8), 6.0,
+						Color(0.60, 0.44, 0.27))
+				elif b in [1, 2, 7]:
+					c.draw_circle(pos, 7.5, Color(0.18, 0.48, 0.22))
+					for q in 5:
+						c.draw_circle(pos + Vector2(cos(q * 2.2), sin(q * 2.2)) * 4.5,
+							1.8, Color(0.95, 0.35, 0.30))
+
+func _casa_do_jogador() -> Dictionary:
+	if andar != 7:
+		return {}
+	return mapa.casa_em(int(floor(p_pos.x)), int(floor(p_pos.y)))
+
+func _moveis_bloqueia(x: int, y: int) -> bool:
+	if andar != 7:
+		return false
+	var casa: Dictionary = mapa.casa_em(x, y)
+	if casa.is_empty():
+		return false
+	return Vector2i(int(casa["px"]), int(casa["py"])) in \
+		[Vector2i(1, 1), Vector2i(5, 1), Vector2i(5, 2), Vector2i(1, 2)]
+
+func _desenhar_casas(c: Control) -> void:
+	# Telhado por cima das casas; some na casa onde o jogador esta
+	# (interior com moveis). Fachada sul com porta aberta sempre visivel.
+	if andar != 7:
+		return
+	var minha := _casa_do_jogador()
+	var tints := [Color(1, 1, 1), Color(0.82, 0.72, 0.62),
+		Color(0.72, 0.80, 1.05), Color(0.78, 1.0, 0.82)]
+	for cidade in MapaScript.CIDADES:
+		var cx := int(cidade[1]); var cy := int(cidade[2])
+		if Vector2(cx, cy).distance_to(cam) > 90.0:
+			continue
+		for gy in range(-6, 7):
+			for gx in range(-6, 7):
+				var ox := cx + gx * 9
+				var oy := cy + gy * 8
+				var casa: Dictionary = mapa.casa_em(ox + 3, oy + 2)
+				if casa.is_empty() or int(casa["ox"]) != ox \
+						or int(casa["oy"]) != oy:
+					continue
+				var canto := _tela_pos(Vector2(ox, oy))
+				if canto.x < -tile_px * 8 or canto.y < -tile_px * 6 \
+						or canto.x > c.size.x + tile_px \
+						or canto.y > c.size.y + tile_px:
+					continue
+				var dentro := not minha.is_empty() \
+					and int(minha["ox"]) == ox and int(minha["oy"]) == oy
+				var tint: Color = tints[int(abs((ox / 9) * 31 + (oy / 8) * 57)) % 4]
+				if dentro:
+					_desenhar_interior(c, ox, oy)
+				else:
+					# sombra + telhado (4 fileiras) + chamine
+					c.draw_rect(Rect2(canto + Vector2(6, 8),
+						Vector2(tile_px * 7, tile_px * 5)), Color(0, 0, 0, 0.22))
+					for ty in 4:
+						for tx in 7:
+							c.draw_texture_rect(roof_tex, Rect2(
+								canto + Vector2(tx, ty) * tile_px,
+								Vector2(tile_px + 1, tile_px + 1)), false, tint)
+					c.draw_rect(Rect2(canto + Vector2(tile_px * 5.3, tile_px * 0.4),
+						Vector2(tile_px * 0.55, tile_px * 0.8)),
+						Color(0.55, 0.42, 0.38))
+					c.draw_circle(canto + Vector2(tile_px * 5.6, tile_px * 0.3),
+						6.0 + sin(Time.get_ticks_msec() / 700.0 + ox) * 1.5,
+						Color(1, 1, 1, 0.35))
+				# fachada sul: parede + janela + porta
+				var fachada := canto + Vector2(0, tile_px * 4)
+				for tx in 7:
+					if tx == 3:
+						continue
+					c.draw_texture_rect(wall_tex, Rect2(
+						fachada + Vector2(tx * tile_px, 0),
+						Vector2(tile_px + 1, tile_px + 1)), false, tint)
+				var porta := fachada + Vector2(tile_px * 3, 0)
+				c.draw_rect(Rect2(porta + Vector2(3, 2),
+					Vector2(tile_px - 6, tile_px - 2)), Color(0.30, 0.19, 0.10))
+				c.draw_rect(Rect2(porta + Vector2(6, 5),
+					Vector2(tile_px - 12, tile_px - 8)), Color(0.42, 0.27, 0.14))
+				c.draw_circle(porta + Vector2(tile_px - 11, tile_px * 0.55),
+					2.6, Color(0.95, 0.80, 0.35))
+				c.draw_rect(Rect2(porta + Vector2(-2, tile_px - 3),
+					Vector2(tile_px + 4, 4)), Color(0.55, 0.52, 0.48))
+				# barril + caixa ao lado da porta
+				var barril := fachada + Vector2(tile_px * 4.25, tile_px * 0.45)
+				c.draw_rect(Rect2(barril - Vector2(7, 9), Vector2(14, 16)),
+					Color(0.50, 0.35, 0.20))
+				c.draw_rect(Rect2(barril - Vector2(7, 1), Vector2(14, 2)),
+					Color(0.35, 0.24, 0.14))
+
+func _desenhar_interior(c: Control, ox: int, oy: int) -> void:
+	# interior: tapete, cama, bau, lareira acesa, mesa/cadeira, prateleira
+	var canto := _tela_pos(Vector2(ox, oy))
+	var tp := tile_px
+	c.draw_rect(Rect2(canto + Vector2(tp * 2.1, tp * 1.6),
+		Vector2(tp * 2.8, tp * 1.9)), Color(0.55, 0.18, 0.22))
+	c.draw_rect(Rect2(canto + Vector2(tp * 2.3, tp * 1.8),
+		Vector2(tp * 2.4, tp * 1.5)), Color(0.68, 0.28, 0.30))
+	# cama (1,1)
+	var cama := canto + Vector2(tp * 1.05, tp * 1.05)
+	c.draw_rect(Rect2(cama, Vector2(tp * 0.9, tp * 0.9)), Color(0.40, 0.26, 0.15))
+	c.draw_rect(Rect2(cama + Vector2(3, 14), Vector2(tp * 0.9 - 6, tp * 0.9 - 17)),
+		Color(0.25, 0.45, 0.85))
+	c.draw_rect(Rect2(cama + Vector2(4, 3), Vector2(tp * 0.9 - 8, 10)), Color.WHITE)
+	# bau (5,1)
+	var bau := canto + Vector2(tp * 5.1, tp * 1.2)
+	c.draw_rect(Rect2(bau, Vector2(tp * 0.8, tp * 0.62)), Color(0.48, 0.32, 0.17))
+	c.draw_rect(Rect2(bau, Vector2(tp * 0.8, 7)), Color(0.60, 0.42, 0.22))
+	c.draw_rect(Rect2(bau + Vector2(tp * 0.34, 6), Vector2(7, 9)),
+		Color(0.95, 0.80, 0.35))
+	# lareira (5,2) com fogo animado
+	var lar := canto + Vector2(tp * 5.05, tp * 2.05)
+	c.draw_rect(Rect2(lar, Vector2(tp * 0.9, tp * 0.9)), Color(0.45, 0.42, 0.40))
+	c.draw_rect(Rect2(lar + Vector2(7, 12), Vector2(tp * 0.9 - 14, tp * 0.9 - 15)),
+		Color(0.12, 0.07, 0.05))
+	var chama := 0.75 + sin(Time.get_ticks_msec() / 130.0) * 0.25
+	c.draw_circle(lar + Vector2(tp * 0.45, tp * 0.68), 9.0 * chama,
+		Color(1.0, 0.50, 0.12))
+	c.draw_circle(lar + Vector2(tp * 0.45, tp * 0.74), 5.5 * chama,
+		Color(1.0, 0.82, 0.30))
+	# mesa (1,2) + cadeira + prato
+	var mesa := canto + Vector2(tp * 1.08, tp * 2.15)
+	c.draw_rect(Rect2(mesa, Vector2(tp * 0.84, tp * 0.7)), Color(0.52, 0.36, 0.20))
+	c.draw_rect(Rect2(mesa, Vector2(tp * 0.84, 5)), Color(0.66, 0.47, 0.28))
+	c.draw_circle(mesa + Vector2(tp * 0.42, tp * 0.38), 6.0, Color.WHITE)
+	c.draw_circle(mesa + Vector2(tp * 0.42, tp * 0.38), 3.5,
+		Color(0.85, 0.62, 0.32))
+	c.draw_rect(Rect2(canto + Vector2(tp * 2.15, tp * 2.3),
+		Vector2(tp * 0.5, tp * 0.5)), Color(0.45, 0.30, 0.17))
+	# prateleira na parede norte
+	c.draw_rect(Rect2(canto + Vector2(tp * 2.2, tp * 0.72),
+		Vector2(tp * 2.4, 6)), Color(0.45, 0.30, 0.17))
+	for i in 5:
+		c.draw_rect(Rect2(canto + Vector2(tp * (2.35 + i * 0.45), tp * 0.42),
+			Vector2(9, tp * 0.3)),
+			[Color(0.8, 0.3, 0.25), Color(0.3, 0.55, 0.85),
+			Color(0.35, 0.7, 0.4), Color(0.9, 0.75, 0.3),
+			Color(0.65, 0.4, 0.85)][i])
+
+func _desenhar_props(c: Control) -> void:
+	# mercado, poco, placas e cercas da Capital (cidade viva)
+	if andar != 7 or Vector2(512, 512).distance_to(cam) > 95.0:
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	# barracas de mercado em volta da praca
+	for barraca in [[Vector2(503, 501), Color(0.85, 0.30, 0.25)],
+			[Vector2(519, 501), Color(0.25, 0.50, 0.85)],
+			[Vector2(503, 521), Color(0.30, 0.70, 0.40)],
+			[Vector2(519, 521), Color(0.90, 0.65, 0.20)]]:
+		var p := _tela_pos(barraca[0])
+		if p.x < -160 or p.y < -120 or p.x > c.size.x + 160 or p.y > c.size.y + 120:
+			continue
+		var cor: Color = barraca[1]
+		c.draw_rect(Rect2(p + Vector2(-52, 18), Vector2(104, 10)),
+			Color(0, 0, 0, 0.22))
+		c.draw_rect(Rect2(p + Vector2(-46, -2), Vector2(92, 26)),
+			Color(0.52, 0.36, 0.20))  # balcao
+		for i in 7:  # mercadorias
+			c.draw_circle(p + Vector2(-36 + i * 12, 4), 5.0,
+				[Color(0.95, 0.55, 0.20), Color(0.85, 0.25, 0.25),
+				Color(0.45, 0.80, 0.35), Color(0.95, 0.85, 0.35)][i % 4])
+		c.draw_rect(Rect2(p + Vector2(-48, -34), Vector2(5, 36)),
+			Color(0.42, 0.29, 0.17))
+		c.draw_rect(Rect2(p + Vector2(43, -34), Vector2(5, 36)),
+			Color(0.42, 0.29, 0.17))
+		for i in 6:  # toldo listrado
+			c.draw_rect(Rect2(p + Vector2(-54 + i * 18, -46 - (i % 2) * 2),
+				Vector2(18, 15)), cor if i % 2 == 0 else Color.WHITE)
+	# poco a leste da praca
+	var poco := _tela_pos(Vector2(524.5, 512.5))
+	c.draw_circle(poco + Vector2(0, 5), 26.0, Color(0, 0, 0, 0.25))
+	c.draw_circle(poco, 24.0, Color(0.52, 0.50, 0.47))
+	c.draw_circle(poco, 17.0, Color(0.10, 0.30, 0.62))
+	c.draw_rect(Rect2(poco + Vector2(-24, -40), Vector2(5, 34)),
+		Color(0.45, 0.31, 0.18))
+	c.draw_rect(Rect2(poco + Vector2(19, -40), Vector2(5, 34)),
+		Color(0.45, 0.31, 0.18))
+	c.draw_rect(Rect2(poco + Vector2(-28, -48), Vector2(56, 9)),
+		Color(0.68, 0.30, 0.22))
+	# placas nos portoes
+	for placa in [[Vector2(509, 562), "Saida Sul"], [Vector2(562, 509), "Saida Leste"],
+			[Vector2(459, 509), "Saida Oeste"], [Vector2(509, 459), "Saida Norte"]]:
+		var p2 := _tela_pos(placa[0])
+		if p2.x < -90 or p2.y < -60 or p2.x > c.size.x + 90 or p2.y > c.size.y + 60:
+			continue
+		c.draw_rect(Rect2(p2 + Vector2(-2, -6), Vector2(4, 26)),
+			Color(0.42, 0.29, 0.17))
+		c.draw_rect(Rect2(p2 + Vector2(-42, -30), Vector2(84, 24)),
+			Color(0.58, 0.42, 0.25))
+		c.draw_string(fonte, p2 + Vector2(-42, -13), String(placa[1]),
+			HORIZONTAL_ALIGNMENT_CENTER, 84.0, 14, Color(0.16, 0.10, 0.05))
+	# cercas ao longo da estrada sul
+	for lado in [-3.2, 3.2]:
+		for i in range(0, 22, 2):
+			var p3 := _tela_pos(Vector2(512.5 + lado, 566.0 + i * 2.0))
+			if p3.x < -40 or p3.y < -40 or p3.x > c.size.x + 40 \
+					or p3.y > c.size.y + 40:
 				continue
-			var h := _hash_tile(x, y, andar * 17 + 5)
-			if h > 0.20:
-				continue
-			var pos := _tela_pos(Vector2(x, y)) + Vector2(
-				_hash_tile(x, y, 91) * tile_px * 0.7 + 4.0,
-				_hash_tile(x, y, 97) * tile_px * 0.7 + 6.0)
-			match int(h * 100.0) % 5:
-				0:  # flor
-					if b in [1, 2, 7]:
-						var cor: Color = [Color(1, 0.55, 0.65), Color(1, 0.85, 0.3),
-							Color.WHITE, Color(0.75, 0.55, 1)][int(h * 997.0) % 4]
-						for p in 4:
-							c.draw_circle(pos + Vector2(cos(p * TAU / 4.0),
-								sin(p * TAU / 4.0)) * 3.2, 2.6, cor)
-						c.draw_circle(pos, 2.0, Color(1, 0.9, 0.35))
-				1:  # tufo de grama / junco
-					var cor2: Color = Color(0.22, 0.52, 0.24) if b != 3 \
-						else Color(0.62, 0.55, 0.30)
-					for p in 5:
-						c.draw_line(pos + Vector2(p * 2.4 - 5.0, 3.0),
-							pos + Vector2(p * 2.4 - 6.0, -6.0 - (p % 3) * 2.0),
-							cor2, 2.0)
-				2:  # pedra
-					c.draw_circle(pos + Vector2(0, 2), 5.5, Color(0, 0, 0, 0.22))
-					c.draw_circle(pos, 5.0, Color(0.55, 0.54, 0.52))
-					c.draw_circle(pos + Vector2(-1.5, -1.5), 3.0,
-						Color(0.72, 0.71, 0.68))
-				3:  # arbusto
-					if b in [1, 2, 4, 7]:
-						c.draw_circle(pos + Vector2(0, 3), 8.0,
-							Color(0, 0, 0, 0.22))
-						c.draw_circle(pos, 7.5, Color(0.16, 0.44, 0.20))
-						c.draw_circle(pos + Vector2(-4, -3), 5.0,
-							Color(0.24, 0.56, 0.26))
-						c.draw_circle(pos + Vector2(4, -2), 4.5,
-							Color(0.20, 0.50, 0.23))
-				4:  # cogumelo / cristalzinho / osso por bioma
-					if b == 8:
-						c.draw_circle(pos, 3.5, Color(0.62, 0.92, 1.0, 0.85))
-					elif b == 13:
-						c.draw_rect(Rect2(pos - Vector2(7, 3),
-							Vector2(14, 6)), Color(0.45, 0.30, 0.16))
-						c.draw_rect(Rect2(pos - Vector2(7, 3),
-							Vector2(14, 2)), Color(0.58, 0.40, 0.22))
-					else:
-						c.draw_rect(Rect2(pos + Vector2(-1.5, 0),
-							Vector2(3, 5)), Color(0.92, 0.88, 0.78))
-						c.draw_circle(pos, 4.5, Color(0.82, 0.28, 0.22))
-						c.draw_circle(pos + Vector2(-1.5, -1), 1.2, Color.WHITE)
+			c.draw_rect(Rect2(p3 + Vector2(-2, -13), Vector2(4, 16)),
+				Color(0.50, 0.36, 0.21))
+			c.draw_rect(Rect2(p3 + Vector2(-2, -10),
+				Vector2(4, tile_px * 1.9)), Color(0.56, 0.41, 0.25))
 
 func _desenhar_praca(c: Control) -> void:
 	# fonte de verdade da Capital (512,512): borda de pedra, agua animada,
@@ -1012,81 +1369,239 @@ func _anchor(c: Control, al: float, at: float, ar: float, ab: float,
 	c.offset_left = ol; c.offset_top = ot; c.offset_right = orr; c.offset_bottom = ob
 	return c
 
+
+func _estilo(cor: Color, borda: Color, raio := 6, largura_borda := 2) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = cor
+	sb.border_color = borda
+	sb.set_border_width_all(largura_borda)
+	sb.set_corner_radius_all(raio)
+	return sb
+
+func _slot(parent: Control, pos: Vector2, lado: float) -> Dictionary:
+	# slot classico: fundo escuro, borda dourada, icone, quantidade, nome
+	var painel := Panel.new()
+	painel.position = pos; painel.size = Vector2(lado, lado)
+	painel.add_theme_stylebox_override("panel",
+		_estilo(Color(0.13, 0.10, 0.07, 0.96), Color(0.72, 0.55, 0.30), 5))
+	parent.add_child(painel)
+	var icon := TextureRect.new()
+	icon.position = Vector2(5, 3); icon.size = Vector2(lado - 10, lado - 16)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	painel.add_child(icon)
+	var qty := _label(painel, "", Vector2(lado - 26, 1), 14,
+		Color(1, 0.95, 0.75))
+	qty.size = Vector2(24, 18)
+	qty.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var nome := _label(painel, "", Vector2(1, lado - 15), 9,
+		Color(0.92, 0.88, 0.78))
+	nome.size = Vector2(lado - 2, 14)
+	nome.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var btn := Button.new()
+	btn.set_anchors_preset(Control.PRESET_FULL_RECT)
+	btn.focus_mode = Control.FOCUS_NONE
+	var vazio := StyleBoxEmpty.new()
+	btn.add_theme_stylebox_override("normal", vazio)
+	btn.add_theme_stylebox_override("hover", vazio)
+	btn.add_theme_stylebox_override("pressed",
+		_estilo(Color(1, 0.9, 0.5, 0.25), Color(1, 0.9, 0.5), 5))
+	painel.add_child(btn)
+	return {"painel": painel, "icon": icon, "qty": qty, "nome": nome,
+		"btn": btn, "item": ""}
+
+func _barra(parent: Control, pos: Vector2, tam: Vector2, cor: Color) -> ColorRect:
+	var bg := ColorRect.new(); bg.position = pos; bg.size = tam
+	bg.color = Color(0.08, 0.06, 0.05)
+	parent.add_child(bg)
+	var moldura := Panel.new(); moldura.position = pos; moldura.size = tam
+	moldura.add_theme_stylebox_override("panel",
+		_estilo(Color(0, 0, 0, 0), Color(0.72, 0.55, 0.30), 4, 1))
+	moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(moldura)
+	var fill := ColorRect.new(); fill.position = pos + Vector2(1, 1)
+	fill.size = tam - Vector2(2, 2); fill.color = cor
+	parent.add_child(fill)
+	fill.set_meta("bg", bg)
+	fill.set_meta("moldura", moldura)
+	return fill
+
+func _botao_acao(parent: Control, texto: String, icone: Texture2D,
+		cor: Color, acao: Callable) -> Label:
+	var btn := Button.new()
+	btn.custom_minimum_size = Vector2(78, 66)
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.add_theme_stylebox_override("normal",
+		_estilo(cor, Color(0.90, 0.75, 0.45), 10))
+	btn.add_theme_stylebox_override("pressed",
+		_estilo(cor.lightened(0.35), Color(1, 0.95, 0.6), 10))
+	btn.add_theme_stylebox_override("hover",
+		_estilo(cor.lightened(0.15), Color(0.90, 0.75, 0.45), 10))
+	btn.pressed.connect(acao)
+	parent.add_child(btn)
+	if icone:
+		var tr := TextureRect.new()
+		tr.position = Vector2(23, 4); tr.size = Vector2(32, 32)
+		tr.texture = icone
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(tr)
+	var l := _label(btn, texto, Vector2(0, 38), 15, Color.WHITE)
+	l.size = Vector2(78, 24)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+func _cabecalho(parent: Control, texto: String, y: float) -> void:
+	var faixa := ColorRect.new()
+	faixa.position = Vector2(8, y); faixa.size = Vector2(300, 22)
+	faixa.color = Color(0.22, 0.16, 0.10, 0.95)
+	parent.add_child(faixa)
+	var l := _label(parent, texto, Vector2(8, y + 1), 15, Color(1, 0.88, 0.58))
+	l.size = Vector2(300, 20)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
 func _build_hud() -> void:
+	# HUD classico v10.2: painel direito continuo (minimapa, vida/mana,
+	# equipamento em slots, inventario em grade, skills com barras),
+	# missoes + battle list a esquerda, chat embaixo, hotkeys grandes.
 	var layer := CanvasLayer.new(); layer.layer = 10; add_child(layer)
 	var hud := Control.new(); hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(hud)
-	# esquerda topo: retrato + nivel + vida/mana
-	var st := _panel(hud, Rect2(0, 0, 10, 10))
-	_anchor(st, 0, 0, 0, 0, 14, 10, 314, 88)
-	lbl_nivel = _label(st, "Lv. 1  H4YZ1N", Vector2(72, 6), 19, Color(1, 0.9, 0.6))
-	var retrato := TextureRect.new(); retrato.position = Vector2(10, 8)
-	retrato.size = Vector2(48, 64); retrato.texture = sprite_jogador
-	retrato.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	retrato.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	retrato.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	st.add_child(retrato)
-	var bg1 := ColorRect.new(); bg1.position = Vector2(72, 34); bg1.size = Vector2(210, 17)
-	bg1.color = Color(0.15, 0.05, 0.05); st.add_child(bg1)
-	bar_hp = ColorRect.new(); bar_hp.position = bg1.position; bar_hp.size = bg1.size
-	bar_hp.color = Color(0.9, 0.12, 0.12); st.add_child(bar_hp)
-	lbl_hp = _label(st, "", Vector2(140, 34), 14)
-	var bg2 := ColorRect.new(); bg2.position = Vector2(72, 55); bg2.size = Vector2(210, 15)
-	bg2.color = Color(0.04, 0.06, 0.18); st.add_child(bg2)
-	bar_mp = ColorRect.new(); bar_mp.position = bg2.position; bar_mp.size = bg2.size
-	bar_mp.color = Color(0.15, 0.4, 1.0); st.add_child(bar_mp)
-	lbl_mp = _label(st, "", Vector2(140, 55), 13)
-	lbl_top = _label(hud, "", Vector2(0, 8), 15, Color(0.85, 1.0, 0.85))
-	_anchor(lbl_top, 0.5, 0, 0.5, 0, -210, 8, 210, 30)
-	lbl_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# esquerda: missoes + skills
-	var ms := _panel(hud, Rect2(0, 0, 10, 10))
-	_anchor(ms, 0, 0, 0, 0, 14, 96, 264, 222)
-	_label(ms, "Missoes", Vector2(12, 8), 17, Color(1, 0.85, 0.5))
-	lbl_mission = _label(ms, "", Vector2(12, 34), 14)
-	var sk := _panel(hud, Rect2(0, 0, 10, 10))
-	_anchor(sk, 0, 0, 0, 0, 14, 230, 264, 356)
-	_label(sk, "Skills", Vector2(12, 8), 17, Color(1, 0.85, 0.5))
-	lbl_skills = _label(sk, "", Vector2(12, 34), 14)
-	# direita: minimapa, equip, inventario
-	var mm := _panel(hud, Rect2(0, 0, 10, 10))
-	_anchor(mm, 1, 0, 1, 0, -234, 10, -14, 140)
-	lbl_minimap = _label(mm, "Mapa 1024 · andar 7", Vector2(34, 4), 15, Color(1, 0.9, 0.6))
+	# ---------- painel direito continuo ----------
+	var dir := Panel.new()
+	dir.add_theme_stylebox_override("panel",
+		_estilo(Color(0.10, 0.08, 0.06, 0.94), Color(0.85, 0.65, 0.30), 0, 3))
+	hud.add_child(dir)
+	_anchor(dir, 1, 0, 1, 1, -316, 0, 0, 0)
+	_label(dir, "H4 MIRAGEM", Vector2(12, 4), 19, Color(1, 0.88, 0.55))
+	lbl_nivel = _label(dir, "Lv. 1", Vector2(210, 5), 17, Color(0.9, 1, 0.9))
+	# minimapa
+	var mm_bg := Panel.new(); mm_bg.position = Vector2(12, 32)
+	mm_bg.size = Vector2(292, 112)
+	mm_bg.add_theme_stylebox_override("panel",
+		_estilo(Color(0.04, 0.06, 0.10), Color(0.72, 0.55, 0.30), 5))
+	dir.add_child(mm_bg)
 	minimap = MiniMapa.new(); minimap.jogo = self
-	minimap.position = Vector2(10, 28); minimap.size = Vector2(200, 94)
-	mm.add_child(minimap)
-	var eq := _panel(hud, Rect2(0, 0, 10, 10))
-	_anchor(eq, 1, 0, 1, 0, -234, 148, -14, 264)
-	_label(eq, "Equipamento", Vector2(56, 6), 16, Color(1, 0.85, 0.5))
-	lbl_equip = _label(eq, "", Vector2(14, 32), 13)
-	var inv := _panel(hud, Rect2(0, 0, 10, 10))
-	_anchor(inv, 1, 0, 1, 0, -234, 272, -14, 396)
-	_label(inv, "Inventario", Vector2(70, 6), 16, Color(1, 0.85, 0.5))
-	lbl_inv = _label(inv, "", Vector2(14, 34), 14)
-	for ic in [["pocao_vida", 168], ["ouro", 194]]:
-		if icones.has(ic[0]):
-			var tr := TextureRect.new()
-			tr.position = Vector2(float(ic[1]), 4); tr.size = Vector2(22, 22)
-			tr.texture = icones[ic[0]]
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			inv.add_child(tr)
-	# chat embaixo centro (nao encosta nos controles dos cantos)
+	minimap.position = Vector2(4, 4); minimap.size = Vector2(284, 104)
+	mm_bg.add_child(minimap)
+	lbl_minimap = _label(dir, "Capital Miragem", Vector2(16, 34), 13,
+		Color(1, 0.95, 0.75))
+	# vida / mana / xp
+	if icones.has("vida"):
+		var iv := TextureRect.new(); iv.position = Vector2(12, 148)
+		iv.size = Vector2(26, 26); iv.texture = icones["vida"]
+		iv.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		iv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		dir.add_child(iv)
+	bar_hp = _barra(dir, Vector2(44, 150), Vector2(260, 22), Color(0.88, 0.12, 0.14))
+	lbl_hp = _label(dir, "", Vector2(44, 151), 15)
+	lbl_hp.size = Vector2(260, 20)
+	lbl_hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if icones.has("mana"):
+		var im := TextureRect.new(); im.position = Vector2(12, 176)
+		im.size = Vector2(26, 26); im.texture = icones["mana"]
+		im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		im.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		dir.add_child(im)
+	bar_mp = _barra(dir, Vector2(44, 178), Vector2(260, 20), Color(0.15, 0.42, 1.0))
+	lbl_mp = _label(dir, "", Vector2(44, 179), 14)
+	lbl_mp.size = Vector2(260, 18)
+	lbl_mp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bar_xp = _barra(dir, Vector2(44, 202), Vector2(260, 10), Color(0.55, 0.35, 0.95))
+	lbl_xp = _label(dir, "", Vector2(44, 213), 12, Color(0.85, 0.80, 1))
+	lbl_ouro = _label(dir, "", Vector2(170, 213), 13, Color(1, 0.88, 0.45))
+	# equipamento em slots
+	_cabecalho(dir, "Equipamento", 234)
+	var slots_eq := [["arma", "Arma"], ["escudo", "Escudo"],
+		["armadura", "Armadura"], ["mochila", "Mochila"]]
+	for i in slots_eq.size():
+		var slot := _slot(dir, Vector2(14 + i * 74, 260), 66)
+		equip_slots[slots_eq[i][0]] = slot
+	# inventario em grade 5x3 (tocar usa consumivel/comida)
+	_cabecalho(dir, "Inventario", 332)
+	inv_slots.clear()
+	for i in 15:
+		var slot2 := _slot(dir, Vector2(14 + (i % 5) * 59, 358 + (i / 5) * 59), 54)
+		inv_slots.append(slot2)
+		var idx := i
+		(slot2["btn"] as Button).pressed.connect(func() -> void:
+			_usar_slot_inventario(idx))
+	lbl_inv = _label(dir, "", Vector2(14, 538), 12, Color(0.9, 0.88, 0.8))
+	# skills com barras de progresso
+	_cabecalho(dir, "Skills", 558)
+	skill_rows.clear()
+	for i in SistemasScript.SKILLS.size():
+		var y := 584.0 + i * 19.0
+		var l := _label(dir, "", Vector2(14, y), 13)
+		l.size = Vector2(128, 17)
+		var b := _barra(dir, Vector2(146, y + 2), Vector2(158, 12),
+			Color(0.35, 0.80, 0.40))
+		skill_rows.append({"lbl": l, "bar": b})
+	# ---------- esquerda: missoes + battle list ----------
+	var ms := _panel(hud, Rect2(0, 0, 10, 10))
+	_anchor(ms, 0, 0, 0, 0, 12, 10, 262, 118)
+	_label(ms, "Missoes", Vector2(12, 6), 16, Color(1, 0.85, 0.5))
+	lbl_mission = _label(ms, "", Vector2(12, 30), 13)
+	lbl_mission.size = Vector2(228, 74)
+	lbl_mission.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var bt := _panel(hud, Rect2(0, 0, 10, 10))
+	_anchor(bt, 0, 0, 0, 0, 12, 126, 262, 286)
+	_label(bt, "Battle List", Vector2(12, 6), 16, Color(1, 0.65, 0.55))
+	battle_rows.clear()
+	for i in 5:
+		var y2 := 34.0 + i * 25.0
+		var l2 := _label(bt, "", Vector2(12, y2), 13)
+		l2.size = Vector2(140, 18)
+		var b2 := _barra(bt, Vector2(156, y2 + 3), Vector2(82, 11),
+			Color(0.30, 0.85, 0.35))
+		battle_rows.append({"lbl": l2, "bar": b2})
+	lbl_top = _label(hud, "", Vector2(0, 6), 14, Color(0.85, 1.0, 0.85))
+	_anchor(lbl_top, 0.5, 0, 0.5, 0, -260, 6, 260, 28)
+	lbl_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# ---------- chat embaixo ----------
 	var ch := _panel(hud, Rect2(0, 0, 10, 10))
-	_anchor(ch, 0.5, 1, 0.5, 1, -230, -126, 230, -10)
-	_label(ch, "Padrao   Global   Comercio   Guild   Party", Vector2(14, 6), 14, Color(0.9, 0.85, 0.7))
-	lbl_chat = _label(ch, "", Vector2(14, 28), 13)
-	lbl_chat.size = Vector2(432, 58); lbl_chat.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label(ch, "Digite sua mensagem...", Vector2(14, 86), 13, Color(0.7, 0.7, 0.7))
-	# joystick canto esquerdo (base + knob que segue o dedo)
-	_round(hud, "", 0, 1, 40, -172, 160, -52, 60, Color(0.1, 0.1, 0.12, 0.45), 20)
-	joy_knob = _round(hud, "✥", 0, 1, 72, -140, 128, -84, 28, Color(0.25, 0.22, 0.16, 0.9), 24)
-	# acoes canto direito
-	_round(hud, "⚔", 1, 1, -108, -116, -24, -32, 42, Color(0.35, 0.22, 0.08, 0.88), 40)
-	_round(hud, "Fogo", 1, 1, -178, -154, -122, -98, 28, Color(0.75, 0.25, 0.08, 0.88), 15)
-	_round(hud, "❄", 1, 1, -106, -182, -50, -126, 28, Color(0.15, 0.4, 0.85, 0.88), 28)
-	_round(hud, "✚", 1, 1, -198, -98, -148, -48, 25, Color(0.7, 0.15, 0.2, 0.88), 26)
+	_anchor(ch, 0, 1, 1, 1, 178, -118, -330, -10)
+	_label(ch, "Padrao    Global    Comercio    Guild    Party",
+		Vector2(14, 5), 13, Color(0.95, 0.88, 0.65))
+	lbl_chat = _label(ch, "", Vector2(14, 27), 13)
+	lbl_chat.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lbl_chat.offset_left = 14; lbl_chat.offset_top = 27
+	lbl_chat.offset_right = -12; lbl_chat.offset_bottom = -40
+	lbl_chat.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var lbl_input := _label(ch, "Digite sua mensagem...", Vector2(14, 84), 12,
+		Color(0.65, 0.65, 0.65))
+	lbl_input.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	lbl_input.offset_left = 14; lbl_input.offset_top = -24
+	lbl_input.offset_right = 300; lbl_input.offset_bottom = -4
+	# ---------- hotkeys grandes (botoes de verdade) ----------
+	var acoes := HBoxContainer.new()
+	acoes.add_theme_constant_override("separation", 8)
+	hud.add_child(acoes)
+	_anchor(acoes, 0.5, 1, 0.5, 1, -292, -196, 292, -126)
+	_botao_acao(acoes, "Atacar", icones.get("espada"),
+		Color(0.42, 0.26, 0.10, 0.92), func() -> void: _attack())
+	_botao_acao(acoes, "Fogo", icones_extra.get("cristal"),
+		Color(0.72, 0.24, 0.07, 0.92), func() -> void: _skill(0))
+	_botao_acao(acoes, "Gelo", icones.get("mana"),
+		Color(0.13, 0.36, 0.80, 0.92), func() -> void: _skill(1))
+	_botao_acao(acoes, "Curar", icones.get("vida"),
+		Color(0.14, 0.55, 0.28, 0.95), func() -> void: _curar_magia())
+	lbl_btn_pocao = _botao_acao(acoes, "Pocao", icones.get("pocao_vida"),
+		Color(0.68, 0.14, 0.20, 0.95), func() -> void: _potion())
+	lbl_btn_pao = _botao_acao(acoes, "Pao", icones_extra.get("pao"),
+		Color(0.55, 0.40, 0.16, 0.92), func() -> void: _comer())
+	_botao_acao(acoes, "Falar", icones.get("mochila"),
+		Color(0.30, 0.30, 0.42, 0.92), func() -> void: _talk())
+	# joystick canto esquerdo
+	_round(hud, "", 0, 1, 34, -166, 154, -46, 60, Color(0.1, 0.1, 0.12, 0.45), 20)
+	joy_knob = _round(hud, "✥", 0, 1, 66, -134, 122, -78, 28,
+		Color(0.25, 0.22, 0.16, 0.9), 24)
 	_refresh_hud(true)
 
 func _round(parent: Control, texto: String, ax: float, ay: float,
@@ -1120,39 +1635,113 @@ func _log(msg: String) -> void:
 	if lbl_chat:
 		lbl_chat.text = "\n".join(chat_log)
 
+func _nome_curto(id: String) -> String:
+	var nome := SistemasScript.nome_item(id)
+	return nome.split(" ")[0] if nome.length() > 11 else nome
+
 func _refresh_hud(force := false) -> void:
 	if not lbl_hp:
 		return
 	var j: Dictionary = sis.jogador
-	bar_hp.size.x = 210.0 * clampf(
+	bar_hp.size.x = 258.0 * clampf(
 		float(int(j["hp"])) / float(maxi(1, int(j["hp_max"]))), 0.0, 1.0)
-	bar_mp.size.x = 210.0 * clampf(
+	bar_mp.size.x = 258.0 * clampf(
 		float(int(j["mp"])) / float(maxi(1, int(j["mp_max"]))), 0.0, 1.0)
 	if not force and hud_t > 0.0:
 		return
-	hud_t = 0.12
-	lbl_nivel.text = "Lv. %d  H4YZ1N" % int(j["nivel"])
-	lbl_hp.text = "%d / %d" % [int(j["hp"]), int(j["hp_max"])]
-	lbl_mp.text = "%d / %d" % [int(j["mp"]), int(j["mp_max"])]
+	hud_t = 0.15
+	lbl_nivel.text = "Lv. %d" % int(j["nivel"])
+	lbl_hp.text = "Vida %d / %d" % [int(j["hp"]), int(j["hp_max"])]
+	lbl_mp.text = "Mana %d / %d" % [int(j["mp"]), int(j["mp_max"])]
+	var xp_atual := SistemasScript.xp_total_para_nivel_jogador(int(j["nivel"]))
+	var xp_prox := SistemasScript.xp_total_para_nivel_jogador(int(j["nivel"]) + 1)
+	bar_xp.size.x = 258.0 * clampf(float(int(j["xp"]) - xp_atual)
+		/ float(maxi(1, xp_prox - xp_atual)), 0.0, 1.0)
+	lbl_xp.text = "XP %d" % int(j["xp"])
+	lbl_ouro.text = "%d ouro" % int(j["ouro"])
 	lbl_top.text = "%d FPS · %s · (%d, %d, z%d)" % [Engine.get_frames_per_second(),
 		MapaScript.BIOMA_NOME[maxi(cur_bioma, 0)], int(p_pos.x), int(p_pos.y), andar]
-	lbl_mission.text = "%s\n\nCriaturas eliminadas: %d" % [
+	lbl_mission.text = "%s
+
+Criaturas eliminadas: %d" % [
 		sis.quest_atual(), int(j["kills"])]
-	var sk_txt := ""
-	for i in SistemasScript.SKILLS.size():
-		sk_txt += "%s nv %d%s" % [SistemasScript.SKILLS[i],
-			SistemasScript.nivel_por_xp(int(sis.skill_xp[i])),
-			"\n" if i % 2 == 1 else "   "]
-	lbl_skills.text = sk_txt
-	lbl_equip.text = "Arma: %s (atk %d)\nArmadura: %s\nEscudo: %s (def %d)\nXP: %d" % [
-		SistemasScript.nome_item(String(sis.equipamento.get("arma", ""))),
-		sis.ataque_total(),
-		SistemasScript.nome_item(String(sis.equipamento.get("armadura", ""))),
-		SistemasScript.nome_item(String(sis.equipamento.get("escudo", ""))),
-		sis.defesa_total(), int(j["xp"])]
-	lbl_inv.text = "Pocao x%d   %d ouro\n%s" % [
-		sis.mochila_contar("pocao_vida"), int(j["ouro"]), sis.resumo_mochila()]
-	lbl_minimap.text = "Mapa 1024 · andar %d" % andar
+	lbl_minimap.text = "%s · andar %d" % [
+		mapa.cidade_mais_perto(int(p_pos.x), int(p_pos.y)) if andar == 7
+		else MapaScript.BIOMA_NOME[maxi(cur_bioma, 0)], andar]
+	if lbl_btn_pocao:
+		lbl_btn_pocao.text = "Pocao x%d" % sis.mochila_contar("pocao_vida")
+	if lbl_btn_pao:
+		lbl_btn_pao.text = "Pao x%d" % sis.mochila_contar("pao")
+	# skills com barra
+	for i in skill_rows.size():
+		var xp_skill := int(sis.skill_xp[i])
+		var nv := SistemasScript.nivel_por_xp(xp_skill)
+		(skill_rows[i]["lbl"] as Label).text = "%s  nv %d" % [
+			SistemasScript.SKILLS[i], nv]
+		var ini := SistemasScript.xp_para_nivel(nv)
+		var fim := SistemasScript.xp_para_nivel(nv + 1)
+		(skill_rows[i]["bar"] as ColorRect).size.x = 156.0 * clampf(
+			float(xp_skill - ini) / float(maxi(1, fim - ini)), 0.0, 1.0)
+	# battle list: monstros perto, alvo destacado
+	var perto: Array = []
+	for m in sis.monstros_ativos:
+		if String(m["estado"]) != "morto" and int(m["andar"]) == andar \
+				and (m["pos"] as Vector2).distance_to(p_pos) < 14.0:
+			perto.append(m)
+	perto.sort_custom(func(a, b):
+		return (a["pos"] as Vector2).distance_to(p_pos) \
+			< (b["pos"] as Vector2).distance_to(p_pos))
+	for i in battle_rows.size():
+		var l: Label = battle_rows[i]["lbl"]
+		var b: ColorRect = battle_rows[i]["bar"]
+		if i < perto.size():
+			var m: Dictionary = perto[i]
+			l.text = ("> " if int(m["uid"]) == sis.alvo_uid else "") \
+				+ String(m["nome"])
+			l.add_theme_color_override("font_color",
+				Color(1, 0.45, 0.4) if int(m["uid"]) == sis.alvo_uid
+				else Color.WHITE)
+			b.size.x = 80.0 * clampf(float(int(m["hp"]))
+				/ float(maxi(1, int(m["hp_max"]))), 0.0, 1.0)
+			b.visible = true
+			(b.get_meta("bg") as Control).visible = true
+			(b.get_meta("moldura") as Control).visible = true
+		else:
+			l.text = "—" if i == 0 else ""
+			b.visible = false
+			(b.get_meta("bg") as Control).visible = false
+			(b.get_meta("moldura") as Control).visible = false
+	# equipamento + inventario: so redesenha slots se mudou (FPS)
+	var assinatura := str(sis.equipamento) + "|" + str(sis.mochila) \
+		+ "|" + str(int(j["ouro"]))
+	if assinatura == inv_assinatura and not force:
+		return
+	inv_assinatura = assinatura
+	for slot_id in equip_slots:
+		var item_id := String(sis.equipamento.get(slot_id, ""))
+		var slot: Dictionary = equip_slots[slot_id]
+		slot["item"] = item_id
+		(slot["icon"] as TextureRect).texture = _icon_item(item_id)
+		(slot["nome"] as Label).text = _nome_curto(item_id) \
+			if item_id != "" else "(vazio)"
+		(slot["qty"] as Label).text = ""
+	for i in inv_slots.size():
+		var slot2: Dictionary = inv_slots[i]
+		if i < sis.mochila.size():
+			var item: Dictionary = sis.mochila[i]
+			var item_id2 := String(item["id"])
+			slot2["item"] = item_id2
+			(slot2["icon"] as TextureRect).texture = _icon_item(item_id2)
+			(slot2["qty"] as Label).text = "x%d" % int(item["qtd"]) \
+				if int(item["qtd"]) > 1 else ""
+			(slot2["nome"] as Label).text = _nome_curto(item_id2)
+		else:
+			slot2["item"] = ""
+			(slot2["icon"] as TextureRect).texture = null
+			(slot2["qty"] as Label).text = ""
+			(slot2["nome"] as Label).text = ""
+	lbl_inv.text = "Peso %.1f/%.0f kg · %d/%d slots" % [sis.peso_total(),
+		sis.peso_maximo(), sis.slots_usados(), sis.slots_maximos()]
 
 # ---------- gameplay ----------
 func _process(delta: float) -> void:
@@ -1185,6 +1774,7 @@ func _process(delta: float) -> void:
 	sis.definir_posicao_jogador(p_pos, andar)
 	_processar_eventos(sis.atualizar(delta))
 	_pegar_loot_perto()
+	_atualizar_npcs(delta)
 	for ef in efeitos:
 		ef["t"] = float(ef["t"]) - delta
 	efeitos = efeitos.filter(func(e): return float(e["t"]) > 0.0)
@@ -1196,6 +1786,8 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_2): _skill(1)
 	if Input.is_key_pressed(KEY_3): _skill(2)
 	if Input.is_key_pressed(KEY_Q): _potion()
+	if Input.is_key_pressed(KEY_R): _curar_magia()
+	if Input.is_key_pressed(KEY_F): _comer()
 	if Input.is_key_pressed(KEY_E): _talk()
 	if Input.is_key_pressed(KEY_EQUAL) or Input.is_key_pressed(KEY_KP_ADD):
 		tile_px = clampf(tile_px + delta * 22.0, 30.0, 58.0); grade_tile = Vector2i(-99, -99)
@@ -1216,6 +1808,8 @@ func _livre(pos: Vector2) -> bool:
 			Vector2(-0.30, 0.30), Vector2(0.30, 0.30)]:
 		var t: Vector2 = pos + canto
 		if not mapa.andavel(int(floor(t.x)), int(floor(t.y)), andar):
+			return false
+		if _moveis_bloqueia(int(floor(t.x)), int(floor(t.y))):
 			return false
 	return true
 
@@ -1312,6 +1906,32 @@ func _processar_eventos(eventos: Array) -> void:
 					int(ev["perda_xp"]), int(ev["perda_ouro"])])
 				_save()
 
+
+func _atualizar_npcs(delta: float) -> void:
+	# aldeoes passeiam pela praca; NPC de quest/trade fica no posto
+	for n in npcs:
+		if not bool(n.get("anda", false)):
+			continue
+		var pos: Vector2 = n["pos"]
+		var alvo: Vector2 = n["alvo"]
+		if pos.distance_to(alvo) < 0.4:
+			n["pausa"] = float(n["pausa"]) - delta
+			if float(n["pausa"]) <= 0.0:
+				n["pausa"] = rng.randf_range(1.0, 4.0)
+				var ang := rng.randf_range(0.0, TAU)
+				var raio := rng.randf_range(3.0, 16.0)
+				var cand: Vector2 = (n["casa_pos"] as Vector2) \
+					+ Vector2(cos(ang), sin(ang)) * raio
+				if mapa.andavel(int(cand.x), int(cand.y), 7):
+					n["alvo"] = cand
+		else:
+			var passo := (alvo - pos).normalized() * 1.6 * delta
+			var novo := pos + passo
+			if mapa.andavel(int(novo.x), int(novo.y), 7):
+				n["pos"] = novo
+			else:
+				n["alvo"] = pos
+
 func _pegar_loot_perto() -> void:
 	# corpo com loot: encostou, pegou (peso/slots do sistemas mandam;
 	# moeda vira ouro direto la dentro). O que nao couber fica no corpo.
@@ -1401,16 +2021,71 @@ func _skill(i: int) -> void:
 				_log("%s nao saiu (%s)." % [String(def["nome"]),
 					String(r.get("motivo", "?"))])
 
-func _potion() -> void:
+func _mostrar_cura(qtd: int) -> void:
+	if qtd <= 0:
+		return
+	numeros.append({"pos": p_pos, "t": 0.9, "texto": "+%d" % qtd,
+		"cor": Color(0.35, 1.0, 0.45)})
+	efeitos.append({"pos": p_pos, "t": 0.45, "raio": 1.5,
+		"cor": Color(0.35, 1.0, 0.45)})
+	_refresh_hud(true)
+
+func _usar_consumivel(item_id: String) -> void:
 	if acao_cd > 0.0:
 		return
 	acao_cd = 0.35
-	var r: Dictionary = sis.usar_item("pocao_vida")
+	var hp_antes := int(sis.jogador["hp"])
+	var r: Dictionary = sis.usar_item(item_id)
 	if bool(r.get("ok", false)):
-		_log("Pocao usada (+%d HP). Restam %d." % [int(r["cura"]),
-			sis.mochila_contar("pocao_vida")])
+		var cura := int(sis.jogador["hp"]) - hp_antes
+		_mostrar_cura(cura)
+		_log("%s usada (+%d HP). Restam %d." % [
+			SistemasScript.nome_item(item_id), cura,
+			sis.mochila_contar(item_id)])
+		_save()
 	elif String(r.get("motivo", "")) == "sem_item":
-		_log("Sem pocao de vida. Comerciante da Capital vende.")
+		_log("Sem %s. Comerciante da Capital vende." % \
+			SistemasScript.nome_item(item_id))
+	elif String(r.get("motivo", "")) == "hp_cheio":
+		_log("Vida cheia, nao precisa curar.")
+	elif String(r.get("motivo", "")) == "mp_cheio":
+		_log("Mana cheia.")
+
+func _potion() -> void:
+	_usar_consumivel("pocao_vida")
+
+func _comer() -> void:
+	if sis.mochila_contar("pao") > 0:
+		_usar_consumivel("pao")
+	else:
+		_usar_consumivel("carne_assada")
+
+func _curar_magia() -> void:
+	# Toque Restaurador (cura 120, 20 mana, nivel 5) com feedback verde
+	var hp_antes := int(sis.jogador["hp"])
+	_skill(2)
+	var cura := int(sis.jogador["hp"]) - hp_antes
+	if cura > 0:
+		_mostrar_cura(cura)
+
+func _usar_slot_inventario(idx: int) -> void:
+	if idx < 0 or idx >= inv_slots.size():
+		return
+	var item_id := String(inv_slots[idx].get("item", ""))
+	if item_id == "":
+		return
+	var def: Dictionary = SistemasScript.item_def(item_id)
+	if String(def.get("tipo", "")) in ["consumivel", "comida"]:
+		_usar_consumivel(item_id)
+	elif String(def.get("tipo", "")).begins_with("arma") \
+			or String(def.get("tipo", "")) in ["armadura", "escudo", "container"]:
+		if sis.equipar(item_id):
+			_log("Equipou %s." % SistemasScript.nome_item(item_id))
+			inv_assinatura = ""
+			_refresh_hud(true)
+			_save()
+	else:
+		_log("%s (venda no comerciante)." % SistemasScript.nome_item(item_id))
 
 func _talk() -> void:
 	if acao_cd > 0.0 or andar != 7:
@@ -1483,12 +2158,8 @@ func _unhandled_input
 		if t.pressed:
 			if t.position.x < vp.x * 0.32 and t.position.y > vp.y * 0.45:
 				joy_id = t.index; joy_origin = t.position
-			elif t.position.x > vp.x * 0.86 and t.position.y > vp.y * 0.72:
-				_attack()
-			elif t.position.x > vp.x * 0.80 and t.position.y > vp.y * 0.62:
-				_skill(0)
-			elif t.position.x > vp.x * 0.74 and t.position.y > vp.y * 0.80:
-				_potion()
+			elif t.position.x > vp.x - 330.0:
+				pass  # painel direito: slots/botoes recebem o toque
 			else:
 				var tile_toque := cam + (t.position - vp * 0.5) / tile_px
 				var alvo_toque := {}

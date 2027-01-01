@@ -254,8 +254,10 @@ func _cidade_tile(x: int, y: int, z: int) -> int:
 		return T_PAVIMENTO
 	return -1
 
-## Lotes de casa 9x8: pegada 7x5 (parede no perimetro, madeira dentro,
-## porta ao sul). -1 = quintal/rua.
+## Lotes de casa 9x8: pegada 7x5 ENTRAVEL (v10.2): parede no perimetro,
+## interior de madeira andavel, porta aberta na fachada sul. O telhado e
+## overlay desenhado pelo main (some quando o jogador esta dentro).
+## -1 = quintal/rua.
 func _casa_tile(x: int, y: int, cx: int, cy: int) -> int:
 	var lx := x - cx; var ly := y - cy
 	if abs(lx) <= 13 and abs(ly) <= 13:
@@ -265,10 +267,29 @@ func _casa_tile(x: int, y: int, cx: int, cy: int) -> int:
 	if px >= 7 or py >= 5:
 		return -1
 	if px == 3 and py == 4:
-		return T_MADEIRA  # porta na fachada sul
-	if py <= 2:
-		return T_TELHADO  # telhado (topo da casa, bloqueia)
-	return T_PAREDE  # fachada sul: parede com janela/porta
+		return T_MADEIRA  # porta aberta na fachada sul (entra andando)
+	if px == 0 or px == 6 or py == 0 or py == 4:
+		return T_PAREDE  # perimetro (janela na fachada)
+	return T_MADEIRA  # interior: piso de madeira andavel
+
+## Casa que contem o tile (todas as cidades): {} ou
+## {cidade, cx, cy, ox, oy} com ox/oy = canto NO da pegada 7x5.
+func casa_em(x: int, y: int) -> Dictionary:
+	for c in CIDADES:
+		var cx := int(c[1]); var cy := int(c[2]); var raio := int(c[3])
+		var lx := x - cx; var ly := y - cy
+		if lx * lx + ly * ly > raio * raio:
+			continue
+		if abs(lx) <= 13 and abs(ly) <= 13:
+			continue
+		if abs(lx) <= 2 or abs(ly) <= 2:
+			continue  # ruas em cruz nao sao casa
+		var px := ((lx % 9) + 9) % 9
+		var py := ((ly % 8) + 8) % 8
+		if px < 7 and py < 5:
+			return {"cidade": String(c[0]), "cx": cx, "cy": cy,
+				"ox": x - px, "oy": y - py, "px": px, "py": py}
+	return {}
 
 func _torre_tile(x: int, y: int, z: int) -> int:
 	# torre de cada cidade: quadrado encolhendo conforme sobe (z6..z0)
@@ -326,16 +347,23 @@ func _superficie(x: int, y: int) -> int:
 			b = T_GELO if b == T_NEVE else T_AGUA
 	if r > 0.925 and b != T_MONTANHA and b != T_LAVA:
 		b = T_PRAIA if b != T_NEVE else T_NEVE
+	# estradas de terra saindo dos 4 portoes da Capital
+	if (abs(x - 512) <= 1 and y >= 512 and y <= 650) \
+			or (abs(x - 512) <= 1 and y <= 512 and y >= 380) \
+			or (abs(y - 512) <= 1 and x >= 512 and x <= 650) \
+			or (abs(y - 512) <= 1 and x <= 512 and x >= 380):
+		if b != T_LAVA and b != T_MONTANHA:
+			return T_PONTE if b == T_AGUA else T_ESTRADA
 	if estrada:
 		return T_PONTE if b == T_AGUA else T_ESTRADA
 	# arvores (bloqueiam, como no classico) — fora de cidade/estrada
 	var dens := 0.0
 	match b:
-		T_FLORESTA: dens = 0.17
-		T_PANTANO: dens = 0.07
-		T_NEVE: dens = 0.05
-		T_GRAMA: dens = 0.035
-		T_CAMPO: dens = 0.05
+		T_FLORESTA: dens = 0.24
+		T_PANTANO: dens = 0.11
+		T_NEVE: dens = 0.08
+		T_GRAMA: dens = 0.07
+		T_CAMPO: dens = 0.09
 	if dens > 0.0 and _hash(x, y, 71) < dens:
 		return T_ARVORE
 	return b

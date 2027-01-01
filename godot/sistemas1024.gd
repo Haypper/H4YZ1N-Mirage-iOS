@@ -817,9 +817,15 @@ func usar_item(id: String) -> Dictionary:
         jogador["mp"] = mini(int(jogador["mp_max"]), int(jogador["mp"]) + int(d["mana"]))
         return {"ok": true, "cura": int(d["cura"]), "mana": int(d["mana"])}
     if tipo == "comida":
+        # comida cura na hora (v10.2: Felipe nao conseguia se curar)
+        var cura_comida := 60 if id == "carne_assada" else 25
+        if int(jogador["hp"]) >= int(jogador["hp_max"]):
+            return {"ok": false, "motivo": "hp_cheio"}
         mochila_remover(id, 1)
+        jogador["hp"] = mini(int(jogador["hp_max"]),
+            int(jogador["hp"]) + cura_comida)
         _saciedade = 120.0 if id == "carne_assada" else 60.0
-        return {"ok": true, "saciedade_s": _saciedade}
+        return {"ok": true, "cura": cura_comida, "saciedade_s": _saciedade}
     return {"ok": false, "motivo": "nao_usavel"}
 
 # ---------------- trade ----------------

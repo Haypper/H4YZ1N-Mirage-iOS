@@ -43,7 +43,7 @@ func _init() -> void:
 	jogo._log("teste anti-spam")
 	jogo._log("teste anti-spam")
 	check(jogo.chat_log.size() <= antes_chat + 1, "chat nao repete a mesma msg")
-	check(jogo.npcs.size() == 11, "11 NPCs colocados")
+	check(jogo.npcs.size() >= 20, "NPCs cidades+moradores+aldeoes, veio %d" % jogo.npcs.size())
 	var bosses := 0
 	for m in jogo.sis.monstros_ativos:
 		if bool(m["boss"]):
@@ -87,6 +87,44 @@ func _init() -> void:
 	jogo._skill(0)
 	check(int(jogo.sis.jogador["mp"]) == int(jogo.sis.jogador["mp_max"]),
 		"magia nivel baixo nao gastou mana")
+	# HUD classico v10.2: painel direito com slots/grade/skills/battle
+	check(jogo.inv_slots.size() == 15, "inventario em grade 5x3")
+	check(jogo.equip_slots.size() == 4, "equipamento em slots")
+	check(jogo.skill_rows.size() == 7, "skills com barra")
+	check(jogo.battle_rows.size() == 5, "battle list")
+	check(jogo.lbl_btn_pocao != null and jogo.lbl_btn_pao != null,
+		"botoes Pocao/Pao visiveis")
+	# CURAR: pocao sobe HP e consome; pao cura; magia de cura sobe HP
+	jogo.sis.jogador["hp"] = 50
+	var poc_antes: int = jogo.sis.mochila_contar("pocao_vida")
+	jogo.acao_cd = 0.0
+	jogo._potion()
+	check(int(jogo.sis.jogador["hp"]) > 50, "pocao curou HP")
+	check(jogo.sis.mochila_contar("pocao_vida") == poc_antes - 1,
+		"pocao consumida")
+	jogo.sis.jogador["hp"] = 50
+	jogo.acao_cd = 0.0
+	jogo._comer()
+	check(int(jogo.sis.jogador["hp"]) > 50, "pao curou HP")
+	jogo.sis.jogador["hp"] = 50
+	jogo.sis.jogador["nivel"] = 10
+	jogo.sis.jogador["mp"] = int(jogo.sis.jogador["mp_max"])
+	jogo.acao_cd = 0.0
+	jogo._curar_magia()
+	check(int(jogo.sis.jogador["hp"]) > 50, "magia de cura curou HP")
+	# CASA ENTRAVEL: porta sul aberta, interior andavel, parede bloqueia,
+	# moveis bloqueiam, sair pela porta
+	check(jogo.mapa.andavel(497, 500, 7), "porta da casa aberta/andavel")
+	check(jogo.mapa.andavel(497, 498, 7), "interior da casa andavel")
+	check(not jogo.mapa.andavel(494, 498, 7), "parede da casa bloqueia")
+	check(jogo._moveis_bloqueia(495, 497), "cama bloqueia")
+	jogo.p_pos = Vector2(497.5, 501.5)
+	jogo.andar = 7
+	jogo._mover(Vector2(0, -1.6))
+	check(jogo.p_pos.y < 500.5, "entrou na casa andando pela porta")
+	check(not jogo._casa_do_jogador().is_empty(), "jogador dentro da casa")
+	jogo._mover(Vector2(0, 2.2))
+	check(jogo.p_pos.y > 500.5, "saiu da casa pela porta")
 	# save novo formato
 	jogo._save()
 	var dados: Variant = JSON.parse_string(
