@@ -1,0 +1,15 @@
+H4 REINOS DA MIRAGEM — CRÉDITOS
+Jogo original por H4YZ1N (@xzfelipezs). Não é o Mirage Realms, sem assets dele.
+
+PERSONAGENS E ITENS — modelados e renderizados no Blender 4.2 (Cycles) pela equipe H4:
+herói, Anciã, Ferreiro, Curandeira, Guarda, slime, esqueleto, orc, aranha, lobo,
+escorpião, fantasma, dragão + espada, escudo, poção, ouro, armadura, cajado, baú, chave.
+Fonte: assets-src/make_sprites.py -> atlas de sprites embutido no index.html.
+
+TEXTURAS — Poly Haven, licença CC0 1.0 (domínio público): https://polyhaven.com/license
+- grama/pântano = forest_ground_04 · calçada/neve = cobblestone_square
+- estrada/deserto/templo = cobblestone_03 · casa = brick_moss_001
+- telhado = grey_roof_tiles · madeira = dark_wooden_planks · pedra = dark_rock_02
+(redimensionadas/tintadas para o jogo; filtro anisotrópico aplicado no Three.js)
+
+Three.js embutido: MIT, © Three.js Authors.
