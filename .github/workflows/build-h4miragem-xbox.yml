@@ -33,18 +33,19 @@ jobs:
         shell: pwsh
         run: |
           $msbuild = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe | Select-Object -First 1
-          & $msbuild Xbox/H4MiragemXbox/H4MiragemXbox.csproj /restore /p:Configuration=Release /p:Platform=x64 /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly /p:PackageCertificatePassword=h4miragem
+          & $msbuild Xbox/H4MiragemXbox/H4MiragemXbox.csproj /restore /p:Configuration=Release /p:Platform=x64 /p:AppxBundle=Never /p:UapAppxPackageBuildMode=SideloadOnly /p:GenerateAppxPackageOnBuild=true /p:PackageCertificatePassword=h4miragem
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem -Recurse Xbox -Include *.appx,*.msix,*.appxbundle,*.msixbundle | Select-Object FullName,Length
       - name: Montar pacote DevMode
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force pacote/Dependencies/x64 | Out-Null
-          $appx = Get-ChildItem -Recurse Xbox/H4MiragemXbox/AppPackages -Include *.appx | Where-Object { $_.FullName -notmatch 'Dependencies' } | Select-Object -First 1
+          $appx = Get-ChildItem -Recurse Xbox -Include *.appx,*.msix | Where-Object { $_.FullName -notmatch 'Dependencies' } | Sort-Object Length -Descending | Select-Object -First 1
           if (-not $appx) { throw "appx nao gerado" }
           Copy-Item $appx.FullName ("pacote/" + ($appx.BaseName + ".msix"))
           Copy-Item $appx.FullName ("pacote/" + $appx.Name)
           Copy-Item H4MiragemXbox.cer pacote/
-          Get-ChildItem -Recurse Xbox/H4MiragemXbox/AppPackages -Include *.appx | Where-Object { $_.FullName -match 'Dependencies' } | ForEach-Object { Copy-Item $_.FullName pacote/Dependencies/x64/ -Force }
+          Get-ChildItem -Recurse Xbox -Include *.appx,*.msix | Where-Object { $_.FullName -match 'Dependencies' } | ForEach-Object { Copy-Item $_.FullName pacote/Dependencies/x64/ -Force }
           Copy-Item LEIA-ME.txt pacote/ -ErrorAction SilentlyContinue
           Get-ChildItem -Recurse pacote | Select-Object FullName,Length
       - uses: actions/upload-artifact@v4
