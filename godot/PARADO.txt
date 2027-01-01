@@ -1,3 +1,4 @@
-PARADO em 2027-01-01 a pedido do Felipe ("nao gostei dela" / Unity 5GB).
-Nao desenvolver, nao compilar e nao entregar mais a versao Godot.
-Engine atual: Unity (pasta unity/).
+REVOGADO em 2027-01-01 pelo Felipe ("volte pro do godot e faça").
+Godot e a engine atual do H4 Miragem de novo: mapa 2048x2048 x 16 andares
+integrado (mapa2048.gd + sistemas2048.gd), IPA via iOS/build.sh ->
+godot/tools/build_ios.sh no GitHub Actions (macos-latest).

@@ -1,5 +1,5 @@
 #!/bin/bash
-# H4 Miragem Unity nativo (Godot parado): delega pro build Unity.
+# H4 Miragem Godot nativo (Felipe revogou a parada e mandou voltar pro Godot).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-bash unity/tools/build_ios.sh
+bash godot/tools/build_ios.sh

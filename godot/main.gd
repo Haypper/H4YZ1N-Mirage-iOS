@@ -2,10 +2,14 @@ extends Node3D
 ## H4 Miragem — Godot 4.3 nativo (GDScript, sem HTML/WebView).
 ## MMORPG original refeito por H4YZ1N (@xzfelipezs). Nao e o Mirage Realms.
 ## Texturas PBR 4K Poly Haven CC0 em assets/texturas-4k/<set>/ (baixadas no CI,
-## ver tools/download_assets.py). Runtime carrega diff/nor/rough/ao da regiao
-## atual e reduz p/ 1024px na memoria; o pacote guarda os originais 4K.
+## ver tools/download_assets.py). Mapa original 2048x2048 x 16 andares
+## (mapa2048.gd, chunks 128x128 com streaming 3x3) + sistemas refeitos
+## (sistemas2048.gd: loot/mochila/trade/quests/skills). 100% offline.
 
-const WORLD := Vector2(260.0, 190.0)
+const Mapa2048Script := preload("res://mapa2048.gd")
+const Sistemas2048Script := preload("res://sistemas2048.gd")
+const WORLD := Vector2(2048.0, 2048.0)
+const CAPITAL := Vector2(1024.0, 1024.0)
 const SAVE_PATH := "user://h4miragem_godot_save.json"
 # slug -> nome da regiao (ordem do assets_manifest.json)
 const REGIONS := [
@@ -38,14 +42,23 @@ var enemies: Array = []
 var npcs: Array = []
 var rng := RandomNumberGenerator.new()
 
-var p_pos := Vector3(130, 0, 104)
+var mapa: RefCounted
+var sis: RefCounted
+var andar := 7
+var props: Node3D
+var streaming_root: Node3D
+var chunk_meshes := {}
+var cur_chunk_key := ""
+var cur_bioma := -1
+var portal_armado := true
+var p_pos := Vector3(1024, 0, 1040)
 var hp := 168.0; var hp_max := 168.0; var mp := 50.0; var mp_max := 50.0
 var level := 2; var xp := 0; var gold := 628; var potions := 4; var kills := 0
 var facing := Vector3.FORWARD
 var atk_cd := 0.0; var skill_cd := [0.0, 0.0, 0.0]; var hurt_cd := 0.0
 var joy := Vector2.ZERO; var joy_id := -1; var joy_origin := Vector2.ZERO
-var chat_log: Array[String] = ["H4: H4 Miragem Godot nativo - refeito, original.",
-	"H4: Cidade Central - fale com a Ancia Luma, cace criaturas fora da praca."]
+var chat_log: Array[String] = ["H4: H4 Miragem Godot - mapa 2048x2048, 16 andares.",
+	"H4: Capital Miragem - fale com a Ancia Luma (E), cace fora da praca."]
 var hud: Control
 var lbl_hp: Label; var lbl_mp: Label; var lbl_top: Label; var lbl_mission: Label
 var lbl_chat: Label; var lbl_inv: Label; var bar_hp: ColorRect; var bar_mp: ColorRect
@@ -55,6 +68,9 @@ var loading_layer: CanvasLayer
 
 func _ready() -> void:
 	rng.seed = 1337
+	mapa = Mapa2048Script.new()
+	mapa.carregar()
+	sis = Sistemas2048Script.new()
 	_load_save()
 	_show_loading()
 	# 1o frame imediato: sai do splash e mostra tela H4 enquanto monta o mundo
@@ -62,11 +78,11 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_build_world()
 	_build_hud()
-	_apply_region(0, true)
+	_atualizar_bioma(true)
 	pronto = true
 	if loading_layer:
 		loading_layer.queue_free()
-	_log("Bem-vindo a Cidade Central, H4YZ1N.")
+	_log("Bem-vindo a Capital Miragem, H4YZ1N. Mapa 2048, andar %d." % andar)
 
 func _show_loading() -> void:
 	loading_layer = CanvasLayer.new(); loading_layer.layer = 20; add_child(loading_layer)
@@ -114,27 +130,84 @@ func _mat(slug: String, tint := Color.WHITE, uv := 1.0) -> StandardMaterial3D:
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return m
 
-func _apply_region(idx: int, force := false) -> void:
-	if idx == cur_region and not force:
+func _atualizar_bioma(force := false) -> void:
+	if not mapa or not mapa.carregado():
 		return
-	cur_region = idx
-	var slug: String = REGIONS[idx][0]
-	var m := _mat(slug, Color(0.92, 0.9, 0.86), 110.0)
-	ground_mat.albedo_texture = m.albedo_texture
-	ground_mat.albedo_color = m.albedo_color
-	ground_mat.roughness = 0.95
-	ground_mat.uv1_scale = Vector3(110, 110, 110)
-	ground_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	_log("Regiao: " + String(REGIONS[idx][1]))
+	var b: int = mapa.bioma_em(int(p_pos.x), int(p_pos.z), andar)
+	if b == cur_bioma and not force:
+		return
+	cur_bioma = b
+	var cidade: String = mapa.cidade_mais_perto(int(p_pos.x), int(p_pos.z)) if andar == 7 else ""
+	_log("Regiao: %s%s (andar %d)" % [Mapa2048Script.BIOMA_NOME[b],
+		" - " + cidade if cidade != "" else "", andar])
 
-func _region_at(pos: Vector3) -> int:
-	# cidade no centro; demais regioes em anel por angulo/distancia (todas alcancaveis)
-	var d := Vector2(pos.x - 130.0, pos.z - 95.0)
-	if d.length() < 26.0:
-		return 0
-	var ang := fposmod(atan2(d.y, d.x) + TAU, TAU)
-	var ring := 1 + int(ang / TAU * 23.0) % 23
-	return ring
+# ---------- streaming do mapa 2048 (chunks 128, malha 3x3) ----------
+func _atualizar_streaming(force := false) -> void:
+	if not mapa or not mapa.carregado() or not streaming_root:
+		return
+	var pcx := clampi(int(p_pos.x) / 128, 0, 15)
+	var pcy := clampi(int(p_pos.z) / 128, 0, 15)
+	var key := "%d_%d_%d" % [andar, pcx, pcy]
+	if key == cur_chunk_key and not force:
+		return
+	cur_chunk_key = key
+	var quer := {}
+	for cy in range(pcy - 1, pcy + 2):
+		for cx in range(pcx - 1, pcx + 2):
+			if cx < 0 or cy < 0 or cx > 15 or cy > 15:
+				continue
+			var id := "%d_%d_%d" % [andar, cx, cy]
+			quer[id] = true
+			if not chunk_meshes.has(id):
+				chunk_meshes[id] = _construir_chunk(cx, cy, andar)
+	for id in chunk_meshes.keys():
+		if not quer.has(id):
+			(chunk_meshes[id] as Node).queue_free()
+			chunk_meshes.erase(id)
+
+func _construir_chunk(cx: int, cy: int, z: int) -> MeshInstance3D:
+	const PASSO := 4  # agrega 4x4 tiles por quad (32x32 quads/chunk)
+	var verts := PackedVector3Array()
+	var cores := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for ty in 32:
+		for tx in 32:
+			var wx := cx * 128 + tx * PASSO
+			var wy := cy * 128 + ty * PASSO
+			var b: int = mapa.bioma_em(wx, wy, z)
+			if b == 0 and z != 7:
+				continue  # vazio fora da superficie
+			var h := -0.05 + (0.35 if b == 6 or b == 12 else 0.0)
+			var vi := verts.size()
+			verts.append(Vector3(wx, h, wy))
+			verts.append(Vector3(wx + PASSO, h, wy))
+			verts.append(Vector3(wx, h, wy + PASSO))
+			verts.append(Vector3(wx + PASSO, h, wy + PASSO))
+			var c: Color = Mapa2048Script.BIOMA_COR[b] if b < Mapa2048Script.BIOMA_COR.size() else Color.MAGENTA
+			for i in 4:
+				cores.append(c)
+			uvs.append(Vector2(0, 0)); uvs.append(Vector2(1, 0))
+			uvs.append(Vector2(0, 1)); uvs.append(Vector2(1, 1))
+			idx.append_array([vi, vi + 2, vi + 1, vi + 1, vi + 2, vi + 3])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_COLOR] = cores
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = _tex("forest_floor", "diff")
+	mat.roughness = 0.95
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mi.material_override = mat
+	streaming_root.add_child(mi)
+	return mi
 
 # ---------- mundo ----------
 func _box(parent: Node, pos: Vector3, size: Vector3, mat: Material) -> MeshInstance3D:
@@ -200,11 +273,10 @@ func _build_world() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 90.0
 	add_child(sun)
-	camera = Camera3D.new(); camera.fov = 55.0; add_child(camera)
+	camera = Camera3D.new(); camera.fov = 55.0; camera.far = 600.0; add_child(camera)
 
-	var ground := MeshInstance3D.new()
-	var plane := PlaneMesh.new(); plane.size = WORLD; plane.material = ground_mat
-	ground.mesh = plane; ground.position = Vector3(130, 0, 95); add_child(ground)
+	streaming_root = Node3D.new(); add_child(streaming_root)
+	props = Node3D.new(); add_child(props)  # cidade/NPCs da superficie
 
 	var wall_mat := _mat("medieval_blocks_06", Color(1.05, 0.94, 0.8), 2.0)
 	var wood_mat := _mat("medieval_wood", Color(0.9, 0.75, 0.6), 2.0)
@@ -214,10 +286,10 @@ func _build_world() -> void:
 	for i in 46:
 		var ang := TAU * float(i) / 46.0
 		var raio := 16.0 + float(i % 3) * 7.0
-		var hx := 130.0 + cos(ang) * raio * 1.25
-		var hz := 95.0 + sin(ang) * raio
+		var hx := CAPITAL.x + cos(ang) * raio * 1.25
+		var hz := CAPITAL.y + sin(ang) * raio
 		var h := Node3D.new(); h.position = Vector3(hx, 0, hz)
-		h.rotation.y = -ang + PI / 2.0; add_child(h)
+		h.rotation.y = -ang + PI / 2.0; props.add_child(h)
 		_box(h, Vector3(0, 1.6, 0), Vector3(4.4, 3.2, 3.6), wall_mat)
 		var roof := MeshInstance3D.new()
 		var prism := PrismMesh.new(); prism.size = Vector3(5.0, 1.9, 4.2); prism.material = roof_mat
@@ -234,48 +306,51 @@ func _build_world() -> void:
 	# fonte central + postes + estandartes
 	var fonte := MeshInstance3D.new()
 	var fc := CylinderMesh.new(); fc.top_radius = 2.4; fc.bottom_radius = 2.7; fc.height = 0.8
-	fc.material = stone_mat; fonte.mesh = fc; fonte.position = Vector3(130, 0.4, 95); add_child(fonte)
+	fc.material = stone_mat; fonte.mesh = fc; fonte.position = Vector3(CAPITAL.x, 0.4, CAPITAL.y); props.add_child(fonte)
 	var agua := MeshInstance3D.new()
 	var ac := CylinderMesh.new(); ac.top_radius = 2.1; ac.bottom_radius = 2.1; ac.height = 0.25
 	var am := StandardMaterial3D.new(); am.albedo_color = Color(0.15, 0.5, 1.0, 0.85)
 	am.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; am.metallic = 0.4; am.roughness = 0.15
-	ac.material = am; agua.mesh = ac; agua.position = Vector3(130, 0.85, 95); add_child(agua)
+	ac.material = am; agua.mesh = ac; agua.position = Vector3(CAPITAL.x, 0.85, CAPITAL.y); props.add_child(agua)
 	var praca := MeshInstance3D.new()
 	var pc := CylinderMesh.new(); pc.top_radius = 13.0; pc.bottom_radius = 13.0; pc.height = 0.12
-	pc.material = stone_mat; praca.mesh = pc; praca.position = Vector3(130, 0.06, 95); add_child(praca)
+	pc.material = stone_mat; praca.mesh = pc; praca.position = Vector3(CAPITAL.x, 0.06, CAPITAL.y); props.add_child(praca)
 	for lado in [-1.0, 1.0]:
-		_box(self, Vector3(130 + 22.0 * lado, 0.05, 95), Vector3(20, 0.1, 4.5), stone_mat)
-		_box(self, Vector3(130, 0.05, 95 + 20.0 * lado), Vector3(4.5, 0.1, 18), stone_mat)
+		_box(props, Vector3(CAPITAL.x + 22.0 * lado, 0.05, CAPITAL.y), Vector3(20, 0.1, 4.5), stone_mat)
+		_box(props, Vector3(CAPITAL.x, 0.05, CAPITAL.y + 20.0 * lado), Vector3(4.5, 0.1, 18), stone_mat)
 	for i in 8:
 		var ang2 := TAU * float(i) / 8.0 + 0.4
-		var bx := 130.0 + cos(ang2) * 6.5; var bz := 95.0 + sin(ang2) * 6.5
-		_box(self, Vector3(bx, 0.45, bz), Vector3(1.8, 0.18, 0.55), wood_mat)  # banco
-		_box(self, Vector3(bx, 0.35, bz + 0.8), Vector3(1.5, 0.5, 0.5), wood_mat)  # floreira
+		var bx := CAPITAL.x + cos(ang2) * 6.5; var bz := CAPITAL.y + sin(ang2) * 6.5
+		_box(props, Vector3(bx, 0.45, bz), Vector3(1.8, 0.18, 0.55), wood_mat)  # banco
+		_box(props, Vector3(bx, 0.35, bz + 0.8), Vector3(1.5, 0.5, 0.5), wood_mat)  # floreira
 		for j in 4:
 			var flor := MeshInstance3D.new()
 			var fs := SphereMesh.new(); fs.radius = 0.17; fs.height = 0.34
 			fs.material = _solid([Color(0.95, 0.3, 0.4), Color(1, 0.75, 0.25),
 				Color(0.85, 0.4, 0.9), Color(1, 1, 1)][j])
 			flor.mesh = fs
-			flor.position = Vector3(bx - 0.55 + j * 0.37, 0.72, bz + 0.8); add_child(flor)
+			flor.position = Vector3(bx - 0.55 + j * 0.37, 0.72, bz + 0.8); props.add_child(flor)
 	for i in 6:
 		var ang3 := TAU * float(i) / 6.0
-		var ex := 130.0 + cos(ang3) * 11.0; var ez := 95.0 + sin(ang3) * 11.0
-		_box(self, Vector3(ex, 2.2, ez), Vector3(0.14, 4.4, 0.14), wood_mat)
-		_box(self, Vector3(ex, 3.4, ez), Vector3(1.1, 1.7, 0.08), _solid(Color(0.12, 0.25, 0.75)))
-		_box(self, Vector3(ex, 3.4, ez + 0.06), Vector3(0.22, 1.1, 0.04), _glow_mat())
+		var ex := CAPITAL.x + cos(ang3) * 11.0; var ez := CAPITAL.y + sin(ang3) * 11.0
+		_box(props, Vector3(ex, 2.2, ez), Vector3(0.14, 4.4, 0.14), wood_mat)
+		_box(props, Vector3(ex, 3.4, ez), Vector3(1.1, 1.7, 0.08), _solid(Color(0.12, 0.25, 0.75)))
+		_box(props, Vector3(ex, 3.4, ez + 0.06), Vector3(0.22, 1.1, 0.04), _glow_mat())
 	for i in 10:
 		var ang := TAU * float(i) / 10.0
-		var px := 130.0 + cos(ang) * 9.0; var pz := 95.0 + sin(ang) * 9.0
-		_box(self, Vector3(px, 1.5, pz), Vector3(0.16, 3.0, 0.16), wood_mat)
-		_box(self, Vector3(px, 3.15, pz), Vector3(0.42, 0.5, 0.42), _glow_mat())
+		var px := CAPITAL.x + cos(ang) * 9.0; var pz := CAPITAL.y + sin(ang) * 9.0
+		_box(props, Vector3(px, 1.5, pz), Vector3(0.16, 3.0, 0.16), wood_mat)
+		_box(props, Vector3(px, 3.15, pz), Vector3(0.42, 0.5, 0.42), _glow_mat())
 	# arvores / rochas espalhadas (deterministico)
 	var trunk := StandardMaterial3D.new(); trunk.albedo_color = Color(0.35, 0.22, 0.12)
 	for i in 260:
-		var x := rng.randf_range(4.0, 256.0); var z := rng.randf_range(4.0, 186.0)
-		if Vector2(x - 130, z - 95).length() < 30.0:
+		var x := CAPITAL.x + rng.randf_range(-320.0, 320.0)
+		var z := CAPITAL.y + rng.randf_range(-320.0, 320.0)
+		if Vector2(x - CAPITAL.x, z - CAPITAL.y).length() < 34.0:
 			continue
-		var t := Node3D.new(); t.position = Vector3(x, 0, z); add_child(t)
+		if mapa.carregado() and not mapa.andavel(int(x), int(z), 7):
+			continue
+		var t := Node3D.new(); t.position = Vector3(x, 0, z); props.add_child(t)
 		_box(t, Vector3(0, 0.9, 0), Vector3(0.35, 1.8, 0.35), trunk)
 		for j in 3:
 			var copa := MeshInstance3D.new()
@@ -285,26 +360,32 @@ func _build_world() -> void:
 			s.material = gm; copa.mesh = s; copa.position = Vector3(0, 2.3 + j * 0.85, 0)
 			t.add_child(copa)
 	# NPCs
-	var npc_defs := [["Ancia Luma", Color(0.6, 0.4, 0.9), Vector3(127, 0, 90)],
-		["Banco", Color(0.2, 0.35, 0.9), Vector3(124, 0, 88)],
-		["Comerciante", Color(0.9, 0.65, 0.25), Vector3(136, 0, 88)],
-		["Ferreiro", Color(0.5, 0.3, 0.2), Vector3(138, 0, 101)],
-		["Guarda", Color(0.35, 0.4, 0.5), Vector3(122, 0, 101)]]
+	var npc_defs := [["Ancia Luma", Color(0.6, 0.4, 0.9), Vector3(1021, 0, 1019)],
+		["Banco", Color(0.2, 0.35, 0.9), Vector3(1018, 0, 1017)],
+		["Comerciante", Color(0.9, 0.65, 0.25), Vector3(1030, 0, 1017)],
+		["Ferreiro", Color(0.5, 0.3, 0.2), Vector3(1032, 0, 1030)],
+		["Guarda", Color(0.35, 0.4, 0.5), Vector3(1016, 0, 1030)]]
 	for d in npc_defs:
-		var n := _char(self, d[2], d[1], d[0])
+		var n := _char(props, d[2], d[1], d[0])
 		npcs.append({"node": n, "nome": d[0], "pos": d[2]})
 	# inimigos
 	for i in 90:
 		var tipo: int = i % 7
-		var x := rng.randf_range(8.0, 252.0); var z := rng.randf_range(8.0, 182.0)
-		if Vector2(x - 130, z - 95).length() < 34.0:
-			x = 30.0 + i; z = 30.0
+		var cidade: Array = Mapa2048Script.CIDADES[i % 7]
+		var ang := rng.randf_range(0.0, TAU)
+		var dist := rng.randf_range(70.0, 220.0)
+		var x := clampf(float(cidade[1]) + cos(ang) * dist, 8.0, 2040.0)
+		var z := clampf(float(cidade[2]) + sin(ang) * dist, 8.0, 2040.0)
+		if mapa.carregado() and not mapa.andavel(int(x), int(z), 7):
+			x = float(cidade[1]) + 60.0; z = float(cidade[2]) + 60.0
 		_spawn_enemy(tipo, Vector3(x, 0, z))
-	_spawn_enemy(7, Vector3(238, 0, 168))  # dragao no vulcao
+	_spawn_enemy(7, Vector3(1580, 0, 1210))  # dragao nas Terras Vulcanicas
 	player = _char(self, p_pos, Color(0.15, 0.45, 0.95), "H4YZ1N")
 	sword = _box(player, Vector3(0.55, 1.0, 0.25), Vector3(0.09, 1.05, 0.16),
 		_solid(Color(0.85, 0.88, 0.95)))
 	sword.rotation_degrees = Vector3(35, 0, -25)
+	props.visible = andar == 7
+	_atualizar_streaming(true)
 
 func _solid(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 0.6; return m
@@ -382,7 +463,7 @@ func _build_hud() -> void:
 	# minimapa + inventario ancorados na direita (nao flutuam no meio)
 	var mm := _panel(hud, Rect2(0, 0, 10, 10))
 	_anchor(mm, 1, 0, 1, 0, -234, 10, -14, 128)
-	_label(mm, "Cidade Central", Vector2(62, 4), 15, Color(1, 0.9, 0.6))
+	_label(mm, "Mapa 2048 · 16 andares", Vector2(28, 4), 15, Color(1, 0.9, 0.6))
 	minimap = Control.new(); minimap.position = Vector2(10, 28); minimap.size = Vector2(200, 82)
 	minimap.draw.connect(_draw_minimap); mm.add_child(minimap)
 	var inv := _panel(hud, Rect2(0, 0, 10, 10))
@@ -421,11 +502,13 @@ func _round(parent: Control, texto: String, ax: float, ay: float,
 
 func _draw_minimap() -> void:
 	var w := minimap.size.x; var h := minimap.size.y
-	minimap.draw_rect(Rect2(0, 0, w, h), Color(0.25, 0.55, 0.3))
-	minimap.draw_rect(Rect2(w * 0.4, h * 0.32, w * 0.2, h * 0.36), Color(0.75, 0.7, 0.6))
-	var px := p_pos.x / WORLD.x * w; var pz := p_pos.z / WORLD.y * h
-	minimap.draw_circle(Vector2(px, pz), 4.0, Color(1, 0.25, 0.2))
-	minimap.draw_circle(Vector2(w / 2.0, h / 2.0), 3.0, Color(0.2, 0.5, 1.0))
+	minimap.draw_rect(Rect2(0, 0, w, h), Color(0.08, 0.22, 0.42))
+	minimap.draw_circle(Vector2(w / 2.0, h / 2.0), h * 0.46, Color(0.25, 0.55, 0.3))
+	for c in Mapa2048Script.CIDADES:
+		minimap.draw_circle(Vector2(float(c[1]) / WORLD.x * w, float(c[2]) / WORLD.y * h),
+			3.0, Color(1.0, 0.82, 0.3))
+	minimap.draw_circle(Vector2(p_pos.x / WORLD.x * w, p_pos.z / WORLD.y * h),
+		4.0, Color(1, 0.25, 0.2))
 
 func _log(msg: String) -> void:
 	chat_log.append(msg)
@@ -441,10 +524,10 @@ func _refresh_hud() -> void:
 	bar_mp.size.x = 210.0 * clampf(mp / mp_max, 0.0, 1.0)
 	lbl_hp.text = "%d / %d" % [int(hp), int(hp_max)]
 	lbl_mp.text = "%d / %d" % [int(mp), int(mp_max)]
-	lbl_top.text = "%d FPS · Godot · %s · (%d, %d, 7)" % [Engine.get_frames_per_second(),
-		String(REGIONS[maxi(cur_region, 0)][1]), int(p_pos.x), int(p_pos.z)]
-	lbl_mission.text = "A Caca ao Dragao\nElimine criaturas (%d/50)\n\nDiaria: Cacador\n☐ Fale com a Ancia Luma" % mini(kills, 50)
-	lbl_inv.text = "⚔ Espada   🛡 Escudo\n🪖 Elmo     🥋 Armadura\n💍 Anel     👢 Botas\n🧪 Pocao x%d   🪙 %d" % [potions, gold]
+	lbl_top.text = "%d FPS · %s · (%d, %d, andar %d)" % [Engine.get_frames_per_second(),
+		Mapa2048Script.BIOMA_NOME[maxi(cur_bioma, 0)], int(p_pos.x), int(p_pos.z), andar]
+	lbl_mission.text = "%s\n\nCriaturas eliminadas: %d" % [sis.quest_atual(), kills]
+	lbl_inv.text = "🧪 Pocao x%d   🪙 %d ouro\n%s" % [potions, gold, sis.resumo_mochila()]
 	if minimap:
 		minimap.queue_redraw()
 
@@ -469,16 +552,21 @@ func _process(delta: float) -> void:
 		var novo := p_pos + vel * delta
 		novo.x = clampf(novo.x, 3.0, WORLD.x - 3.0)
 		novo.z = clampf(novo.z, 3.0, WORLD.y - 3.0)
-		for h in houses:
-			if Vector2(novo.x - h.x, novo.z - h.z).length() < 3.1:
-				novo = p_pos
+		if mapa.carregado() and not mapa.andavel(int(novo.x), int(novo.z), andar):
+			novo = p_pos  # agua/lava/vazio bloqueiam
+		if andar == 7:
+			for h in houses:
+				if Vector2(novo.x - h.x, novo.z - h.z).length() < 3.1:
+					novo = p_pos
 		p_pos = novo
+		_checar_portal()
 		facing = Vector3(dir.x, 0, dir.y)
 		player.rotation.y = atan2(facing.x, facing.z)
 	player.position = p_pos + Vector3(0, absf(sin(Time.get_ticks_msec() / 140.0)) * 0.06, 0)
 	camera.position = p_pos + Vector3(0, 18.5, 12.5)
 	camera.look_at(p_pos + Vector3(0, 0, -2))
-	_apply_region(_region_at(p_pos))
+	_atualizar_bioma()
+	_atualizar_streaming()
 	_update_enemies(delta)
 	if Input.is_key_pressed(KEY_SPACE):
 		_attack()
@@ -489,7 +577,27 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_E): _talk()
 	_refresh_hud()
 
+func _checar_portal() -> void:
+	if not mapa.carregado():
+		return
+	var destino: int = mapa.portal_em(int(p_pos.x), int(p_pos.z), andar)
+	if destino < 0:
+		portal_armado = true
+		return
+	if not portal_armado:
+		return
+	portal_armado = false
+	andar = destino
+	props.visible = andar == 7
+	cur_bioma = -1
+	_atualizar_streaming(true)
+	_atualizar_bioma(true)
+	_log("Voce %s para o andar %d." % ["desceu" if destino > 7 else "subiu", andar])
+	_save()
+
 func _update_enemies(delta: float) -> void:
+	if andar != 7:
+		return  # criaturas da superficie nao perseguem no subsolo/torre
 	for e in enemies:
 		var node: Node3D = e["node"]
 		if not e["alive"]:
@@ -509,9 +617,10 @@ func _update_enemies(delta: float) -> void:
 			hp -= float(e["dmg"])
 			_log("%s te acertou (-%d HP)" % [String(ENEMY_TYPES[int(e["tipo"])][0]), int(e["dmg"])])
 			if hp <= 0.0:
-				hp = hp_max; mp = mp_max; p_pos = Vector3(130, 0, 104)
+				hp = hp_max; mp = mp_max; p_pos = Mapa2048Script.SPAWN; andar = 7
+				props.visible = true; cur_bioma = -1; _atualizar_streaming(true)
 				gold = maxi(0, gold - 50)
-				_log("Voce caiu e renasceu na Cidade Central (-50 ouro).")
+				_log("Voce caiu e renasceu na Capital Miragem (-50 ouro).")
 				_save()
 
 func _nearest_enemy(max_dist: float) -> Dictionary:
@@ -524,6 +633,13 @@ func _nearest_enemy(max_dist: float) -> Dictionary:
 			bd = d; best = e
 	return best
 
+func _ganhar_xp(qtd: int) -> void:
+	xp += qtd
+	while xp >= level * 100:
+		xp -= level * 100; level += 1
+		hp_max += 18; mp_max += 6; hp = hp_max; mp = mp_max
+		_log("Nivel %d! HP/MP restaurados." % level)
+
 func _damage(e: Dictionary, dmg: float) -> void:
 	e["hp"] = float(e["hp"]) - dmg
 	var node: Node3D = e["node"]
@@ -531,21 +647,29 @@ func _damage(e: Dictionary, dmg: float) -> void:
 	if float(e["hp"]) <= 0.0:
 		e["alive"] = false; e["respawn"] = 30.0; node.visible = false
 		kills += 1
-		var ganho_xp := int(e["xp"]); var ganho_ouro := ganho_xp / 2 + 5
-		xp += ganho_xp; gold += ganho_ouro
-		if rng.randf() < 0.3:
-			potions += 1
-		_log("Derrotou %s! +%d XP +%d ouro" % [String(ENEMY_TYPES[int(e["tipo"])][0]), ganho_xp, ganho_ouro])
-		while xp >= level * 100:
-			xp -= level * 100; level += 1
-			hp_max += 18; mp_max += 6; hp = hp_max; mp = mp_max
-			_log("Nivel %d! HP/MP restaurados." % level)
+		var nome := String(ENEMY_TYPES[int(e["tipo"])][0])
+		_ganhar_xp(int(e["xp"]))
+		var loot_txt: Array[String] = []
+		for item in sis.rolar_loot(nome, andar):
+			var id := String(item[0]); var q := int(item[1])
+			if id == "moeda":
+				gold += q
+			elif id == "pocao_vida":
+				potions += q
+			else:
+				sis.mochila_adicionar(id, q)
+			loot_txt.append("%s x%d" % [Sistemas2048Script.nome_item(id), q])
+		_log("Derrotou %s! +%d XP%s" % [nome, int(e["xp"]),
+			" · Loot: " + ", ".join(loot_txt) if not loot_txt.is_empty() else ""])
 		_save()
 
 func _attack() -> void:
 	if atk_cd > 0.0:
 		return
 	atk_cd = 0.45
+	var nv: int = sis.ganhar_skill_xp(0, 2)  # Espada
+	if nv > 0:
+		_log("Skill Espada nivel %d!" % nv)
 	var tw := create_tween()
 	tw.tween_property(sword, "rotation_degrees:z", -110.0, 0.12)
 	tw.tween_property(sword, "rotation_degrees:z", -25.0, 0.18)
@@ -556,6 +680,9 @@ func _attack() -> void:
 func _skill(i: int) -> void:
 	if skill_cd[i] > 0.0:
 		return
+	var nv: int = sis.ganhar_skill_xp(5, 3)  # Magia
+	if nv > 0:
+		_log("Skill Magia nivel %d!" % nv)
 	if i == 0 and mp >= 12.0:  # fogo em area
 		mp -= 12.0; skill_cd[i] = 2.5
 		_log("🔥 Explosao de fogo!")
@@ -582,14 +709,27 @@ func _talk() -> void:
 	for n in npcs:
 		if (n["pos"] as Vector3).distance_to(p_pos) < 4.0:
 			match String(n["nome"]):
-				"Ancia Luma": _log("Ancia Luma: cace 50 criaturas e enfrente o Dragao no Vulcao (sudeste).")
+				"Ancia Luma":
+					var feitas: Array = sis.entregar_quests()
+					if feitas.is_empty():
+						_log("Ancia Luma: quest atual - " + sis.quest_atual().replace("\n", " "))
+					for f in feitas:
+						gold += int(f[1]); _ganhar_xp(int(f[2]))
+						_log("Quest entregue: %s (+%d ouro +%d XP)" % [String(f[0]), int(f[1]), int(f[2])])
 				"Comerciante":
-					if gold >= 30:
+					var ganho: int = sis.vender_loot()
+					if ganho > 0:
+						gold += ganho
+						_log("Comerciante comprou seu loot (+%d ouro)." % ganho)
+					elif gold >= 30:
 						gold -= 30; potions += 1; _log("Comerciante: pocao vendida (-30 ouro).")
 					else:
-						_log("Comerciante: pocoes custam 30 de ouro.")
-				"Ferreiro": _log("Ferreiro: sua espada esta afiada, H4YZ1N.")
-				"Banco": _log("Banco: saldo %d de ouro. Guardado com seguranca." % gold)
+						_log("Comerciante: traga loot ou 30 de ouro pra pocao.")
+				"Ferreiro": _log("Ferreiro: Espada nv %d, Magia nv %d. Continue cacando!" % [
+					Sistemas2048Script.nivel_por_xp(int(sis.skill_xp[0])),
+					Sistemas2048Script.nivel_por_xp(int(sis.skill_xp[5]))])
+				"Banco": _log("Banco: saldo %d de ouro · mochila %d/%d slots." % [
+					gold, sis.mochila.size(), sis.capacidade])
 				_: _log("Guarda: a cidade esta segura. Fora dos muros, cuidado.")
 			_save()
 			return
@@ -621,7 +761,10 @@ func _save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"level": level, "xp": xp, "gold": gold,
-			"potions": potions, "kills": kills, "hp_max": hp_max, "mp_max": mp_max}))
+			"potions": potions, "kills": kills, "hp_max": hp_max, "mp_max": mp_max,
+			"x": p_pos.x, "z": p_pos.z, "andar": andar,
+			"mochila": sis.mochila, "quests_feitas": sis.quests_feitas,
+			"skill_xp": sis.skill_xp}))
 
 func _load_save() -> void:
 	if not FileAccess.file_exists(SAVE_PATH):
@@ -633,3 +776,16 @@ func _load_save() -> void:
 		kills = int(data.get("kills", 0))
 		hp_max = float(data.get("hp_max", hp_max)); mp_max = float(data.get("mp_max", mp_max))
 		hp = hp_max; mp = mp_max
+		andar = clampi(int(data.get("andar", 7)), 0, 15)
+		var sx := float(data.get("x", Mapa2048Script.SPAWN.x))
+		var sz := float(data.get("z", Mapa2048Script.SPAWN.z))
+		if mapa.carregado() and mapa.andavel(int(sx), int(sz), andar):
+			p_pos = Vector3(sx, 0, sz)
+		else:
+			p_pos = Mapa2048Script.SPAWN; andar = 7
+		if data.get("mochila") is Array:
+			sis.mochila = data["mochila"]
+		if data.get("quests_feitas") is Array:
+			sis.quests_feitas = data["quests_feitas"]
+		if data.get("skill_xp") is Array and (data["skill_xp"] as Array).size() == 7:
+			sis.skill_xp = data["skill_xp"]

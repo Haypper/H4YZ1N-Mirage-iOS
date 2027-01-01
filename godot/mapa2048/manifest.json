@@ -1,0 +1,863 @@
+{
+ "jogo": "H4 Miragem",
+ "autor": "H4YZ1N · @xzfelipezs",
+ "largura": 2048,
+ "altura": 2048,
+ "andares": 16,
+ "chunk": 128,
+ "formato": "RLE pares (valor u8, repeticoes u16 LE), linha a linha",
+ "biomas": {
+  "0": {
+   "nome": "Agua",
+   "textura": null,
+   "andavel": false
+  },
+  "1": {
+   "nome": "Planicie da Capital",
+   "textura": "cobblestone_square",
+   "andavel": true
+  },
+  "2": {
+   "nome": "Floresta",
+   "textura": "forest_ground_04",
+   "andavel": true
+  },
+  "3": {
+   "nome": "Deserto",
+   "textura": "dry_ground_rocks",
+   "andavel": true
+  },
+  "4": {
+   "nome": "Pantano",
+   "textura": "mossy_cobblestone",
+   "andavel": true
+  },
+  "5": {
+   "nome": "Neve",
+   "textura": "stone_tiles",
+   "andavel": true
+  },
+  "6": {
+   "nome": "Terras Vulcanicas",
+   "textura": "cracked_red_ground",
+   "andavel": true
+  },
+  "7": {
+   "nome": "Campo do Sul",
+   "textura": "forest_floor",
+   "andavel": true
+  },
+  "8": {
+   "nome": "Caverna",
+   "textura": "rock_wall_05",
+   "andavel": true
+  },
+  "9": {
+   "nome": "Masmorra",
+   "textura": "mossy_sandstone",
+   "andavel": true
+  },
+  "10": {
+   "nome": "Lava",
+   "textura": "cracked_red_ground",
+   "andavel": false
+  },
+  "11": {
+   "nome": "Gruta de Cristal",
+   "textura": "coral_ground_02",
+   "andavel": true
+  },
+  "12": {
+   "nome": "Torre/Telhado",
+   "textura": "red_slate_roof_tiles_01",
+   "andavel": true
+  }
+ },
+ "cidades": [
+  {
+   "nome": "Capital Miragem",
+   "x": 1024,
+   "y": 1024,
+   "z": 7
+  },
+  {
+   "nome": "Cidade da Neve",
+   "x": 1024,
+   "y": 430,
+   "z": 7
+  },
+  {
+   "nome": "Cidade da Floresta",
+   "x": 1620,
+   "y": 520,
+   "z": 7
+  },
+  {
+   "nome": "Vila do Porto",
+   "x": 560,
+   "y": 540,
+   "z": 7
+  },
+  {
+   "nome": "Forja do Vulcao",
+   "x": 1500,
+   "y": 1150,
+   "z": 7
+  },
+  {
+   "nome": "Oasis do Sul",
+   "x": 520,
+   "y": 1620,
+   "z": 7
+  },
+  {
+   "nome": "Porto do Pantano",
+   "x": 1620,
+   "y": 1620,
+   "z": 7
+  }
+ ],
+ "portais": [
+  {
+   "nome": "Escada Capital Miragem",
+   "x": 1054,
+   "y": 1054,
+   "de": 7,
+   "para": 8
+  },
+  {
+   "nome": "Escada Capital Miragem",
+   "x": 1054,
+   "y": 1054,
+   "de": 8,
+   "para": 9
+  },
+  {
+   "nome": "Escada Capital Miragem",
+   "x": 1054,
+   "y": 1054,
+   "de": 9,
+   "para": 10
+  },
+  {
+   "nome": "Escada Capital Miragem",
+   "x": 1054,
+   "y": 1054,
+   "de": 10,
+   "para": 11
+  },
+  {
+   "nome": "Escada Capital Miragem",
+   "x": 1054,
+   "y": 1054,
+   "de": 11,
+   "para": 12
+  },
+  {
+   "nome": "Escada Capital Miragem",
+   "x": 1054,
+   "y": 1054,
+   "de": 12,
+   "para": 13
+  },
+  {
+   "nome": "Escada Capital Miragem",
+   "x": 1054,
+   "y": 1054,
+   "de": 13,
+   "para": 14
+  },
+  {
+   "nome": "Escada Capital Miragem",
+   "x": 1054,
+   "y": 1054,
+   "de": 14,
+   "para": 15
+  },
+  {
+   "nome": "Torre Capital Miragem",
+   "x": 1024,
+   "y": 1024,
+   "de": 1,
+   "para": 0
+  },
+  {
+   "nome": "Torre Capital Miragem",
+   "x": 1024,
+   "y": 1024,
+   "de": 2,
+   "para": 1
+  },
+  {
+   "nome": "Torre Capital Miragem",
+   "x": 1024,
+   "y": 1024,
+   "de": 3,
+   "para": 2
+  },
+  {
+   "nome": "Torre Capital Miragem",
+   "x": 1024,
+   "y": 1024,
+   "de": 4,
+   "para": 3
+  },
+  {
+   "nome": "Torre Capital Miragem",
+   "x": 1024,
+   "y": 1024,
+   "de": 5,
+   "para": 4
+  },
+  {
+   "nome": "Torre Capital Miragem",
+   "x": 1024,
+   "y": 1024,
+   "de": 6,
+   "para": 5
+  },
+  {
+   "nome": "Torre Capital Miragem",
+   "x": 1024,
+   "y": 1024,
+   "de": 7,
+   "para": 6
+  },
+  {
+   "nome": "Escada Cidade da Neve",
+   "x": 1054,
+   "y": 460,
+   "de": 7,
+   "para": 8
+  },
+  {
+   "nome": "Escada Cidade da Neve",
+   "x": 1054,
+   "y": 460,
+   "de": 8,
+   "para": 9
+  },
+  {
+   "nome": "Escada Cidade da Neve",
+   "x": 1054,
+   "y": 460,
+   "de": 9,
+   "para": 10
+  },
+  {
+   "nome": "Escada Cidade da Neve",
+   "x": 1054,
+   "y": 460,
+   "de": 10,
+   "para": 11
+  },
+  {
+   "nome": "Escada Cidade da Neve",
+   "x": 1054,
+   "y": 460,
+   "de": 11,
+   "para": 12
+  },
+  {
+   "nome": "Escada Cidade da Neve",
+   "x": 1054,
+   "y": 460,
+   "de": 12,
+   "para": 13
+  },
+  {
+   "nome": "Escada Cidade da Neve",
+   "x": 1054,
+   "y": 460,
+   "de": 13,
+   "para": 14
+  },
+  {
+   "nome": "Escada Cidade da Neve",
+   "x": 1054,
+   "y": 460,
+   "de": 14,
+   "para": 15
+  },
+  {
+   "nome": "Torre Cidade da Neve",
+   "x": 1024,
+   "y": 430,
+   "de": 1,
+   "para": 0
+  },
+  {
+   "nome": "Torre Cidade da Neve",
+   "x": 1024,
+   "y": 430,
+   "de": 2,
+   "para": 1
+  },
+  {
+   "nome": "Torre Cidade da Neve",
+   "x": 1024,
+   "y": 430,
+   "de": 3,
+   "para": 2
+  },
+  {
+   "nome": "Torre Cidade da Neve",
+   "x": 1024,
+   "y": 430,
+   "de": 4,
+   "para": 3
+  },
+  {
+   "nome": "Torre Cidade da Neve",
+   "x": 1024,
+   "y": 430,
+   "de": 5,
+   "para": 4
+  },
+  {
+   "nome": "Torre Cidade da Neve",
+   "x": 1024,
+   "y": 430,
+   "de": 6,
+   "para": 5
+  },
+  {
+   "nome": "Torre Cidade da Neve",
+   "x": 1024,
+   "y": 430,
+   "de": 7,
+   "para": 6
+  },
+  {
+   "nome": "Escada Cidade da Floresta",
+   "x": 1650,
+   "y": 550,
+   "de": 7,
+   "para": 8
+  },
+  {
+   "nome": "Escada Cidade da Floresta",
+   "x": 1650,
+   "y": 550,
+   "de": 8,
+   "para": 9
+  },
+  {
+   "nome": "Escada Cidade da Floresta",
+   "x": 1650,
+   "y": 550,
+   "de": 9,
+   "para": 10
+  },
+  {
+   "nome": "Escada Cidade da Floresta",
+   "x": 1650,
+   "y": 550,
+   "de": 10,
+   "para": 11
+  },
+  {
+   "nome": "Escada Cidade da Floresta",
+   "x": 1650,
+   "y": 550,
+   "de": 11,
+   "para": 12
+  },
+  {
+   "nome": "Escada Cidade da Floresta",
+   "x": 1650,
+   "y": 550,
+   "de": 12,
+   "para": 13
+  },
+  {
+   "nome": "Escada Cidade da Floresta",
+   "x": 1650,
+   "y": 550,
+   "de": 13,
+   "para": 14
+  },
+  {
+   "nome": "Escada Cidade da Floresta",
+   "x": 1650,
+   "y": 550,
+   "de": 14,
+   "para": 15
+  },
+  {
+   "nome": "Torre Cidade da Floresta",
+   "x": 1620,
+   "y": 520,
+   "de": 1,
+   "para": 0
+  },
+  {
+   "nome": "Torre Cidade da Floresta",
+   "x": 1620,
+   "y": 520,
+   "de": 2,
+   "para": 1
+  },
+  {
+   "nome": "Torre Cidade da Floresta",
+   "x": 1620,
+   "y": 520,
+   "de": 3,
+   "para": 2
+  },
+  {
+   "nome": "Torre Cidade da Floresta",
+   "x": 1620,
+   "y": 520,
+   "de": 4,
+   "para": 3
+  },
+  {
+   "nome": "Torre Cidade da Floresta",
+   "x": 1620,
+   "y": 520,
+   "de": 5,
+   "para": 4
+  },
+  {
+   "nome": "Torre Cidade da Floresta",
+   "x": 1620,
+   "y": 520,
+   "de": 6,
+   "para": 5
+  },
+  {
+   "nome": "Torre Cidade da Floresta",
+   "x": 1620,
+   "y": 520,
+   "de": 7,
+   "para": 6
+  },
+  {
+   "nome": "Escada Vila do Porto",
+   "x": 590,
+   "y": 570,
+   "de": 7,
+   "para": 8
+  },
+  {
+   "nome": "Escada Vila do Porto",
+   "x": 590,
+   "y": 570,
+   "de": 8,
+   "para": 9
+  },
+  {
+   "nome": "Escada Vila do Porto",
+   "x": 590,
+   "y": 570,
+   "de": 9,
+   "para": 10
+  },
+  {
+   "nome": "Escada Vila do Porto",
+   "x": 590,
+   "y": 570,
+   "de": 10,
+   "para": 11
+  },
+  {
+   "nome": "Escada Vila do Porto",
+   "x": 590,
+   "y": 570,
+   "de": 11,
+   "para": 12
+  },
+  {
+   "nome": "Escada Vila do Porto",
+   "x": 590,
+   "y": 570,
+   "de": 12,
+   "para": 13
+  },
+  {
+   "nome": "Escada Vila do Porto",
+   "x": 590,
+   "y": 570,
+   "de": 13,
+   "para": 14
+  },
+  {
+   "nome": "Escada Vila do Porto",
+   "x": 590,
+   "y": 570,
+   "de": 14,
+   "para": 15
+  },
+  {
+   "nome": "Torre Vila do Porto",
+   "x": 560,
+   "y": 540,
+   "de": 1,
+   "para": 0
+  },
+  {
+   "nome": "Torre Vila do Porto",
+   "x": 560,
+   "y": 540,
+   "de": 2,
+   "para": 1
+  },
+  {
+   "nome": "Torre Vila do Porto",
+   "x": 560,
+   "y": 540,
+   "de": 3,
+   "para": 2
+  },
+  {
+   "nome": "Torre Vila do Porto",
+   "x": 560,
+   "y": 540,
+   "de": 4,
+   "para": 3
+  },
+  {
+   "nome": "Torre Vila do Porto",
+   "x": 560,
+   "y": 540,
+   "de": 5,
+   "para": 4
+  },
+  {
+   "nome": "Torre Vila do Porto",
+   "x": 560,
+   "y": 540,
+   "de": 6,
+   "para": 5
+  },
+  {
+   "nome": "Torre Vila do Porto",
+   "x": 560,
+   "y": 540,
+   "de": 7,
+   "para": 6
+  },
+  {
+   "nome": "Escada Forja do Vulcao",
+   "x": 1530,
+   "y": 1180,
+   "de": 7,
+   "para": 8
+  },
+  {
+   "nome": "Escada Forja do Vulcao",
+   "x": 1530,
+   "y": 1180,
+   "de": 8,
+   "para": 9
+  },
+  {
+   "nome": "Escada Forja do Vulcao",
+   "x": 1530,
+   "y": 1180,
+   "de": 9,
+   "para": 10
+  },
+  {
+   "nome": "Escada Forja do Vulcao",
+   "x": 1530,
+   "y": 1180,
+   "de": 10,
+   "para": 11
+  },
+  {
+   "nome": "Escada Forja do Vulcao",
+   "x": 1530,
+   "y": 1180,
+   "de": 11,
+   "para": 12
+  },
+  {
+   "nome": "Escada Forja do Vulcao",
+   "x": 1530,
+   "y": 1180,
+   "de": 12,
+   "para": 13
+  },
+  {
+   "nome": "Escada Forja do Vulcao",
+   "x": 1530,
+   "y": 1180,
+   "de": 13,
+   "para": 14
+  },
+  {
+   "nome": "Escada Forja do Vulcao",
+   "x": 1530,
+   "y": 1180,
+   "de": 14,
+   "para": 15
+  },
+  {
+   "nome": "Torre Forja do Vulcao",
+   "x": 1500,
+   "y": 1150,
+   "de": 1,
+   "para": 0
+  },
+  {
+   "nome": "Torre Forja do Vulcao",
+   "x": 1500,
+   "y": 1150,
+   "de": 2,
+   "para": 1
+  },
+  {
+   "nome": "Torre Forja do Vulcao",
+   "x": 1500,
+   "y": 1150,
+   "de": 3,
+   "para": 2
+  },
+  {
+   "nome": "Torre Forja do Vulcao",
+   "x": 1500,
+   "y": 1150,
+   "de": 4,
+   "para": 3
+  },
+  {
+   "nome": "Torre Forja do Vulcao",
+   "x": 1500,
+   "y": 1150,
+   "de": 5,
+   "para": 4
+  },
+  {
+   "nome": "Torre Forja do Vulcao",
+   "x": 1500,
+   "y": 1150,
+   "de": 6,
+   "para": 5
+  },
+  {
+   "nome": "Torre Forja do Vulcao",
+   "x": 1500,
+   "y": 1150,
+   "de": 7,
+   "para": 6
+  },
+  {
+   "nome": "Escada Oasis do Sul",
+   "x": 550,
+   "y": 1650,
+   "de": 7,
+   "para": 8
+  },
+  {
+   "nome": "Escada Oasis do Sul",
+   "x": 550,
+   "y": 1650,
+   "de": 8,
+   "para": 9
+  },
+  {
+   "nome": "Escada Oasis do Sul",
+   "x": 550,
+   "y": 1650,
+   "de": 9,
+   "para": 10
+  },
+  {
+   "nome": "Escada Oasis do Sul",
+   "x": 550,
+   "y": 1650,
+   "de": 10,
+   "para": 11
+  },
+  {
+   "nome": "Escada Oasis do Sul",
+   "x": 550,
+   "y": 1650,
+   "de": 11,
+   "para": 12
+  },
+  {
+   "nome": "Escada Oasis do Sul",
+   "x": 550,
+   "y": 1650,
+   "de": 12,
+   "para": 13
+  },
+  {
+   "nome": "Escada Oasis do Sul",
+   "x": 550,
+   "y": 1650,
+   "de": 13,
+   "para": 14
+  },
+  {
+   "nome": "Escada Oasis do Sul",
+   "x": 550,
+   "y": 1650,
+   "de": 14,
+   "para": 15
+  },
+  {
+   "nome": "Torre Oasis do Sul",
+   "x": 520,
+   "y": 1620,
+   "de": 1,
+   "para": 0
+  },
+  {
+   "nome": "Torre Oasis do Sul",
+   "x": 520,
+   "y": 1620,
+   "de": 2,
+   "para": 1
+  },
+  {
+   "nome": "Torre Oasis do Sul",
+   "x": 520,
+   "y": 1620,
+   "de": 3,
+   "para": 2
+  },
+  {
+   "nome": "Torre Oasis do Sul",
+   "x": 520,
+   "y": 1620,
+   "de": 4,
+   "para": 3
+  },
+  {
+   "nome": "Torre Oasis do Sul",
+   "x": 520,
+   "y": 1620,
+   "de": 5,
+   "para": 4
+  },
+  {
+   "nome": "Torre Oasis do Sul",
+   "x": 520,
+   "y": 1620,
+   "de": 6,
+   "para": 5
+  },
+  {
+   "nome": "Torre Oasis do Sul",
+   "x": 520,
+   "y": 1620,
+   "de": 7,
+   "para": 6
+  },
+  {
+   "nome": "Escada Porto do Pantano",
+   "x": 1650,
+   "y": 1650,
+   "de": 7,
+   "para": 8
+  },
+  {
+   "nome": "Escada Porto do Pantano",
+   "x": 1650,
+   "y": 1650,
+   "de": 8,
+   "para": 9
+  },
+  {
+   "nome": "Escada Porto do Pantano",
+   "x": 1650,
+   "y": 1650,
+   "de": 9,
+   "para": 10
+  },
+  {
+   "nome": "Escada Porto do Pantano",
+   "x": 1650,
+   "y": 1650,
+   "de": 10,
+   "para": 11
+  },
+  {
+   "nome": "Escada Porto do Pantano",
+   "x": 1650,
+   "y": 1650,
+   "de": 11,
+   "para": 12
+  },
+  {
+   "nome": "Escada Porto do Pantano",
+   "x": 1650,
+   "y": 1650,
+   "de": 12,
+   "para": 13
+  },
+  {
+   "nome": "Escada Porto do Pantano",
+   "x": 1650,
+   "y": 1650,
+   "de": 13,
+   "para": 14
+  },
+  {
+   "nome": "Escada Porto do Pantano",
+   "x": 1650,
+   "y": 1650,
+   "de": 14,
+   "para": 15
+  },
+  {
+   "nome": "Torre Porto do Pantano",
+   "x": 1620,
+   "y": 1620,
+   "de": 1,
+   "para": 0
+  },
+  {
+   "nome": "Torre Porto do Pantano",
+   "x": 1620,
+   "y": 1620,
+   "de": 2,
+   "para": 1
+  },
+  {
+   "nome": "Torre Porto do Pantano",
+   "x": 1620,
+   "y": 1620,
+   "de": 3,
+   "para": 2
+  },
+  {
+   "nome": "Torre Porto do Pantano",
+   "x": 1620,
+   "y": 1620,
+   "de": 4,
+   "para": 3
+  },
+  {
+   "nome": "Torre Porto do Pantano",
+   "x": 1620,
+   "y": 1620,
+   "de": 5,
+   "para": 4
+  },
+  {
+   "nome": "Torre Porto do Pantano",
+   "x": 1620,
+   "y": 1620,
+   "de": 6,
+   "para": 5
+  },
+  {
+   "nome": "Torre Porto do Pantano",
+   "x": 1620,
+   "y": 1620,
+   "de": 7,
+   "para": 6
+  }
+ ],
+ "spawn_inicial": {
+  "x": 1024,
+  "y": 1040,
+  "z": 7
+ },
+ "origem": "mapa original desenhado do zero; sem dados da CipSoft"
+}
