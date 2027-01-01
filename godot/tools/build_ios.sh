@@ -28,8 +28,9 @@ cp icon.png splash.png
 ls -lh icon.png splash.png
 echo "::notice::ETAPA mapa 2048 (pack binario via base64 do repo) =="
 if [ ! -s mapa2048/mapa2048.pack ]; then
-  base64 -D -i mapa2048/mapa2048.pack.b64 -o mapa2048/mapa2048.pack 2>/dev/null || \
-    base64 -d mapa2048/mapa2048.pack.b64 > mapa2048/mapa2048.pack
+  cat mapa2048/mapa2048.pack.b64.part* > /tmp/mapa2048.pack.b64
+  base64 -D -i /tmp/mapa2048.pack.b64 -o mapa2048/mapa2048.pack 2>/dev/null || \
+    base64 -d /tmp/mapa2048.pack.b64 > mapa2048/mapa2048.pack
 fi
 ls -lh mapa2048/
 echo "::notice::ETAPA importar + exportar projeto Xcode =="
