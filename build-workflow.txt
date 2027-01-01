@@ -1,0 +1,28 @@
+name: Build H4 Mirage iOS IPA
+on:
+  push:
+    paths: ['iOS/**', '.github/workflows/build-ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar IPA sem assinatura
+        run: bash iOS/build.sh
+      - name: Conferir IPA
+        run: |
+          ls -lh iOS/H4Mirage-iOS-unsigned.ipa
+          unzip -l iOS/H4Mirage-iOS-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: H4Mirage-iOS-IPA
+          path: iOS/H4Mirage-iOS-unsigned.ipa
+      - name: Publicar IPA na Release ios-ipa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ios-ipa >/dev/null 2>&1 || gh release create ios-ipa --title "H4 Mirage iOS IPA" --notes "IPA sem assinatura, assinar no ESign. Launcher v2: stream do PC tela cheia + treino offline refeito + verificador JAR/APK. Sem assets do jogo."
+          gh release upload ios-ipa iOS/H4Mirage-iOS-unsigned.ipa --clobber
