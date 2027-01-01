@@ -124,7 +124,7 @@ def humanoid(robe, trim, hair=None, hood=None, skin=SKIN, bulky=1.0):
 def sword(x, y, z, rz=0, s=1.0):
     g = []
     g.append(box((x, y, z+0.42*s), (0.045*s, 0.02*s, 0.42*s), STEEL, rot=(0, 0, rz)))
-    g.append(cone((x-math.sin(rz)*0.92*s, y, z+0.92*s), 0.045*s, 0.0, 0.16*s, STEEL, rot=(0, -rz, 0), scale=(1, 0.45, 1)))
+    g.append(box((x-math.sin(rz)*0.88*s, y, z+0.88*s), (0.042*s, 0.02*s, 0.042*s), STEEL, rot=(0, rz+D(45), 0)))
     g.append(box((x+math.sin(rz)*0.02, y, z), (0.16*s, 0.035*s, 0.035*s), GOLD, rot=(0, 0, rz)))
     g.append(cyl((x+math.sin(rz)*0.12*s, y, z-0.12*s), 0.035*s, 0.20*s, WOOD, rot=(0, rz, 0)))
     return g
@@ -292,7 +292,7 @@ sph((0, 0, 0.85), (0.56, 0.41, 0.26), mat("chestlid", (0.52, 0.33, 0.17), 0.75))
 box((-0.35, -0.40, 0.62), (0.07, 0.03, 0.42), STEEL); box((0.35, -0.40, 0.62), (0.07, 0.03, 0.42), STEEL)
 box((0, -0.42, 0.72), (0.14, 0.04, 0.18), GOLD); sph((0, -0.47, 0.72), (0.05,)*3, DARK)
 sprite("item_chave")
-torus((-0.32, 0, 1.25), 0.24, 0.065, GOLD)
+torus((-0.32, 0, 1.25), 0.24, 0.065, GOLD, rot=(D(90), 0, 0))
 cyl((0.12, 0, 1.0), 0.06, 0.95, GOLD, rot=(0, D(55), 0))
 box((0.42, 0, 0.68), (0.16, 0.05, 0.07), GOLD, rot=(0, 0, D(-35)))
 box((0.30, 0, 0.52), (0.13, 0.05, 0.07), GOLD, rot=(0, 0, D(-35)))
