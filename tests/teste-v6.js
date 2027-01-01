@@ -1,0 +1,35 @@
+// Teste logico headless da expansao v6: node tests/teste-v6.js
+const fs=require('fs'),vm=require('vm'),path=require('path');
+const el=()=>({style:{},appendChild(){},textContent:''});
+const ctx={console,setInterval:()=>0,clearInterval:()=>{},setTimeout:()=>0,Date,Math,JSON,
+ document:{createElement:el,getElementById:()=>el()},localStorage:{getItem:()=>null,setItem(){}}};
+ctx.window=ctx;ctx.globalThis=ctx;
+ctx.T=32;ctx.tiles=Array.from({length:190},()=>Array(260).fill(0));
+ctx.tiles[95][131]=1;
+ctx.P={x:130.5*32,y:95.5*32,hp:100,maxhp:120,mp:50,maxmp:60,xp:0,lv:6,gold:9000,pot:3,dmg:20};
+ctx.houses=[{id:0,doorX:130,doorY:97,w:9,h:7}];
+ctx.landmarks=[{x:130,y:95,n:'Cidade'},{x:45,y:95,n:'Floresta'}];
+ctx.enemies=[];ctx.inside=null;ctx.faceX=1;ctx.faceY=0;
+ctx.log=()=>{};ctx.hud=()=>{};ctx.save=()=>{};ctx.beep=()=>{};
+ctx.panel=h=>{ctx._panel=h};ctx.closePanel=()=>{};ctx.levelCheck=()=>{};
+ctx.blocked=()=>false;ctx.exitHouse=()=>{};
+ctx.spawn=(kind,x,y)=>ctx.enemies.push({kind,x:x*32,y:y*32,hp:100,maxhp:100});
+ctx.makeEnemyMesh=()=>({});ctx.atlasTex=null;ctx.EN_SPR={};ctx.applySprite=()=>{};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../src/systems/expansao-v6.js'),'utf8'),ctx);
+const A=(c,m)=>{if(!c)throw new Error('FALHOU '+m);console.log('OK',m)};
+ctx.h4Prof('lenhador');A(ctx.P.mats.madeira>=1,'profissao lenhador');
+ctx.h4Pet('lobo');A(ctx.P.dmg===25,'pet lobo +5 dano');
+ctx.h4PetFeed();A(ctx.P.dmg===26,'alimentar pet +1 dano');
+ctx.h4Mount();const x0=ctx.P.x;ctx.h4Galope();A(ctx.P.x>x0,'galope avancou');
+ctx.P.x=130.5*32;ctx.P.y=95.5*32;
+ctx.h4Fac('luz');ctx.P.mats={ferro:5,madeira:5,cristal:3};ctx.h4Contrato();
+A(ctx.__h4v6.S.rep.luz===25,'contrato reputacao');
+ctx.h4CasaComprar();A(ctx.__h4v6.S.casa===0,'casa comprada');
+ctx.P.hp=10;ctx.h4CasaDescansar();A(ctx.P.hp===ctx.P.maxhp,'descanso curou');
+ctx.h4Lote(0);A(ctx.P.pot>=8,'leilao lote pocoes');
+ctx.h4Torre();A(ctx.enemies.length>=4&&ctx.__h4v6.torre().ativa,'torre onda 1');
+ctx.h4TorreSair();A(!ctx.__h4v6.torre().ativa,'saiu da torre');
+ctx.h4Titulo('Veterano');A(ctx.__h4v6.S.titulo==='Veterano','titulo equipado');
+ctx.h4Reino('prof');A(ctx._panel.includes('Profissões'),'hub reino');
+console.log('TODOS TESTES V6 OK');
