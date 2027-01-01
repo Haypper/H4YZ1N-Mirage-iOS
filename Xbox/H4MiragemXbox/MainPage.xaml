@@ -1,0 +1,6 @@
+<Page x:Class="H4MiragemXbox.MainPage"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Background="#120A24">
+ <WebView x:Name="Jogo"/>
+</Page>

@@ -1,0 +1,5 @@
+H4 REINOS DA MIRAGEM — por H4YZ1N
+Refeito original, nao e o Mirage Realms.
+iPhone: assina o IPA no ESign e instala.
+Xbox One S DevMode: Device Portal > My games & apps > Add > .appx/.msix + Dependencies/x64 + .cer se pedir.
+Controles: analógico/D-pad move, X ataca, Y magia, A fala, B pocao. Teclado: WASD/setas, X, C, E, Q.

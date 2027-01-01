@@ -1,0 +1,149 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#120a24"><title>H4 Reinos da Miragem — por H4YZ1N</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;background:#07040f;color:#fff;font-family:system-ui,Arial,sans-serif;overflow:hidden}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 20%,#2a1450,#07040f 65%)}
+#game{position:relative;width:min(100vw,177.78vh);height:min(56.25vw,100vh);background:#000;box-shadow:0 0 60px #7b2cff55}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.hud{position:absolute;pointer-events:none;text-shadow:0 2px 3px #000}
+#bars{top:12px;left:14px;width:280px}.bar{height:16px;background:#000a;border:2px solid #fff8;border-radius:8px;margin:4px 0;overflow:hidden}.fill{height:100%;transition:width .15s}
+#hp{background:linear-gradient(90deg,#e11,#f66)}#mp{background:linear-gradient(90deg,#1464ff,#5cf)}#xp{background:linear-gradient(90deg,#a60,#fc3);height:8px}
+#info{top:12px;right:14px;text-align:right;font-weight:800}#quest{top:76px;right:14px;background:#0009;border:1px solid #fc36;border-radius:12px;padding:8px 10px;max-width:290px;font-size:13px}
+#log{left:14px;bottom:12px;width:360px;max-width:45%;font-size:13px;background:#0007;border-radius:10px;padding:7px 9px}
+#title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(#120a24cc,#000d);text-align:center;padding:20px;z-index:5}
+#title h1{font-size:clamp(34px,7vw,72px);margin:0;color:#ffc94d;text-shadow:0 4px #7b2cff,0 8px 24px #000}
+#title p{color:#ddd;max-width:640px}button{pointer-events:auto;border:0;border-radius:14px;padding:13px 20px;font-weight:900;background:linear-gradient(#ffc94d,#f08c00);color:#201000;cursor:pointer}
+button:active{transform:scale(.96)}#panel{position:absolute;inset:auto 50% 70px auto;transform:translateX(50%);width:min(520px,92%);background:#140b2bee;border:2px solid #ffc94d;border-radius:18px;padding:16px;display:none;z-index:6}
+#panel button{margin:5px;padding:10px 13px}.touch{position:absolute;bottom:18px;display:none;z-index:4;pointer-events:none}
+#dpad{left:16px;width:150px;height:150px}.touch button{position:absolute;width:50px;height:50px;padding:0;border-radius:50%;background:#fff3;color:#fff;border:1px solid #fff8;font-size:20px}
+#acts{right:16px;width:170px;height:150px}#acts button{width:62px;height:62px}
+@media(pointer:coarse){.touch{display:block}#log{display:none}#bars{width:210px}}
+</style></head><body><div id="wrap"><div id="game">
+<canvas id="cv" width="960" height="540"></canvas>
+<div class="hud" id="bars"><b id="name">H4 · Nv 1</b><div class="bar"><div class="fill" id="hp"></div></div><div class="bar"><div class="fill" id="mp"></div></div><div class="bar" style="height:10px"><div class="fill" id="xp"></div></div></div>
+<div class="hud" id="info">🪙 <span id="gold">0</span> · 🧪 <span id="pot">3</span><br><small>X atacar · C magia · E falar · Q poção</small></div>
+<div class="hud" id="quest"></div><div class="hud" id="log"></div>
+<div id="panel"></div>
+<div class="touch" id="dpad"><button data-k="up" style="left:50px;top:0">▲</button><button data-k="left" style="left:0;top:50px">◀</button><button data-k="right" style="left:100px;top:50px">▶</button><button data-k="down" style="left:50px;top:100px">▼</button></div>
+<div class="touch" id="acts"><button data-a="atk" style="right:0;bottom:42px">⚔</button><button data-a="mag" style="right:72px;bottom:88px">✦</button><button data-a="use" style="right:72px;bottom:8px">💬</button><button data-a="pot" style="right:0;bottom:112px">🧪</button></div>
+<div id="title"><div style="font-size:54px">🔮</div><h1>H4 REINOS<br>DA MIRAGEM</h1>
+<p>Tile RPG original refeito por H4YZ1N, inspirado no estilo clássico — <b>não é o Mirage Realms</b>, sem assets dele. Explore a vila, floresta, lago e ruínas, faça missões, compre armas e derrote o Dragão da Miragem.</p>
+<button id="start">▶ JOGAR</button><p><small>Teclado, toque ou controle Xbox · progresso salvo no aparelho</small></p></div>
+</div></div>
+<script>
+'use strict';
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),T=32,MW=84,MH=62;
+let seed=1234567;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};
+const tiles=[],solid=new Set();const key=(x,y)=>x+','+y;
+for(let y=0;y<MH;y++){tiles[y]=[];for(let x=0;x<MW;x++){let t=0;const dLake=Math.hypot(x-64,y-42);if(dLake<10)t=3;else if(dLake<12)t=4;
+ if(x<2||y<2||x>=MW-2||y>=MH-2)t=2;else if(rnd()<.11)t=1;else if(rnd()<.025)t=5;else if(rnd()<.02)t=6;
+ if(Math.abs(y-31)<2||Math.abs(x-20)<2||(y===18&&x>18&&x<66))t=7;tiles[y][x]=t;}}
+function house(x,y,w,h,c){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){tiles[j][i]=8;solid.add(key(i,j));}tiles[y+h-1][x+((w/2)|0)]=9;solid.delete(key(x+((w/2)|0),y+h-1));houses.push({x,y,w,h,c});}
+const houses=[];house(8,22,7,5,'#b8542e');house(24,22,8,6,'#7b4aa0');house(8,36,7,5,'#2e7b8a');house(26,37,8,5,'#a03a5a');house(42,24,7,5,'#8a6a2e');
+for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if([1,2,3,5].includes(tiles[y][x]))solid.add(key(x,y));
+// limpa vila/spawn
+for(let y=27;y<36;y++)for(let x=15;x<27;x++){if(tiles[y][x]!==8){tiles[y][x]=Math.abs(y-31)<2||Math.abs(x-20)<2?7:0;solid.delete(key(x,y));}}
+let P={x:20.5*T,y:31.5*T,hp:120,maxhp:120,mp:60,maxmp:60,xp:0,lv:1,gold:80,pot:3,dmg:16,dir:1,atk:0,cd:0,quest:0,kills:0,boss:false};
+try{const s=JSON.parse(localStorage.getItem('h4miragem'));if(s&&s.lv)P={...P,...s};}catch(e){}
+const npcs=[{x:18,y:29,n:'Anciã Luma',e:'🧙‍♀️',c:'#c9a7ff',role:'quest'},{x:23,y:29,n:'Ferreiro Bram',e:'⚒️',c:'#ffb36b',role:'shop'},{x:20,y:34,n:'Curandeira Nia',e:'💚',c:'#8dffb0',role:'heal'},{x:45,y:30,n:'Guarda Rook',e:'🛡️',c:'#9fd0ff',role:'guard'}];
+const kinds={slime:{e:'🟢',hp:42,dmg:7,xp:18,gold:14,sp:55},skeleton:{e:'💀',hp:75,dmg:12,xp:32,gold:24,sp:68},orc:{e:'👹',hp:125,dmg:17,xp:55,gold:45,sp:62},spider:{e:'🕷️',hp:65,dmg:14,xp:40,gold:30,sp:105},dragon:{e:'🐲',hp:900,dmg:30,xp:500,gold:600,sp:72}};
+let enemies=[];
+function spawn(kind,x,y){const k=kinds[kind];enemies.push({kind,x:x*T,y:y*T,hp:k.hp,maxhp:k.hp,cd:0,hit:0,home:[x*T,y*T]});}
+for(let i=0;i<14;i++)spawn('slime',6+rnd()*55,6+rnd()*45);
+for(let i=0;i<9;i++)spawn('skeleton',38+rnd()*38,5+rnd()*24);
+for(let i=0;i<7;i++)spawn('orc',8+rnd()*60,42+rnd()*15);
+for(let i=0;i<7;i++)spawn('spider',55+rnd()*24,8+rnd()*38);
+if(!P.boss)spawn('dragon',70,10);
+let shots=[],parts=[],started=false,keys={},padPrev={},last=0,time=0,shake=0;
+const $=id=>document.getElementById(id);let logs=[];
+function log(s){logs.unshift(s);logs=logs.slice(0,4);$('log').innerHTML=logs.join('<br>');}
+function save(){try{localStorage.setItem('h4miragem',JSON.stringify(P));}catch(e){}}
+let AC;function beep(f,d=.08,type='square',v=.04){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d);}catch(e){}}
+function questText(){return ['Missão: fale com a Anciã Luma na vila (E).',`Missão: derrote slimes ${Math.min(P.kills,8)}/8. Volte à Anciã.`,`Missão: derrote o Dragão da Miragem nas ruínas ao nordeste.`,`🏆 Você salvou os Reinos da Miragem! Continue explorando.`][P.quest];}
+function hud(){$('hp').style.width=Math.max(0,P.hp/P.maxhp*100)+'%';$('mp').style.width=Math.max(0,P.mp/P.maxmp*100)+'%';$('xp').style.width=(P.xp/(P.lv*100)*100)+'%';$('gold').textContent=P.gold;$('pot').textContent=P.pot;$('name').textContent=`H4 · Nv ${P.lv} · ⚔ ${P.dmg}`;$('quest').textContent=questText();}
+function panel(html){const p=$('panel');p.innerHTML=html+'<br><button onclick="closePanel()">Fechar</button>';p.style.display='block';}
+window.closePanel=()=>$('panel').style.display='none';
+window.buy=(what,cost)=>{if(P.gold<cost){log('Ouro insuficiente.');return;}P.gold-=cost;if(what==='sword')P.dmg+=8;if(what==='armor'){P.maxhp+=30;P.hp+=30;}if(what==='pot')P.pot+=3;beep(880,.15,'triangle');log('Compra feita!');hud();save();interact(true);};
+function interact(keep){const n=npcs.find(n=>Math.hypot(n.x*T-P.x,n.y*T-P.y)<58);
+ if(!n){if(!keep)log('Ninguém perto. Aproxime-se de um NPC e aperte E.');return;}
+ if(n.role==='quest'){if(P.quest===0){P.quest=1;P.kills=0;panel('<h2>🧙‍♀️ Anciã Luma</h2><p>Os slimes invadiram os campos. Derrote 8 e volte aqui.</p>');}
+  else if(P.quest===1&&P.kills>=8){P.quest=2;P.gold+=250;P.xp+=80;panel('<h2>🧙‍♀️ Anciã Luma</h2><p>Obrigada! +250 ouro. Agora enfrente o Dragão da Miragem ao nordeste.</p>');levelCheck();}
+  else panel('<h2>🧙‍♀️ Anciã Luma</h2><p>'+questText()+'</p>');}
+ if(n.role==='shop')panel(`<h2>⚒️ Ferreiro Bram</h2><p>Ouro: ${P.gold}</p><button onclick="buy('sword',180)">Espada melhor +8 dano · 180</button><button onclick="buy('armor',220)">Armadura +30 HP · 220</button><button onclick="buy('pot',60)">3 poções · 60</button>`);
+ if(n.role==='heal'){P.hp=P.maxhp;P.mp=P.maxmp;panel('<h2>💚 Curandeira Nia</h2><p>HP e MP restaurados. Boa jornada!</p>');beep(660,.25,'sine');}
+ if(n.role==='guard')panel('<h2>🛡️ Guarda Rook</h2><p>Controle Xbox: analógico move, X ataca, Y magia, A fala, B poção. Cuidado com o dragão.</p>');
+ hud();save();}
+function levelCheck(){while(P.xp>=P.lv*100){P.xp-=P.lv*100;P.lv++;P.maxhp+=18;P.maxmp+=10;P.hp=P.maxhp;P.mp=P.maxmp;P.dmg+=3;log('⭐ Nível '+P.lv+'!');beep(523,.3,'triangle');}}
+function burst(x,y,c,n=12){for(let i=0;i<n;i++)parts.push({x,y,vx:(rnd()-.5)*180,vy:(rnd()-.7)*180,l:.6,c});}
+function attack(){if(P.cd>0)return;P.cd=.34;P.atk=.22;beep(220,.07,'sawtooth',.025);
+ enemies.forEach(e=>{if(Math.hypot(e.x-P.x,e.y-P.y)<58){hurt(e,P.dmg+Math.random()*8);}});}
+function magic(){if(P.mp<12){log('MP insuficiente.');return;}P.mp-=12;shots.push({x:P.x,y:P.y-10,vx:P.dir*360,vy:0,l:1.2});beep(740,.18,'sine');hud();}
+function potion(){if(P.pot<=0){log('Sem poções. Compre no ferreiro.');return;}P.pot--;P.hp=Math.min(P.maxhp,P.hp+70);burst(P.x,P.y,'#f66');beep(440,.2,'sine');hud();save();}
+function hurt(e,d){e.hp-=d;e.hit=.15;burst(e.x,e.y,'#fc3',8);beep(160,.06);
+ if(e.hp<=0){const k=kinds[e.kind];P.gold+=k.gold;P.xp+=k.xp;if(e.kind==='slime'&&P.quest===1)P.kills++;log(`${k.e} derrotado! +${k.gold} ouro +${k.xp} XP`);burst(e.x,e.y,'#fff',24);
+  if(e.kind==='dragon'){P.boss=true;P.quest=3;panel('<h2>🏆 DRAGÃO DERROTADO!</h2><p>Você salvou os Reinos da Miragem. Obrigado por jogar!</p>');}
+  levelCheck();hud();save();}}
+function blocked(x,y){const tx=Math.floor(x/T),ty=Math.floor(y/T);return solid.has(key(tx,ty));}
+function moveEnt(e,dx,dy){if(!blocked(e.x+dx,e.y))e.x+=dx;if(!blocked(e.x,e.y+dy))e.y+=dy;}
+function update(dt){time+=dt;P.cd=Math.max(0,P.cd-dt);P.atk=Math.max(0,P.atk-dt);P.mp=Math.min(P.maxmp,P.mp+dt*3);
+ let dx=(keys.right?1:0)-(keys.left?1:0),dy=(keys.down?1:0)-(keys.up?1:0);
+ const gp=navigator.getGamepads&&[...navigator.getGamepads()].find(Boolean);
+ if(gp){const ax=gp.axes[0]||0,ay=gp.axes[1]||0;if(Math.abs(ax)>.18)dx=ax;if(Math.abs(ay)>.18)dy=ay;
+  const btn=(i,a)=>{const v=!!gp.buttons[i]?.pressed;if(v&&!padPrev[i])a();padPrev[i]=v;};
+  btn(2,attack);btn(3,magic);btn(0,()=>interact());btn(1,potion);
+  if(gp.buttons[14]?.pressed)dx=-1;if(gp.buttons[15]?.pressed)dx=1;if(gp.buttons[12]?.pressed)dy=-1;if(gp.buttons[13]?.pressed)dy=1;}
+ const m=Math.hypot(dx,dy);if(m>0){dx/=Math.max(m,1);dy/=Math.max(m,1);if(dx)P.dir=Math.sign(dx);moveEnt(P,dx*205*dt,dy*205*dt);}
+ enemies=enemies.filter(e=>e.hp>0);
+ enemies.forEach(e=>{e.cd-=dt;e.hit=Math.max(0,e.hit-dt);const d=Math.hypot(P.x-e.x,P.y-e.y),k=kinds[e.kind];
+  if(d<270&&d>38)moveEnt(e,(P.x-e.x)/d*k.sp*dt,(P.y-e.y)/d*k.sp*dt);
+  else if(d>=270&&Math.hypot(e.home[0]-e.x,e.home[1]-e.y)>20)moveEnt(e,(e.home[0]-e.x)*dt*.4,(e.home[1]-e.y)*dt*.4);
+  if(d<44&&e.cd<=0){e.cd=.9;P.hp-=k.dmg;shake=6;burst(P.x,P.y,'#f33');beep(90,.15,'sawtooth',.06);log(`${k.e} te acertou -${k.dmg} HP`);hud();
+   if(P.hp<=0){P.hp=P.maxhp;P.mp=P.maxmp;P.gold=Math.max(0,P.gold-40);P.x=20.5*T;P.y=31.5*T;log('Você caiu e renasceu na vila (-40 ouro).');save();}}});
+ shots=shots.filter(s=>s.l>0);shots.forEach(s=>{s.l-=dt;s.x+=s.vx*dt;enemies.forEach(e=>{if(s.l>0&&Math.hypot(e.x-s.x,e.y-s.y)<30){s.l=0;hurt(e,26+P.lv*3);}});});
+ parts=parts.filter(p=>p.l>0);parts.forEach(p=>{p.l-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=240*dt;});
+ if(((time*2)|0)!==(((time-dt)*2)|0))hud();}
+function drawTile(t,x,y,sx,sy){const cols=['#2f7d32','#256b2a','#555','#1769aa','#d9bd7a','#777','#2f7d32','#b99a68','#6b4a2f','#3a2415'];
+ ctx.fillStyle=cols[t];ctx.fillRect(sx,sy,T,T);
+ if(t===0&&(x*7+y*13)%9===0){ctx.fillStyle='#3f9d43';ctx.fillRect(sx+6,sy+18,3,8);ctx.fillRect(sx+20,sy+8,3,8);}
+ if(t===6){ctx.font='18px serif';ctx.fillText('🌼',sx+6,sy+22);}
+ if(t===1){ctx.fillStyle='#5a3a1e';ctx.fillRect(sx+13,sy+18,7,13);ctx.fillStyle='#14532d';ctx.beginPath();ctx.arc(sx+16,sy+14,15,0,7);ctx.fill();ctx.fillStyle='#1d7a3a';ctx.beginPath();ctx.arc(sx+11,sy+10,9,0,7);ctx.fill();}
+ if(t===2||t===5){ctx.fillStyle='#888';ctx.beginPath();ctx.arc(sx+16,sy+18,12,0,7);ctx.fill();ctx.fillStyle='#aaa';ctx.beginPath();ctx.arc(sx+12,sy+13,6,0,7);ctx.fill();}
+ if(t===3){ctx.strokeStyle='#7fd4ff88';ctx.beginPath();ctx.arc(sx+16+Math.sin(time*2+x)*4,sy+16,9,0,7);ctx.stroke();}
+ if(t===7){ctx.fillStyle='#a88a5c';ctx.fillRect(sx+3,sy+5,10,7);ctx.fillRect(sx+18,sy+19,10,7);}
+ if(t===8){ctx.fillStyle='#e8d8b0';ctx.fillRect(sx+2,sy+8,T-4,T-8);ctx.fillStyle='#8a4b2a';ctx.beginPath();ctx.moveTo(sx,sy+12);ctx.lineTo(sx+16,sy-4);ctx.lineTo(sx+T,sy+12);ctx.fill();ctx.fillStyle='#ffe58a';ctx.fillRect(sx+11,sy+17,10,10);}
+ if(t===9){ctx.fillStyle='#4a2c14';ctx.fillRect(sx+7,sy+4,18,28);}}
+function draw(){const camX=Math.max(0,Math.min(MW*T-960,P.x-480+(shake?(Math.random()-.5)*shake:0))),camY=Math.max(0,Math.min(MH*T-540,P.y-270));shake=Math.max(0,shake-1);
+ const x0=Math.floor(camX/T),y0=Math.floor(camY/T);
+ for(let y=y0;y<Math.min(MH,y0+19);y++)for(let x=x0;x<Math.min(MW,x0+32);x++)drawTile(tiles[y][x],x,y,x*T-camX,y*T-camY);
+ // ruínas do dragão
+ ctx.font='42px serif';ctx.fillText('🏰',68*T-camX,7*T-camY);
+ const ents=[...npcs.map(n=>({x:n.x*T,y:n.y*T,e:n.e,n:n.n,c:n.c})),...enemies.map(e=>({x:e.x,y:e.y,e:kinds[e.kind].e,hp:e.hp/e.maxhp,hit:e.hit,big:e.kind==='dragon'})),{x:P.x,y:P.y,player:true}].sort((a,b)=>a.y-b.y);
+ ents.forEach(e=>{const sx=e.x-camX,sy=e.y-camY;if(sx<-60||sy<-60||sx>1020||sy>600)return;
+  ctx.fillStyle='#0006';ctx.beginPath();ctx.ellipse(sx,sy+15,e.big?34:15,6,0,0,7);ctx.fill();
+  if(e.player){const bob=Math.sin(time*10)*2;ctx.font='34px serif';ctx.textAlign='center';ctx.fillText('🧝',sx,sy+8+bob);
+   ctx.save();ctx.translate(sx+P.dir*17,sy-4);ctx.rotate(P.dir*(P.atk>0?-1.4:.5));ctx.font='24px serif';ctx.fillText('🗡️',0,0);ctx.restore();
+   ctx.fillStyle='#ffc94d';ctx.font='bold 11px sans-serif';ctx.fillText('H4',sx,sy-30);}
+  else{ctx.font=(e.big?64:32)+'px serif';ctx.textAlign='center';if(e.hit)ctx.globalAlpha=.55;ctx.fillText(e.e,sx,sy+10);ctx.globalAlpha=1;
+   if(e.n){ctx.fillStyle=e.c;ctx.font='bold 11px sans-serif';ctx.fillText(e.n,sx,sy-24);ctx.fillStyle='#fc3';ctx.fillText('!',sx,sy-38);}
+   if(e.hp!==undefined){ctx.fillStyle='#000a';ctx.fillRect(sx-20,sy-28,40,6);ctx.fillStyle='#e33';ctx.fillRect(sx-19,sy-27,38*Math.max(0,e.hp),4);}}});
+ shots.forEach(s=>{ctx.font='24px serif';ctx.fillText('🔥',s.x-camX,s.y-camY);});
+ parts.forEach(p=>{ctx.fillStyle=p.c;ctx.fillRect(p.x-camX,p.y-camY,4,4);});
+ // ciclo dia/noite leve + vinheta
+ const night=.12+.10*Math.sin(time*.03);ctx.fillStyle=`rgba(10,10,60,${night})`;ctx.fillRect(0,0,960,540);
+ const g=ctx.createRadialGradient(480,270,300,480,270,620);g.addColorStop(0,'#0000');g.addColorStop(1,'#0008');ctx.fillStyle=g;ctx.fillRect(0,0,960,540);
+ // minimapa
+ ctx.fillStyle='#000a';ctx.fillRect(842,478,104,52);ctx.fillStyle='#fc3';ctx.fillRect(842+P.x/(MW*T)*100,478+P.y/(MH*T)*48,4,4);
+ ctx.fillStyle='#f66';enemies.forEach(e=>ctx.fillRect(842+e.x/(MW*T)*100,478+e.y/(MH*T)*48,2,2));}
+function loop(ts){const dt=Math.min(.033,(ts-last)/1000||0);last=ts;if(started)update(dt);draw();requestAnimationFrame(loop);}
+const keymap={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
+addEventListener('keydown',e=>{if(keymap[e.code]){keys[keymap[e.code]]=true;e.preventDefault();}
+ if(!started)return;if(e.code==='KeyX'||e.code==='KeyJ')attack();if(e.code==='KeyC'||e.code==='KeyK')magic();if(e.code==='KeyE'||e.code==='Enter')interact();if(e.code==='KeyQ')potion();if(e.code==='Escape')closePanel();});
+addEventListener('keyup',e=>{if(keymap[e.code])keys[keymap[e.code]]=false;});
+document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;const on=e=>{e.preventDefault();keys[k]=true;},off=e=>{e.preventDefault();keys[k]=false;};
+ b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);});
+document.querySelectorAll('[data-a]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();({atk:attack,mag:magic,use:()=>interact(),pot:potion})[b.dataset.a]();}));
+$('start').onclick=()=>{started=true;$('title').style.display='none';beep(523,.2,'triangle');log('Bem-vindo aos Reinos da Miragem! Fale com a Anciã Luma.');hud();};
+hud();log('H4 Reinos da Miragem — refeito, original.');requestAnimationFrame(loop);
+window.__h4={get started(){return started},P,enemies:()=>enemies,start:()=>$('start').click(),attack,interact};
+</script></body></html>

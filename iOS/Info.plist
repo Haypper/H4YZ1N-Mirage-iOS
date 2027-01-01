@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>H4 Mirage</string>
+	<string>H4 Miragem</string>
 	<key>CFBundleExecutable</key>
-	<string>H4Mirage</string>
+	<string>H4Miragem</string>
 	<key>CFBundleIcons</key>
 	<dict>
 		<key>CFBundlePrimaryIcon</key>
@@ -33,15 +33,15 @@
 		</dict>
 	</dict>
 	<key>CFBundleIdentifier</key>
-	<string>com.h4yz1n.h4mirage</string>
+	<string>com.h4yz1n.h4miragem</string>
 	<key>CFBundleName</key>
-	<string>H4Mirage</string>
+	<string>H4Miragem</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.0.0</string>
+	<string>1.0.0</string>
 	<key>CFBundleVersion</key>
-	<string>2</string>
+	<string>1</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>MinimumOSVersion</key>

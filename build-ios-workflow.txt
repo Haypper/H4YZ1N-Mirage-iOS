@@ -1,0 +1,24 @@
+name: Build H4 Miragem iOS IPA
+on:
+  push:
+    paths: ['iOS/**', 'index.html', '.github/workflows/build-ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compilar IPA sem assinatura
+        run: bash iOS/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: H4Miragem-iOS-IPA
+          path: iOS/H4Miragem-iOS-unsigned.ipa
+      - name: Publicar IPA na Release ios-ipa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ios-ipa >/dev/null 2>&1 || gh release create ios-ipa --title "H4 Miragem iOS IPA" --notes "IPA sem assinatura, assinar no ESign. Tile RPG original refeito por H4YZ1N, nao e o Mirage Realms."
+          gh release upload ios-ipa iOS/H4Miragem-iOS-unsigned.ipa --clobber
