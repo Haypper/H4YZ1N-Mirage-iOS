@@ -64,9 +64,12 @@ func _tex(slug: String, mapa: String) -> Texture2D:
 	var key := slug + "/" + mapa
 	if tex_cache.has(key):
 		return tex_cache[key]
-	var path := "res://assets/texturas-4k/%s/%s_%s_4k.pbr" % [slug, slug, mapa]
+	var rel := "assets/texturas-4k/%s/%s_%s_4k.pbr" % [slug, slug, mapa]
+	var bytes := FileAccess.get_file_as_bytes("res://" + rel)
+	if bytes.is_empty():  # IPA: assets soltos dentro do .app (fora do .pck)
+		bytes = FileAccess.get_file_as_bytes(OS.get_executable_path().get_base_dir() + "/" + rel)
 	var img := Image.new()
-	if img.load_jpg_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
+	if bytes.is_empty() or img.load_jpg_from_buffer(bytes) != OK:
 		return null
 	if img == null:
 		return null

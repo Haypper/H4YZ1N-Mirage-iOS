@@ -5,3 +5,4 @@ cd "$(dirname "$0")/.."
 bash godot/tools/build_ios.sh
 # v9.0.1 assets .pbr sem import duplicado
 # v9.0.2 disco/export verbose
+# v9.0.3 assets soltos no .app

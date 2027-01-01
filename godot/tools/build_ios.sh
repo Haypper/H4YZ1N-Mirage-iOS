@@ -4,10 +4,8 @@
 # exporta projeto Xcode, compila iphoneos sem assinatura e empacota Payload/.
 set -euo pipefail
 exec > >(tee /tmp/h4-build.log) 2>&1
-trap 'echo "::error::BUILD FALHOU - ultimas linhas:"; tail -30 /tmp/h4-build.log | while IFS= read -r l; do echo "::error::$l"; done' ERR
+trap 'MSG=$(tail -25 /tmp/h4-build.log | sed "s/%/%25/g" | awk "{printf \"%s%%0A\", \$0}"); echo "::error::BUILD FALHOU%0A$MSG"' ERR
 cd "$(dirname "$0")/.."   # raiz do projeto Godot (godot/)
-echo "== assets reais (Poly Haven CC0 4K) =="
-python3 tools/download_assets.py --min-gb 1.0
 
 GODOT_VER="4.3-stable"
 WORK="$(mktemp -d)"
@@ -37,7 +35,7 @@ set -e
 echo "export exit=$EXPORT_EXIT"
 ls -la ../build-ios; du -sh ../build-ios/* 2>/dev/null | head
 test "$EXPORT_EXIT" -eq 0
-rm -rf assets/texturas-4k  # pck ja empacotado, libera disco p/ Xcode
+rm -rf assets  # assets entram soltos no .app depois do Xcode
 ls -la ../build-ios
 XCODEPROJ="$(find ../build-ios -maxdepth 2 -name '*.xcodeproj' | head -1)"
 test -n "$XCODEPROJ"
@@ -57,6 +55,11 @@ echo "== empacotar IPA =="
 rm -rf ../build-ios/Payload ../build-ios/H4Miragem-Godot-iOS-unsigned.ipa
 mkdir -p ../build-ios/Payload
 cp -R "$APP" ../build-ios/Payload/H4Miragem.app
+echo "== assets reais (Poly Haven CC0 4K) dentro do .app =="
+python3 tools/download_assets.py --min-gb 1.0
+mkdir -p ../build-ios/Payload/H4Miragem.app/assets
+mv assets/texturas-4k ../build-ios/Payload/H4Miragem.app/assets/
+df -h . | tail -1
 # o .pck com os assets fica dentro do .app (Godot embute); conferir tamanho
 du -sh ../build-ios/Payload/H4Miragem.app
 (cd ../build-ios && zip -r -q -0 H4Miragem-Godot-iOS-unsigned.ipa Payload)
