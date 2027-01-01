@@ -5,7 +5,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;background:#07040f;color:#fff;font-family:system-ui,Arial,sans-serif;overflow:hidden}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 20%,#2a1450,#07040f 65%)}
 #game{position:relative;width:min(100vw,177.78vh);height:min(56.25vw,100vh);background:#000;box-shadow:0 0 60px #7b2cff55}
-canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+canvas{width:100%;height:100%;display:block;image-rendering:auto}
 .hud{position:absolute;pointer-events:none;text-shadow:0 2px 3px #000}
 #bars{top:12px;left:14px;width:280px}.bar{height:16px;background:#000a;border:2px solid #fff8;border-radius:8px;margin:4px 0;overflow:hidden}.fill{height:100%;transition:width .15s}
 #hp{background:linear-gradient(90deg,#e11,#f66)}#mp{background:linear-gradient(90deg,#1464ff,#5cf)}#xp{background:linear-gradient(90deg,#a60,#fc3);height:8px}
@@ -22,7 +22,7 @@ button:active{transform:scale(.96)}#panel{position:absolute;inset:auto 50% 70px 
 </style></head><body><div id="wrap"><div id="game">
 <canvas id="cv" width="960" height="540"></canvas>
 <div class="hud" id="bars"><b id="name">H4 · Nv 1</b><div class="bar"><div class="fill" id="hp"></div></div><div class="bar"><div class="fill" id="mp"></div></div><div class="bar" style="height:10px"><div class="fill" id="xp"></div></div></div>
-<div class="hud" id="info">🪙 <span id="gold">0</span> · 🧪 <span id="pot">3</span><br><small>X atacar · C magia · E falar · Q poção</small></div>
+<div class="hud" id="info">🪙 <span id="gold">0</span> · 🧪 <span id="pot">3</span><br><small>X atacar · C magia · E falar · Q poção · F filtro anisotrópico <span id="af">16x</span></small></div>
 <div class="hud" id="area">🏰 Cidade Central da Miragem</div><div class="hud" id="quest"></div><div class="hud" id="log"></div>
 <div id="panel"></div>
 <div class="touch" id="dpad"><button data-k="up" style="left:50px;top:0">▲</button><button data-k="left" style="left:0;top:50px">◀</button><button data-k="right" style="left:100px;top:50px">▶</button><button data-k="down" style="left:50px;top:100px">▼</button></div>
@@ -34,6 +34,16 @@ button:active{transform:scale(.96)}#panel{position:absolute;inset:auto 50% 70px 
 <script>
 'use strict';
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),T=32,MW=260,MH=190;
+// Filtro anisotrópico: detecta o máximo real da GPU via WebGL (EXT_texture_filter_anisotropic).
+// O jogo é Canvas 2D (sem textura 3D), então o AF é aplicado como supersampling interno
+// (renderiza acima de 960x540 e reduz com smoothing 'high'), que é o equivalente que
+// mantém tiles/minimapa nítidos em ângulo/escala no iPhone. Tecla F alterna 1/2/4/8/16x.
+const AF={level:16,max:16,scale:2};
+try{const gl=document.createElement('canvas').getContext('webgl');const ext=gl&&gl.getExtension('EXT_texture_filter_anisotropic');if(ext)AF.max=gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)||16;}catch(e){}
+AF.level=Math.min(16,AF.max);
+function applyAF(){AF.scale=AF.level>=8?2:AF.level>=4?1.5:AF.level>=2?1.25:1;cv.width=Math.round(960*AF.scale);cv.height=Math.round(540*AF.scale);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';const el=document.getElementById('af');if(el)el.textContent=AF.level+'x';}
+applyAF();
+function cycleAF(){const steps=[1,2,4,8,16].filter(v=>v<=Math.max(AF.max,1));const i=steps.indexOf(AF.level);AF.level=steps[(i+1)%steps.length]||16;applyAF();log('Filtro anisotrópico: '+AF.level+'x (máx. da GPU: '+AF.max+'x)');}
 let seed=987654321;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff};
 const tiles=[],solid=new Set();const key=(x,y)=>x+','+y;
 // Mapa gigante original (referência só de escala/organização: cidade central + regiões ao redor). Sem assets de terceiros.
@@ -157,7 +167,7 @@ function drawTile(t,x,y,sx,sy){const cols=['#2f7d32','#256b2a','#555','#1769aa',
  if(t===19){ctx.fillStyle='#f97316';ctx.beginPath();ctx.arc(sx+16,sy+16,9+Math.sin(time*4+x+y)*2,0,7);ctx.fill();}
 }
 let miniCv=null;function buildMini(){miniCv=document.createElement('canvas');miniCv.width=176;miniCv.height=124;const c=miniCv.getContext('2d');for(let my=0;my<MH;my+=2)for(let mx=0;mx<MW;mx+=2){const t=tiles[my][mx];c.fillStyle=t===3?'#1769aa':t===10||t===15?'#dbeafe':t===11?'#e3c878':t===13||t===18?'#c9a227':t===12?'#3d6b35':t===1||t===16?'#14532d':'#2f7d32';c.fillRect(mx/MW*176,my/MH*124,2,2);}}
-function draw(){const camX=Math.max(0,Math.min(MW*T-960,P.x-480+(shake?(Math.random()-.5)*shake:0))),camY=Math.max(0,Math.min(MH*T-540,P.y-270));shake=Math.max(0,shake-1);
+function draw(){ctx.setTransform(AF.scale,0,0,AF.scale,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';const camX=Math.max(0,Math.min(MW*T-960,P.x-480+(shake?(Math.random()-.5)*shake:0))),camY=Math.max(0,Math.min(MH*T-540,P.y-270));shake=Math.max(0,shake-1);
  const x0=Math.floor(camX/T),y0=Math.floor(camY/T);
  for(let y=y0;y<Math.min(MH,y0+19);y++)for(let x=x0;x<Math.min(MW,x0+32);x++)drawTile(tiles[y][x],x,y,x*T-camX,y*T-camY);
  // ruínas do dragão
@@ -185,12 +195,12 @@ function draw(){const camX=Math.max(0,Math.min(MW*T-960,P.x-480+(shake?(Math.ran
 function loop(ts){const dt=Math.min(.033,(ts-last)/1000||0);last=ts;if(started)update(dt);draw();requestAnimationFrame(loop);}
 const keymap={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right'};
 addEventListener('keydown',e=>{if(keymap[e.code]){keys[keymap[e.code]]=true;e.preventDefault();}
- if(!started)return;if(e.code==='KeyX'||e.code==='KeyJ')attack();if(e.code==='KeyC'||e.code==='KeyK')magic();if(e.code==='KeyE'||e.code==='Enter')interact();if(e.code==='KeyQ')potion();if(e.code==='Escape')closePanel();});
+ if(!started)return;if(e.code==='KeyX'||e.code==='KeyJ')attack();if(e.code==='KeyC'||e.code==='KeyK')magic();if(e.code==='KeyE'||e.code==='Enter')interact();if(e.code==='KeyQ')potion();if(e.code==='KeyF')cycleAF();if(e.code==='Escape')closePanel();});
 addEventListener('keyup',e=>{if(keymap[e.code])keys[keymap[e.code]]=false;});
 document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;const on=e=>{e.preventDefault();keys[k]=true;},off=e=>{e.preventDefault();keys[k]=false;};
  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);});
 document.querySelectorAll('[data-a]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();({atk:attack,mag:magic,use:()=>interact(),pot:potion})[b.dataset.a]();}));
 $('start').onclick=()=>{started=true;$('title').style.display='none';beep(523,.2,'triangle');log('Mapa gigante aberto! Você está na Cidade Central. Fale com a Anciã Luma na praça.');hud();};
 hud();log('H4 Reinos da Miragem — refeito, original.');requestAnimationFrame(loop);
-window.__h4={get started(){return started},P,enemies:()=>enemies,start:()=>$('start').click(),attack,interact};
+window.__h4={AF,cycleAF,get started(){return started},P,enemies:()=>enemies,start:()=>$('start').click(),attack,interact};
 </script></body></html>
