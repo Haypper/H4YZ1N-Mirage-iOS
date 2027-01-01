@@ -52,6 +52,12 @@ class MiniMapa extends Control:
 		if jogo:
 			jogo._desenhar_minimapa(self)
 
+class MapaGrande extends Control:
+	var jogo = null
+	func _draw() -> void:
+		if jogo:
+			jogo._desenhar_mapa_grande(self)
+
 var mapa: RefCounted
 var sis: RefCounted
 var rng := RandomNumberGenerator.new()
@@ -120,7 +126,25 @@ var npc_t := 0.0
 var hud_t := 0.0; var minimap_t := 0.0
 var minimap_tex: Texture2D
 var minimap_centro := Vector3i(-999, -999, -999)
+# minimapa detalhado v10.3: tiles reais assados 4px/tile, zoom +/-
+const MINIMAP_ZOOMS := [36, 56, 88, 140]  # tiles na largura
+var minimap_zoom := 1
+var mapa_aberto := false
+var mapa_grande: MapaGrande
+var mapa_overlay: Control
+var mapa_tex: Texture2D
+var mapa_centro := Vector2.ZERO  # centro (tiles) do mapa grande assado
+const MAPA_SPANS := [140, 220, 340, 520, 1024]  # ultimo = continente inteiro
+var mapa_span := 4  # abre no mapa COMPLETO (pedido do Felipe)
+var mapa_tex_completo: Texture2D  # cache do continente assado (1x)
 var prova_path := ""
+# v10.4: animacao de andar/ataque/dano/morte/idle + climas por bioma/hora
+var anim := {}        # chave -> {pos_ant, fase, dir, andando, ataque_t, dano_t}
+var mortes: Array = []  # {pos, tex, t, escala, tint} animacao de morte
+var hora_jogo := 10.0   # 0..24, dia inteiro em ~10 min reais
+var clima := "limpo"    # limpo/chuva/neve/areia/cinzas/neblina
+var clima_forcado := "" # prova/teste
+var particulas: Array = []  # {pos(tela), vel, tam, fase} clima na tela
 
 func _ready() -> void:
 	rng.seed = 1337
@@ -808,11 +832,11 @@ func _atualizar_grade_animada() -> void:
 			if b == MapaScript.T_AGUA or b == MapaScript.T_LAVA:
 				tiles_animados.append([Vector2i(x, y), b])
 			if b in [1, 2, 3, 4, 5, 6, 7, 8, 13, 25]:
-				var h := _hash_tile(x, y, andar * 17 + 5)
+				var h := _hash_mapa(x, y, andar * 17 + 5)
 				if h <= 0.34:  # mapa denso (v10.2)
 					decor_cache.append([Vector2(x, y) + Vector2(
-						_hash_tile(x, y, 91) * 0.7 + 0.1,
-						_hash_tile(x, y, 97) * 0.7 + 0.15),
+						_hash_mapa(x, y, 91) * 0.7 + 0.1,
+						_hash_mapa(x, y, 97) * 0.7 + 0.15),
 						int(h * 100.0) % 7, int(h * 997.0) % 4, b])
 
 # ---------- desenho do mundo ----------
@@ -860,7 +884,8 @@ func _desenhar_mundo(c: Control) -> void:
 	# entidades ordenadas por y (profundidade top-down)
 	var fila: Array = []
 	var minha_casa := _casa_do_jogador()
-	for n in npcs:
+	for ni in npcs.size():
+		var n: Dictionary = npcs[ni]
 		if int(n["andar"]) != andar:
 			continue
 		if bool(n.get("casa", false)):
@@ -870,7 +895,8 @@ func _desenhar_mundo(c: Control) -> void:
 					or int(casa_npc["ox"]) != int(minha_casa["ox"]) \
 					or int(casa_npc["oy"]) != int(minha_casa["oy"]):
 				continue  # dentro de casa: telhado esconde
-		fila.append({"y": (n["pos"] as Vector2).y, "tipo": "npc", "d": n})
+		fila.append({"y": (n["pos"] as Vector2).y, "tipo": "npc", "d": n,
+			"chave": "npc_%d" % ni})
 	for corpo in sis.corpos:
 		if int(corpo["andar"]) == andar \
 				and (corpo["pos"] as Vector2).distance_to(p_pos) < 30.0:
@@ -890,7 +916,8 @@ func _desenhar_mundo(c: Control) -> void:
 				var tex_npc: Texture2D = sprites_npc.get(
 					String(n["id"]), sprite_npc)
 				_desenhar_personagem(c, n["pos"], tex_npc,
-					String(n["nome"]), Color(1.0, 0.85, 0.4), -1.0)
+					String(n["nome"]), Color(1.0, 0.85, 0.4), -1.0,
+					1.0, Color.WHITE, false, String(item.get("chave", "")))
 			"corpo":
 				var corpo: Dictionary = item["d"]
 				var centro_corpo := _tela_pos(corpo["pos"])
@@ -914,7 +941,8 @@ func _desenhar_mundo(c: Control) -> void:
 					Color(1.0, 0.35, 0.3) if int(m["uid"]) == sis.alvo_uid
 						else Color(1.0, 0.55, 0.5),
 					float(int(m["hp"])) / float(maxi(1, int(m["hp_max"]))),
-					clampf(float(m["escala"]), 0.55, 2.4), tint, true)
+					clampf(float(m["escala"]), 0.55, 2.4), tint, true,
+					"mon_%d" % int(m["uid"]))
 				if int(m["uid"]) == sis.alvo_uid:
 					var centro_alvo := _tela_pos(m["pos"])
 					c.draw_arc(centro_alvo + Vector2(0, 6),
@@ -924,7 +952,8 @@ func _desenhar_mundo(c: Control) -> void:
 				_desenhar_personagem(c, p_pos, sprite_jogador, "H4YZ1N",
 					Color(0.5, 1.0, 0.5),
 					float(int(sis.jogador["hp"]))
-						/ float(maxi(1, int(sis.jogador["hp_max"]))))
+						/ float(maxi(1, int(sis.jogador["hp_max"]))),
+					1.0, Color.WHITE, false, "jogador")
 				if swing_t > 0.0:
 					var centro := _tela_pos(p_pos + facing * 0.8)
 					c.draw_arc(centro, tile_px * 0.75, -0.9, 0.9, 16,
@@ -947,8 +976,10 @@ func _desenhar_mundo(c: Control) -> void:
 		var centro := _tela_pos(p_pos)
 		c.draw_texture_rect(glow_tex, Rect2(centro - Vector2(190, 190),
 			Vector2(380, 380)), false, Color(1, 1, 1, 0.5))
+	_desenhar_clima(c)
+	_desenhar_mortes(c)
 
-func _hash_tile(x: int, y: int, sal: int) -> float:
+func _hash_mapa(x: int, y: int, sal: int) -> float:
 	var h := x * 374761393 + y * 668265263 + sal * 974634211
 	h = (h ^ (h >> 13)) * 1274126177
 	h = h ^ (h >> 16)
@@ -1287,19 +1318,255 @@ func _desenhar_praca(c: Control) -> void:
 		c.draw_circle(p + Vector2(0, -26), 8.5, Color(1.0, 0.82, 0.42, 0.35))
 		c.draw_circle(p + Vector2(0, -26), 5.5, Color(1.0, 0.88, 0.52))
 
+# ---------- climas por bioma e horario (v10.4) ----------
+# Felipe: "diversos climas para diferentes biomas em diferentes horarios".
+# Dia inteiro ~10 min reais: madrugada neblina no pantano, manha limpa,
+# meio-dia sol forte, tarde chuva na floresta, por do sol laranja,
+# noite escura com lampioes/janelas acesas. Neve sempre na neve, areia
+# no deserto de dia, cinzas no vulcao.
+func _periodo_clima() -> int:
+	return int(hora_jogo * 2.0)  # muda a cada ~75s reais
+
+func _clima_do_bioma(b: int) -> String:
+	if clima_forcado != "":
+		return clima_forcado
+	if andar != 7:
+		return "cinzas" if andar >= 14 else "limpo"
+	var sorte := _hash_tile(b * 31 + _periodo_clima(), _periodo_clima() * 7) % 100
+	match b:
+		5, 28:  # neve/gelo: nevando quase sempre
+			return "neve" if sorte < 85 else "limpo"
+		3, 14:  # deserto/praia: tempestade de areia de dia
+			return "areia" if sorte < 55 and hora_jogo > 7.0 \
+				and hora_jogo < 19.0 else "limpo"
+		6, 10:  # vulcao/lava: cinzas subindo
+			return "cinzas"
+		4:  # pantano: neblina de madrugada, chuva no resto
+			if hora_jogo < 6.5 or hora_jogo > 21.0:
+				return "neblina"
+			return "chuva" if sorte < 65 else "neblina"
+		2:  # floresta: chuva frequente a tarde
+			return "chuva" if sorte < 60 else "limpo"
+		1, 7, 13, 27:  # planicie/campo/cidade: chuva ocasional
+			return "chuva" if sorte < 28 else "limpo"
+	return "limpo"
+
+func _luz_ambiente() -> Color:
+	# cor/alfa do veu de luz sobre o mundo conforme a hora
+	if andar != 7:
+		return Color(0, 0, 0, 0)
+	var h := hora_jogo
+	if h >= 6.0 and h < 8.0:      # amanhecer
+		return Color(1.0, 0.62, 0.35, lerpf(0.30, 0.05, (h - 6.0) / 2.0))
+	if h >= 8.0 and h < 11.0:     # manha
+		return Color(1.0, 0.95, 0.80, 0.04)
+	if h >= 11.0 and h < 15.0:    # meio-dia: sol forte, veu quente claro
+		return Color(1.0, 0.92, 0.65, 0.10)
+	if h >= 15.0 and h < 17.5:    # tarde
+		return Color(1.0, 0.85, 0.60, 0.06)
+	if h >= 17.5 and h < 19.5:    # por do sol laranja -> anoitecer
+		var t := (h - 17.5) / 2.0
+		return Color(lerpf(1.0, 0.10, t), lerpf(0.50, 0.12, t),
+			lerpf(0.22, 0.35, t), lerpf(0.22, 0.42, t))
+	return Color(0.04, 0.07, 0.22, 0.46)  # noite
+
+func _eh_noite() -> bool:
+	return andar == 7 and (hora_jogo >= 19.0 or hora_jogo < 6.0)
+
+func _atualizar_clima(delta: float) -> void:
+	hora_jogo = fmod(hora_jogo + delta * 24.0 / 600.0, 24.0)
+	clima = _clima_do_bioma(cur_bioma)
+	var vp := get_viewport().get_visible_rect().size
+	var alvo: int = {"chuva": 150, "neve": 110, "areia": 120,
+		"cinzas": 80, "neblina": 26}.get(clima, 0)
+	while particulas.size() < alvo:
+		particulas.append({"pos": Vector2(rng.randf() * vp.x,
+			rng.randf() * vp.y), "tam": rng.randf_range(1.5, 3.5),
+			"fase": rng.randf_range(0.0, TAU)})
+	if particulas.size() > alvo:
+		particulas.resize(alvo)
+	for pt in particulas:
+		var pos: Vector2 = pt["pos"]
+		match clima:
+			"chuva":
+				pos += Vector2(-140.0, 620.0) * delta
+			"neve":
+				pos += Vector2(sin(Time.get_ticks_msec() / 600.0
+					+ float(pt["fase"])) * 36.0, 74.0) * delta
+			"areia":
+				pos += Vector2(430.0, 26.0) * delta
+			"cinzas":
+				pos += Vector2(sin(Time.get_ticks_msec() / 500.0
+					+ float(pt["fase"])) * 30.0, -58.0) * delta
+			"neblina":
+				pos += Vector2(22.0, 0.0) * delta
+		if pos.y > vp.y + 24.0:
+			pos.y = -20.0; pos.x = rng.randf() * vp.x
+		if pos.y < -24.0:
+			pos.y = vp.y + 18.0; pos.x = rng.randf() * vp.x
+		if pos.x > vp.x + 30.0:
+			pos.x = -26.0; pos.y = rng.randf() * vp.y
+		if pos.x < -30.0:
+			pos.x = vp.x + 24.0; pos.y = rng.randf() * vp.y
+		pt["pos"] = pos
+
+func _desenhar_clima(c: Control) -> void:
+	# veu de luz do horario + particulas do clima + luzes da noite.
+	# Chamado no fim de _desenhar_mundo (HUD fica por cima, sem veu).
+	var vp := c.size
+	var luz := _luz_ambiente()
+	if luz.a > 0.005:
+		c.draw_rect(Rect2(Vector2.ZERO, vp), luz)
+	if clima == "chuva":
+		c.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.25, 0.35, 0.55, 0.13))
+	elif clima == "areia":
+		c.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.85, 0.62, 0.30, 0.16))
+	elif clima == "neblina":
+		c.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.75, 0.82, 0.85, 0.20))
+	for pt in particulas:
+		var pos: Vector2 = pt["pos"]
+		var tam: float = pt["tam"]
+		match clima:
+			"chuva":
+				c.draw_line(pos, pos + Vector2(-3.5, 15.0),
+					Color(0.75, 0.85, 1.0, 0.55), 1.6)
+			"neve":
+				c.draw_circle(pos, tam, Color(1, 1, 1, 0.92))
+			"areia":
+				c.draw_line(pos, pos + Vector2(17.0, 1.5),
+					Color(0.92, 0.72, 0.42, 0.50), 2.0)
+			"cinzas":
+				c.draw_circle(pos, tam * 0.8,
+					Color(0.55, 0.50, 0.48, 0.75) if int(pt["fase"] * 10.0) % 3
+					else Color(1.0, 0.55, 0.20, 0.85))
+			"neblina":
+				c.draw_circle(pos, 66.0 + tam * 22.0,
+					Color(0.82, 0.88, 0.90, 0.055))
+	if _eh_noite():
+		# lampioes da praca + janelas das casas + luz no jogador
+		for i in 8:
+			var ang := TAU * float(i) / 8.0
+			var lp := _tela_pos(Vector2(512.5, 512.5)
+				+ Vector2(cos(ang), sin(ang)) * 6.0) + Vector2(0, -26)
+			if lp.x > -120 and lp.y > -120 and lp.x < vp.x + 120 \
+					and lp.y < vp.y + 120:
+				c.draw_texture_rect(glow_tex,
+					Rect2(lp - Vector2(85, 85), Vector2(170, 170)),
+					false, Color(1.0, 0.82, 0.45, 0.55))
+		for cidade in MapaScript.CIDADES:
+			var cx := int(cidade[1]); var cy := int(cidade[2])
+			if Vector2(cx, cy).distance_to(cam) > 90.0:
+				continue
+			for gy in range(-6, 7):
+				for gx in range(-6, 7):
+					var ox := cx + gx * 9; var oy := cy + gy * 8
+					var casa: Dictionary = mapa.casa_em(ox + 3, oy + 2)
+					if casa.is_empty() or int(casa["ox"]) != ox \
+							or int(casa["oy"]) != oy:
+						continue
+					for janela in [Vector2(ox + 1.5, oy + 4.5),
+							Vector2(ox + 5.5, oy + 4.5)]:
+						var jp := _tela_pos(janela)
+						if jp.x < -60 or jp.y < -60 or jp.x > vp.x + 60 \
+								or jp.y > vp.y + 60:
+							continue
+						c.draw_rect(Rect2(jp - Vector2(7, 9), Vector2(14, 18)),
+							Color(1.0, 0.80, 0.38, 0.95))
+						c.draw_texture_rect(glow_tex,
+							Rect2(jp - Vector2(52, 52), Vector2(104, 104)),
+							false, Color(1.0, 0.78, 0.40, 0.42))
+		var centro := _tela_pos(p_pos)
+		c.draw_texture_rect(glow_tex, Rect2(centro - Vector2(150, 150),
+			Vector2(300, 300)), false, Color(1, 0.9, 0.7, 0.38))
+
+# ---------- animacao (v10.4): andar/ataque/dano/morte/idle ----------
+# Felipe: "personagem se movimenta e nao fica andando todo duro".
+# O sprite e fatiado em cabeca/tronco/pernas: pernas alternam o passo,
+# tronco balanca pros lados, cabeca acompanha; direcao vira o sprite
+# (esquerda espelha, cima escurece como costas). Ataque = investida,
+# dano = flash vermelho + recuo, idle = respiracao, morte = cai e some.
+func _anim_estado(chave: String) -> Dictionary:
+	if not anim.has(chave):
+		anim[chave] = {"pos_ant": Vector2(-999, -999), "fase": 0.0,
+			"dir": Vector2(0, 1), "andando": false, "ataque_t": 0.0,
+			"dano_t": 0.0, "vel": 0.0}
+	return anim[chave]
+
+func _atualizar_anim(chave: String, pos: Vector2, delta: float) -> void:
+	var a := _anim_estado(chave)
+	var ant: Vector2 = a["pos_ant"]
+	if ant.x < -900.0:
+		a["pos_ant"] = pos
+		return
+	var desloc := pos - ant
+	var dist := desloc.length()
+	a["pos_ant"] = pos
+	a["vel"] = dist / maxf(delta, 0.001)
+	a["andando"] = dist > 0.004
+	if a["andando"]:
+		a["dir"] = desloc.normalized()
+		# fase do passo proporcional a distancia (passo nao desliza)
+		a["fase"] = float(a["fase"]) + dist * 5.2
+	a["ataque_t"] = maxf(0.0, float(a["ataque_t"]) - delta)
+	a["dano_t"] = maxf(0.0, float(a["dano_t"]) - delta)
+
 func _desenhar_personagem(c: Control, pos: Vector2, tex: Texture2D, nome: String,
 		cor_nome: Color, fracao_hp: float, escala := 1.0,
-		tint := Color.WHITE, quadrado := false) -> void:
+		tint := Color.WHITE, quadrado := false, chave := "") -> void:
 	var centro := _tela_pos(pos)
-	# monstro do visual e 128x128 (quadrado, pes na base); pessoa 48x64
 	var w := tile_px * (1.18 if quadrado else 0.95) * escala
 	var h := w if quadrado else tile_px * 1.26 * escala
-	# sombra
-	c.draw_circle(centro + Vector2(0, h * 0.34), w * 0.34, Color(0, 0, 0, 0.30))
-	# bob de andar: fase pela posicao (anda = balanca; parado = firme)
-	var bob := absf(sin((pos.x + pos.y) * 3.4)) * 3.5
-	c.draw_texture_rect(tex, Rect2(centro - Vector2(w * 0.5, h * 0.72 + bob),
-		Vector2(w, h)), false, tint)
+	var a := _anim_estado(chave) if chave != "" else {}
+	var andando: bool = bool(a.get("andando", false))
+	var fase: float = float(a.get("fase", 0.0))
+	var dir: Vector2 = a.get("dir", Vector2(0, 1))
+	var tempo := Time.get_ticks_msec() / 1000.0
+	# sombra encolhe quando o corpo sobe no passo
+	var sobe := absf(sin(fase)) * 6.5 if andando else 0.0
+	c.draw_circle(centro + Vector2(0, h * 0.34), w * (0.34 - sobe * 0.008),
+		Color(0, 0, 0, 0.30))
+	# idle: respiracao (escala vertical suave); andar: balanco lateral
+	var respiro := 1.0 + sin(tempo * 2.2 + float(chave.hash() % 7)) * 0.015
+	var balanco := sin(fase) * 4.2 if andando else 0.0
+	# ataque: investida na direcao que encara; dano: recuo + flash
+	var investida := Vector2.ZERO
+	var at: float = float(a.get("ataque_t", 0.0))
+	if at > 0.0:
+		investida = dir * sin(clampf(at / 0.28, 0.0, 1.0) * PI) * tile_px * 0.42
+	var dt_: float = float(a.get("dano_t", 0.0))
+	if dt_ > 0.0:
+		investida -= dir * (dt_ / 0.30) * tile_px * 0.16
+		tint = tint.lerp(Color(1.6, 0.35, 0.30), clampf(dt_ / 0.30, 0.0, 1.0))
+	# costas (andando pra cima): sprite mais escuro, sem rosto
+	if dir.y < -0.55:
+		tint = tint.darkened(0.22)
+	var base := centro + investida + Vector2(balanco, -sobe)
+	var topo_y := base.y - h * 0.72 * respiro
+	var esq := base.x - w * 0.5
+	var tw := float(tex.get_width()); var th := float(tex.get_height())
+	var espelha := dir.x < -0.35
+	# fatias: cabeca 0-38%, tronco 38-72%, pernas 72-100% (2 metades)
+	var passo := sin(fase) if andando else 0.0
+	var fatias := [
+		# [y0, y1, x0, x1, desloc_x, desloc_y] pernas alternam o passo,
+		# bracos balancam opostos as pernas, tronco/cabeca acompanham
+		[0.72, 1.0, 0.0, 0.5, -maxf(0.0, passo) * 3.0, -maxf(0.0, passo) * 9.0],
+		[0.72, 1.0, 0.5, 1.0, maxf(0.0, -passo) * 3.0, -maxf(0.0, -passo) * 9.0],
+		[0.38, 0.74, 0.0, 0.24, 0.0, passo * 6.0 - sobe * 0.4],
+		[0.38, 0.74, 0.24, 0.76, passo * 2.6, -sobe * 0.4],
+		[0.38, 0.74, 0.76, 1.0, 0.0, -passo * 6.0 - sobe * 0.4],
+		[0.0, 0.40, 0.0, 1.0, passo * 3.8, -sobe * 0.7],
+	]
+	for f in fatias:
+		var sy0: float = f[0]; var sy1: float = f[1]
+		var sx0: float = f[2]; var sx1: float = f[3]
+		if espelha:
+			var tmp := sx0; sx0 = 1.0 - sx1; sx1 = 1.0 - tmp
+		var src := Rect2(sx0 * tw, sy0 * th, (sx1 - sx0) * tw, (sy1 - sy0) * th)
+		var dst := Rect2(esq + f[2] * w + float(f[4]),
+			topo_y + sy0 * h * respiro + float(f[5]),
+			(f[3] - f[2]) * w, (sy1 - sy0) * h * respiro + 1.0)
+		c.draw_texture_rect_region(tex, dst, src, tint)
 	var topo := centro - Vector2(80.0, h * 0.72 + 8.0)
 	c.draw_string_outline(fonte, topo, nome, HORIZONTAL_ALIGNMENT_CENTER,
 		160.0, 15, 4, Color.BLACK)
@@ -1311,34 +1578,312 @@ func _desenhar_personagem(c: Control, pos: Vector2, tex: Texture2D, nome: String
 		c.draw_rect(Rect2(bp, Vector2(bw * clampf(fracao_hp, 0.0, 1.0), 5.0)),
 			Color(0.25, 0.85, 0.30))
 
-func _atualizar_minimapa_tex() -> void:
-	var centro := Vector3i(andar, int(p_pos.x), int(p_pos.y))
-	if minimap_tex and centro.x == minimap_centro.x \
-			and abs(centro.y - minimap_centro.y) < 4 \
-			and abs(centro.z - minimap_centro.z) < 4:
+func _desenhar_mortes(c: Control) -> void:
+	# animacao de morte: corpo cai de lado, achata e some
+	for mo in mortes:
+		var t: float = float(mo["t"])  # 0.7 -> 0
+		var prog := 1.0 - t / 0.7
+		var centro := _tela_pos(mo["pos"])
+		var esc: float = float(mo["escala"])
+		var w := tile_px * 1.18 * esc
+		var h := w * (1.0 - prog * 0.72)
+		var tint: Color = mo["tint"]
+		tint.a = 1.0 - prog * 0.85
+		c.draw_circle(centro + Vector2(0, 10), w * 0.36, Color(0, 0, 0, 0.3))
+		c.draw_texture_rect(mo["tex"], Rect2(
+			centro + Vector2(-w * 0.5 + prog * 12.0, -h * 0.30),
+			Vector2(w, h)), false, tint)
+
+# ---------- minimapa detalhado + mapa grande (v10.3) ----------
+# Felipe: "quero igual o mapa que esta ali na esquerda" = minimapa de
+# verdade, legivel: casinhas/telhados, ruas, muralha, lago, arvores.
+# Tiles reais assados em Image 4px/tile com detalhe por tipo de tile
+# (nao mais amostragem 2 em 2 com cor chapada = borrao). Toque abre o
+# mapa grande da regiao com NPCs/hunts/spawns e legenda; +/- dao zoom.
+func _hash_tile(x: int, y: int) -> int:
+	return int(((x * 374761393 + y * 668265263) >> 13) & 255)
+
+func _assar_mapa(cx: int, cy: int, span_x: int, span_y: int,
+		px: int, z: int) -> ImageTexture:
+	var img := Image.create(span_x * px, span_y * px, false, Image.FORMAT_RGB8)
+	var x0 := cx - span_x / 2
+	var y0 := cy - span_y / 2
+	for j in span_y:
+		for i in span_x:
+			var tx := x0 + i
+			var ty := y0 + j
+			var b: int = mapa.bioma_em(tx, ty, z)
+			var cor: Color = MapaScript.BIOMA_COR[b]
+			var hsh := _hash_tile(tx, ty)
+			# variacao deterministica por tile (grama/pedra nao chapadas)
+			var v := 0.92 + float(hsh % 17) / 100.0
+			cor = Color(cor.r * v, cor.g * v, cor.b * v)
+			var ox := i * px
+			var oy := j * px
+			img.fill_rect(Rect2i(ox, oy, px, px), cor)
+			if px == 1:
+				continue
+			var escura := cor.darkened(0.35)
+			var clara := cor.lightened(0.30)
+			match b:
+				12:  # telhado: cumeeira + fileiras de telha
+					img.fill_rect(Rect2i(ox, oy, px, 1), clara)
+					img.fill_rect(Rect2i(ox, oy + px / 2, px, 1), escura)
+					if px >= 4:
+						img.fill_rect(Rect2i(ox + (hsh % px), oy + 1, 1, px - 1), escura)
+				13:  # rua/pavimento: junta da pedra + xadrez
+					if (tx + ty) % 2 == 0:
+						img.fill_rect(Rect2i(ox, oy, px, px), cor.lightened(0.07))
+					img.fill_rect(Rect2i(ox, oy + px - 1, px, 1), escura)
+					img.fill_rect(Rect2i(ox + px - 1, oy, 1, px), escura)
+				16, 24:  # parede/muralha: tijolo + topo claro
+					img.fill_rect(Rect2i(ox, oy, px, 1), clara)
+					img.fill_rect(Rect2i(ox, oy + px / 2, px, 1), escura)
+					img.fill_rect(Rect2i(ox + ((ty % 2) * px / 2), oy, 1, px), escura)
+				0, 28:  # agua/gelo: onda/brilho
+					if hsh % 3 == 0:
+						img.fill_rect(Rect2i(ox + 1, oy + px / 2, px - 2, 1), clara)
+				22:  # arvore: copa redonda sobre grama
+					img.fill_rect(Rect2i(ox, oy, px, px),
+						MapaScript.BIOMA_COR[1].darkened(0.10))
+					img.fill_rect(Rect2i(ox + 1, oy, px - 2, px - 1),
+						Color(0.10, 0.36, 0.14))
+					img.fill_rect(Rect2i(ox + 1, oy, px - 2, 1),
+						Color(0.22, 0.55, 0.24))
+				2:  # floresta: copas pontilhadas
+					if hsh % 2 == 0:
+						img.fill_rect(Rect2i(ox + 1, oy + 1, px - 2, px - 2),
+							Color(0.12, 0.40, 0.16))
+				27:  # estrada de terra: centro gasto
+					img.fill_rect(Rect2i(ox + px / 4, oy, px / 2, px), clara)
+				17, 26:  # madeira/ponte: tabuas
+					img.fill_rect(Rect2i(ox, oy + px / 2, px, 1), escura)
+					img.fill_rect(Rect2i(ox + px - 1, oy, 1, px), escura)
+				20, 21:  # escada: degraus bem marcados
+					img.fill_rect(Rect2i(ox, oy, px, px), Color(0.85, 0.70, 0.35))
+					for d in 3:
+						img.fill_rect(Rect2i(ox, oy + d * px / 3, px, 1),
+							Color(0.35, 0.25, 0.12))
+				10:  # lava: bolha clara
+					if hsh % 4 == 0:
+						img.fill_rect(Rect2i(ox + 1, oy + 1, 2, 2),
+							Color(1.0, 0.75, 0.25))
+				15, 23, 25:  # montanha/rocha/colina: face sombreada
+					img.fill_rect(Rect2i(ox + px / 2, oy, px / 2, px), escura)
+					img.fill_rect(Rect2i(ox, oy, px / 2, 1), clara)
+				30, 11:  # cristal: brilho
+					if hsh % 3 == 0:
+						img.set_pixel(ox + px / 2, oy + px / 2, Color.WHITE)
+				1, 7, 3, 4, 5, 6, 14:  # chao natural: pontinhos
+					if hsh % 5 == 0:
+						img.set_pixel(ox + hsh % px, oy + (hsh / 7) % px, escura)
+					elif hsh % 7 == 0:
+						img.set_pixel(ox + (hsh / 3) % px, oy + hsh % px, clara)
+	return ImageTexture.create_from_image(img)
+
+func _minimap_span() -> Vector2i:
+	var sx: int = MINIMAP_ZOOMS[minimap_zoom]
+	return Vector2i(sx, maxi(10, int(round(sx * 104.0 / 284.0))))
+
+func _atualizar_minimapa_tex(force := false) -> void:
+	var centro := Vector3i(andar, int(floor(p_pos.x)), int(floor(p_pos.y)))
+	if not force and minimap_tex and centro == minimap_centro:
 		return
 	minimap_centro = centro
-	var img := Image.create(55, 41, false, Image.FORMAT_RGB8)
-	for j in 41:
-		for i in 55:
-			var b: int = mapa.bioma_em(centro.y + (i - 27) * 2,
-				centro.z + (j - 20) * 2, andar)
-			img.set_pixel(i, j, MapaScript.BIOMA_COR[b])
-	minimap_tex = ImageTexture.create_from_image(img)
+	var span := _minimap_span()
+	minimap_tex = _assar_mapa(centro.y, centro.z, span.x, span.y, 4, andar)
+
+func _npcs_quest() -> Dictionary:
+	# npc_id -> "!" disponivel / "?" ativa (marcador no mapa)
+	var out := {}
+	for q in SistemasScript.QUESTS:  # [id, nome, cidade, npc_id, ...]
+		var estado: String = sis.estado_quest(String(q[0]))
+		if estado == "disponivel":
+			out[String(q[3])] = "!"
+		elif estado == "ativa" and not out.has(String(q[3])):
+			out[String(q[3])] = "?"
+	return out
 
 func _desenhar_minimapa(c: Control) -> void:
-	# minimapa local estilo classico: 110x82 tiles, textura assada (cache)
 	var w := c.size.x; var h := c.size.y
 	c.draw_rect(Rect2(0, 0, w, h), Color(0.04, 0.06, 0.10))
 	if minimap_tex:
 		c.draw_texture_rect(minimap_tex, Rect2(0, 0, w, h), false)
+	var span := _minimap_span()
+	var quest_npcs := _npcs_quest()
+	# hunts do andar (ponto vermelho) e cidades (ponto dourado + nome)
+	for hunt in MapaScript.HUNTS:
+		if int(hunt[3]) != andar:
+			continue
+		var hp := Vector2((float(hunt[1]) - p_pos.x) / span.x + 0.5,
+			(float(hunt[2]) - p_pos.y) / span.y + 0.5) * Vector2(w, h)
+		if hp.x >= 0 and hp.y >= 0 and hp.x < w and hp.y < h:
+			c.draw_circle(hp, 4.0, Color(0.9, 0.15, 0.12))
+			c.draw_arc(hp, 4.0, 0, TAU, 16, Color.WHITE, 1.2)
 	for cidade in MapaScript.CIDADES:
-		var mx := (float(cidade[1]) - p_pos.x + 55.0) / 110.0 * w
-		var my := (float(cidade[2]) - p_pos.y + 41.0) / 82.0 * h
-		if mx >= 0 and my >= 0 and mx < w and my < h:
-			c.draw_circle(Vector2(mx, my), 3.0, Color(1.0, 0.82, 0.3))
-	c.draw_circle(Vector2(w * 0.5, h * 0.5), 4.0, Color(1, 0.25, 0.2))
-	c.draw_arc(Vector2(w * 0.5, h * 0.5), 6.0, 0, TAU, 20, Color.WHITE, 1.5)
+		if andar != 7:
+			break
+		var mp := Vector2((float(cidade[1]) - p_pos.x) / span.x + 0.5,
+			(float(cidade[2]) - p_pos.y) / span.y + 0.5) * Vector2(w, h)
+		if mp.x >= 0 and mp.y >= 0 and mp.x < w and mp.y < h:
+			c.draw_circle(mp, 3.5, Color(1.0, 0.82, 0.3))
+			c.draw_string_outline(fonte, mp + Vector2(-40, -7),
+				String(cidade[0]), HORIZONTAL_ALIGNMENT_CENTER, 80.0, 11,
+				3, Color.BLACK)
+			c.draw_string(fonte, mp + Vector2(-40, -7), String(cidade[0]),
+				HORIZONTAL_ALIGNMENT_CENTER, 80.0, 11, Color(1, 0.95, 0.75))
+	# NPCs (dourado) e quest (!/? amarelo grande)
+	for n in npcs:
+		if int(n["andar"]) != andar:
+			continue
+		var np: Vector2 = n["pos"]
+		var mp2 := Vector2((np.x - p_pos.x) / span.x + 0.5,
+			(np.y - p_pos.y) / span.y + 0.5) * Vector2(w, h)
+		if mp2.x < 0 or mp2.y < 0 or mp2.x >= w or mp2.y >= h:
+			continue
+		c.draw_circle(mp2, 3.0, Color(1.0, 0.85, 0.25))
+		c.draw_arc(mp2, 3.0, 0, TAU, 12, Color(0.25, 0.18, 0.05), 1.0)
+		var marca := String(quest_npcs.get(String(n["id"]), ""))
+		if marca != "":
+			c.draw_string_outline(fonte, mp2 + Vector2(-8, -6), marca,
+				HORIZONTAL_ALIGNMENT_CENTER, 16.0, 16, 4, Color.BLACK)
+			c.draw_string(fonte, mp2 + Vector2(-8, -6), marca,
+				HORIZONTAL_ALIGNMENT_CENTER, 16.0, 16, Color(1.0, 0.85, 0.15))
+	# jogador no centro (seta branca com contorno + ponto vermelho)
+	var centro := Vector2(w * 0.5, h * 0.5)
+	c.draw_circle(centro, 5.0, Color(1, 0.25, 0.2))
+	c.draw_arc(centro, 7.0, 0, TAU, 20, Color.WHITE, 2.0)
+	c.draw_string_outline(fonte, Vector2(w - 16, 15), "N",
+		HORIZONTAL_ALIGNMENT_CENTER, 14.0, 13, 3, Color.BLACK)
+	c.draw_string(fonte, Vector2(w - 16, 15), "N",
+		HORIZONTAL_ALIGNMENT_CENTER, 14.0, 13, Color.WHITE)
+
+func _zoom_minimapa(delta_zoom: int) -> void:
+	minimap_zoom = clampi(minimap_zoom + delta_zoom, 0, MINIMAP_ZOOMS.size() - 1)
+	_atualizar_minimapa_tex(true)
+	if minimap:
+		minimap.queue_redraw()
+
+func _abrir_mapa_grande() -> void:
+	# toque no minimapa a direita abre o MAPA COMPLETO do continente
+	mapa_aberto = true
+	mapa_centro = Vector2(512, 512) if MAPA_SPANS[mapa_span] >= 1024 else p_pos
+	_assar_mapa_grande()
+	if mapa_overlay:
+		mapa_overlay.visible = true
+	if mapa_grande:
+		mapa_grande.queue_redraw()
+
+func _fechar_mapa_grande() -> void:
+	mapa_aberto = false
+	if mapa_overlay:
+		mapa_overlay.visible = false
+
+func _zoom_mapa_grande(delta_zoom: int) -> void:
+	mapa_span = clampi(mapa_span + delta_zoom, 0, MAPA_SPANS.size() - 1)
+	mapa_centro = Vector2(512, 512) if MAPA_SPANS[mapa_span] >= 1024 else p_pos
+	_assar_mapa_grande()
+	if mapa_grande:
+		mapa_grande.queue_redraw()
+
+func _assar_mapa_grande() -> void:
+	var span_x: int = MAPA_SPANS[mapa_span]
+	var span_y := int(round(span_x * 0.62))
+	if span_x >= 1024 and andar == 7:
+		# continente inteiro: assa 1x e guarda (1024x635 tiles)
+		if mapa_tex_completo == null:
+			mapa_tex_completo = _assar_mapa(512, 512, 1024, 635, 1, 7)
+		mapa_tex = mapa_tex_completo
+		return
+	mapa_tex = _assar_mapa(int(floor(mapa_centro.x)), int(floor(mapa_centro.y)),
+		span_x, span_y, 4, andar)
+
+func _desenhar_mapa_grande(c: Control) -> void:
+	# mapa grande da regiao: tiles detalhados + casinhas (telhado real do
+	# tile), NPCs com nome, hunts/spawns com criaturas, cidades, jogador.
+	var w := c.size.x; var h := c.size.y
+	c.draw_rect(Rect2(0, 0, w, h), Color(0.04, 0.06, 0.10))
+	if mapa_tex:
+		c.draw_texture_rect(mapa_tex, Rect2(0, 0, w, h), false)
+	var span_x: float = MAPA_SPANS[mapa_span]
+	var span_y := span_x * 0.62
+	var conv := func(pos: Vector2) -> Vector2:
+		return Vector2((pos.x - mapa_centro.x) / span_x + 0.5,
+			(pos.y - mapa_centro.y) / span_y + 0.5) * Vector2(w, h)
+	var quest_npcs := _npcs_quest()
+	# hunts/spawns do andar: circulo da area + nome + criaturas
+	for hunt in MapaScript.HUNTS:
+		if int(hunt[3]) != andar:
+			continue
+		var hp: Vector2 = conv.call(Vector2(float(hunt[1]), float(hunt[2])))
+		var raio_px := float(hunt[4]) / span_x * w
+		if hp.x < -raio_px or hp.y < -raio_px or hp.x > w + raio_px \
+				or hp.y > h + raio_px:
+			continue
+		c.draw_circle(hp, raio_px, Color(0.9, 0.15, 0.12, 0.16))
+		c.draw_arc(hp, raio_px, 0, TAU, 48, Color(0.95, 0.30, 0.25, 0.85), 2.0)
+		c.draw_circle(hp, 5.0, Color(0.9, 0.15, 0.12))
+		var rotulo := String(hunt[0]) if span_x >= 1024 else "%s (%s)" % [
+			String(hunt[0]), ", ".join(PackedStringArray(hunt[5]))]
+		c.draw_string_outline(fonte, hp + Vector2(-110, -raio_px - 6), rotulo,
+			HORIZONTAL_ALIGNMENT_CENTER, 220.0, 14, 4, Color.BLACK)
+		c.draw_string(fonte, hp + Vector2(-110, -raio_px - 6), rotulo,
+			HORIZONTAL_ALIGNMENT_CENTER, 220.0, 14, Color(1, 0.80, 0.72))
+	# entradas de caverna (superficie)
+	if andar == 7:
+		for entrada in MapaScript.ENTRADAS:
+			var ep: Vector2 = conv.call(
+				Vector2(float(entrada[0]), float(entrada[1])))
+			if ep.x >= 0 and ep.y >= 0 and ep.x < w and ep.y < h:
+				c.draw_rect(Rect2(ep - Vector2(6, 6), Vector2(12, 12)),
+					Color(0.12, 0.10, 0.16))
+				c.draw_rect(Rect2(ep - Vector2(6, 6), Vector2(12, 12)),
+					Color(0.80, 0.85, 1.0), false, 2.0)
+				c.draw_string_outline(fonte, ep + Vector2(-50, 22), "Caverna",
+					HORIZONTAL_ALIGNMENT_CENTER, 100.0, 12, 3, Color.BLACK)
+				c.draw_string(fonte, ep + Vector2(-50, 22), "Caverna",
+					HORIZONTAL_ALIGNMENT_CENTER, 100.0, 12,
+					Color(0.85, 0.90, 1.0))
+	# cidades com nome
+	if andar == 7:
+		for cidade in MapaScript.CIDADES:
+			var cp: Vector2 = conv.call(
+				Vector2(float(cidade[1]), float(cidade[2])))
+			if cp.x < -80 or cp.y < -40 or cp.x > w + 80 or cp.y > h + 40:
+				continue
+			c.draw_circle(cp, 5.0, Color(1.0, 0.82, 0.3))
+			c.draw_arc(cp, 5.0, 0, TAU, 16, Color(0.25, 0.18, 0.05), 1.5)
+			c.draw_string_outline(fonte, cp + Vector2(-90, -12),
+				String(cidade[0]), HORIZONTAL_ALIGNMENT_CENTER, 180.0, 17,
+				5, Color.BLACK)
+			c.draw_string(fonte, cp + Vector2(-90, -12), String(cidade[0]),
+				HORIZONTAL_ALIGNMENT_CENTER, 180.0, 17, Color(1, 0.92, 0.60))
+	# NPCs com nome (+ !/? de quest)
+	for n in npcs:
+		if int(n["andar"]) != andar:
+			continue
+		var np: Vector2 = conv.call(n["pos"])
+		if np.x < 0 or np.y < 0 or np.x >= w or np.y >= h:
+			continue
+		c.draw_circle(np, 4.5, Color(1.0, 0.85, 0.25))
+		c.draw_arc(np, 4.5, 0, TAU, 14, Color(0.25, 0.18, 0.05), 1.2)
+		var marca := String(quest_npcs.get(String(n["id"]), ""))
+		if span_x >= 1024 and marca == "":
+			continue  # continente inteiro: so quest marcada, sem poluicao
+		var nome := String(n["nome"]) + (" " + marca if marca != "" else "")
+		c.draw_string_outline(fonte, np + Vector2(-60, -9), nome,
+			HORIZONTAL_ALIGNMENT_CENTER, 120.0, 13, 4, Color.BLACK)
+		c.draw_string(fonte, np + Vector2(-60, -9), nome,
+			HORIZONTAL_ALIGNMENT_CENTER, 120.0, 13,
+			Color(1.0, 0.88, 0.35) if marca != "" else Color(1, 0.97, 0.85))
+	# jogador
+	var jp: Vector2 = conv.call(p_pos)
+	c.draw_circle(jp, 7.0, Color(1, 0.25, 0.2))
+	c.draw_arc(jp, 10.0, 0, TAU, 24, Color.WHITE, 2.5)
+	c.draw_string_outline(fonte, jp + Vector2(-50, -16), "VOCE",
+		HORIZONTAL_ALIGNMENT_CENTER, 100.0, 14, 4, Color.BLACK)
+	c.draw_string(fonte, jp + Vector2(-50, -16), "VOCE",
+		HORIZONTAL_ALIGNMENT_CENTER, 100.0, 14, Color.WHITE)
 
 # ---------- HUD classico (landscape, sem sobreposicao) ----------
 # esquerda: status/vida/mana, missoes, skills | direita: minimapa, equip,
@@ -1489,9 +2034,30 @@ func _build_hud() -> void:
 	dir.add_child(mm_bg)
 	minimap = MiniMapa.new(); minimap.jogo = self
 	minimap.position = Vector2(4, 4); minimap.size = Vector2(284, 104)
+	minimap.mouse_filter = Control.MOUSE_FILTER_STOP
+	minimap.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed \
+				and ev.button_index == MOUSE_BUTTON_LEFT:
+			_abrir_mapa_grande())
 	mm_bg.add_child(minimap)
 	lbl_minimap = _label(dir, "Capital Miragem", Vector2(16, 34), 13,
 		Color(1, 0.95, 0.75))
+	lbl_minimap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# zoom +/- do minimapa (canto inferior direito, botoes tocaveis)
+	for zb in [["+", -1, Vector2(216, 72)], ["-", 1, Vector2(252, 72)]]:
+		var btn_z := Button.new()
+		btn_z.text = String(zb[0])
+		btn_z.position = zb[2]; btn_z.size = Vector2(32, 32)
+		btn_z.add_theme_font_size_override("font_size", 20)
+		btn_z.add_theme_stylebox_override("normal",
+			_estilo(Color(0.10, 0.08, 0.06, 0.88), Color(0.85, 0.65, 0.30), 6))
+		btn_z.add_theme_stylebox_override("hover",
+			_estilo(Color(0.22, 0.16, 0.10, 0.95), Color(0.95, 0.78, 0.45), 6))
+		btn_z.add_theme_stylebox_override("pressed",
+			_estilo(Color(0.35, 0.25, 0.12, 0.95), Color(1.0, 0.85, 0.5), 6))
+		var dz := int(zb[1])
+		btn_z.pressed.connect(func() -> void: _zoom_minimapa(dz))
+		mm_bg.add_child(btn_z)
 	# vida / mana / xp
 	if icones.has("vida"):
 		var iv := TextureRect.new(); iv.position = Vector2(12, 148)
@@ -1602,7 +2168,51 @@ func _build_hud() -> void:
 	_round(hud, "", 0, 1, 34, -166, 154, -46, 60, Color(0.1, 0.1, 0.12, 0.45), 20)
 	joy_knob = _round(hud, "✥", 0, 1, 66, -134, 122, -78, 28,
 		Color(0.25, 0.22, 0.16, 0.9), 24)
+	_build_mapa_grande(layer)
 	_refresh_hud(true)
+
+func _build_mapa_grande(layer: CanvasLayer) -> void:
+	# overlay do mapa grande: toque no minimapa (ou tecla M) abre; X/Esc fecha
+	mapa_overlay = Control.new()
+	mapa_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mapa_overlay.visible = false
+	layer.add_child(mapa_overlay)
+	var fundo := ColorRect.new()
+	fundo.color = Color(0.02, 0.02, 0.05, 0.88)
+	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mapa_overlay.add_child(fundo)
+	var titulo := _label(mapa_overlay, "MAPA COMPLETO — H4 MIRAGEM · + aproxima · X fecha",
+		Vector2(24, 10), 20, Color(1, 0.88, 0.55))
+	titulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mapa_grande = MapaGrande.new(); mapa_grande.jogo = self
+	mapa_overlay.add_child(mapa_grande)
+	_anchor(mapa_grande, 0, 0, 1, 1, 24, 44, -24, -64)
+	var legenda := _label(mapa_overlay,
+		"Vermelho: hunt/spawn (area + criaturas)   Dourado: cidade/NPC   ! quest disponivel   ? quest ativa   Quadrado: caverna   Vermelho/branco: voce",
+		Vector2(24, 0), 15, Color(0.95, 0.92, 0.82))
+	legenda.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	legenda.offset_left = 24; legenda.offset_top = -52
+	legenda.offset_right = 1100; legenda.offset_bottom = -24
+	legenda.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for zb in [["X", Vector2(-64, 8)], ["+", Vector2(-124, 8)],
+			["-", Vector2(-184, 8)]]:
+		var btn := Button.new()
+		btn.text = String(zb[0])
+		btn.size = Vector2(52, 40)
+		btn.add_theme_font_size_override("font_size", 22)
+		btn.add_theme_stylebox_override("normal",
+			_estilo(Color(0.16, 0.10, 0.06, 0.95), Color(0.85, 0.65, 0.30), 8))
+		btn.add_theme_stylebox_override("pressed",
+			_estilo(Color(0.40, 0.26, 0.12, 0.95), Color(1.0, 0.85, 0.5), 8))
+		mapa_overlay.add_child(btn)
+		var off: Vector2 = zb[1]
+		_anchor(btn, 1, 0, 1, 0, off.x, off.y, off.x + 52, off.y + 40)
+		if String(zb[0]) == "X":
+			btn.pressed.connect(func() -> void: _fechar_mapa_grande())
+		elif String(zb[0]) == "+":
+			btn.pressed.connect(func() -> void: _zoom_mapa_grande(-1))
+		else:
+			btn.pressed.connect(func() -> void: _zoom_mapa_grande(1))
 
 func _round(parent: Control, texto: String, ax: float, ay: float,
 		ol: float, ot: float, orr: float, ob: float, raio: int, cor: Color, fonte_tam: int) -> Panel:
@@ -1659,8 +2269,12 @@ func _refresh_hud(force := false) -> void:
 		/ float(maxi(1, xp_prox - xp_atual)), 0.0, 1.0)
 	lbl_xp.text = "XP %d" % int(j["xp"])
 	lbl_ouro.text = "%d ouro" % int(j["ouro"])
-	lbl_top.text = "%d FPS · %s · (%d, %d, z%d)" % [Engine.get_frames_per_second(),
-		MapaScript.BIOMA_NOME[maxi(cur_bioma, 0)], int(p_pos.x), int(p_pos.y), andar]
+	var hh := int(hora_jogo); var mm2 := int((hora_jogo - hh) * 60.0)
+	lbl_top.text = "%d FPS · %s · (%d, %d, z%d) · %02d:%02d%s" % [
+		Engine.get_frames_per_second(),
+		MapaScript.BIOMA_NOME[maxi(cur_bioma, 0)], int(p_pos.x),
+		int(p_pos.y), andar, hh, mm2,
+		" · " + clima if clima != "limpo" else ""]
 	lbl_mission.text = "%s
 
 Criaturas eliminadas: %d" % [
@@ -1757,6 +2371,8 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): dir.y += 1
 	if joy.length() > 0.15:
 		dir = joy
+	if mapa_aberto:
+		dir = Vector2.ZERO  # mapa grande aberto: jogador parado
 	if dir.length() > 0.01:
 		dir = dir.normalized()
 		facing = dir
@@ -1775,6 +2391,24 @@ func _process(delta: float) -> void:
 	_processar_eventos(sis.atualizar(delta))
 	_pegar_loot_perto()
 	_atualizar_npcs(delta)
+	# v10.4: animacao por deslocamento real + relogio/clima
+	if prova_path == "":
+		_atualizar_anim("jogador", p_pos, delta)
+	_anim_estado("jogador")["dir"] = facing
+	for ni in npcs.size():
+		_atualizar_anim("npc_%d" % ni, npcs[ni]["pos"], delta)
+	for m in sis.monstros_ativos:
+		if int(m["andar"]) == andar and String(m["estado"]) != "morto" \
+				and (m["pos"] as Vector2).distance_to(p_pos) < 34.0:
+			_atualizar_anim("mon_%d" % int(m["uid"]), m["pos"], delta)
+			if String(m["estado"]) == "atacando":
+				var am := _anim_estado("mon_%d" % int(m["uid"]))
+				if float(am["ataque_t"]) <= 0.0:
+					am["ataque_t"] = 0.28
+	for mo in mortes:
+		mo["t"] = float(mo["t"]) - delta
+	mortes = mortes.filter(func(mo): return float(mo["t"]) > 0.0)
+	_atualizar_clima(delta)
 	for ef in efeitos:
 		ef["t"] = float(ef["t"]) - delta
 	efeitos = efeitos.filter(func(e): return float(e["t"]) > 0.0)
@@ -1795,9 +2429,11 @@ func _process(delta: float) -> void:
 		tile_px = clampf(tile_px - delta * 22.0, 30.0, 58.0); grade_tile = Vector2i(-99, -99)
 	minimap_t -= delta
 	if minimap and minimap_t <= 0.0:
-		minimap_t = 0.25
+		minimap_t = 0.15
 		_atualizar_minimapa_tex()
 		minimap.queue_redraw()
+	if mapa_aberto and mapa_grande:
+		mapa_grande.queue_redraw()
 	if tela:
 		tela.queue_redraw()
 	_refresh_hud()
@@ -1875,16 +2511,25 @@ func _processar_eventos(eventos: Array) -> void:
 	for ev in eventos:
 		match String(ev.get("tipo", "")):
 			"monstro_ferido":
+				_anim_estado("mon_%d" % int(ev["uid"]))["dano_t"] = 0.30
 				var m: Dictionary = sis.monstro_por_uid(int(ev["uid"]))
 				if not m.is_empty() and int(m["andar"]) == andar:
 					numeros.append({"pos": m["pos"], "t": 0.9,
 						"texto": "%d" % int(ev["dano"]),
 						"cor": Color(1, 0.9, 0.4)})
 			"monstro_morreu":
+				var mm: Dictionary = sis.monstro_por_uid(int(ev.get("uid", -1)))
+				if not mm.is_empty():
+					mortes.append({"pos": mm["pos"], "t": 0.7,
+						"tex": _sprite_do_monstro(mm),
+						"escala": clampf(float(mm["escala"]), 0.55, 2.4),
+						"tint": Color.WHITE if SPRITE_EXATO.has(String(mm["id"]))
+							else (mm["cor"] as Color).lerp(Color.WHITE, 0.45)})
 				_log("Derrotou %s! +%d XP. Loot no corpo — chegue perto." % [
 					String(ev["nome"]), int(ev["xp"])])
 				_save()
 			"jogador_ferido":
+				_anim_estado("jogador")["dano_t"] = 0.30
 				numeros.append({"pos": p_pos, "t": 0.9,
 					"texto": "-%d" % int(ev["dano"]),
 					"cor": Color(1, 0.35, 0.3)})
@@ -1981,6 +2626,7 @@ func _attack() -> void:
 	sis.definir_alvo(int(m["uid"]))
 	facing = ((m["pos"] as Vector2) - p_pos).normalized()
 	swing_t = 0.22
+	_anim_estado("jogador")["ataque_t"] = 0.28
 	var r: Dictionary = sis.atacar_alvo()
 	_processar_eventos(r.get("eventos", []))
 	if not bool(r.get("ok", false)) and String(r.get("motivo", "")) == "longe":
@@ -2152,6 +2798,16 @@ func _talk() -> void:
 
 func _unhandled_input
 (event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_M:
+			if mapa_aberto:
+				_fechar_mapa_grande()
+			else:
+				_abrir_mapa_grande()
+			return
+		if event.keycode == KEY_ESCAPE and mapa_aberto:
+			_fechar_mapa_grande()
+			return
 	var vp := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
@@ -2243,11 +2899,21 @@ func _load_save() -> void:
 # godot --path . --rendering-driver opengl3 -- --prova=/tmp/x.png --prova-pos=512,528,7
 func _prova_se_pedido() -> void:
 	var pos_arg := ""
+	var prova_mapa := false
+	var prova_fase := -1.0
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--prova="):
 			prova_path = arg.trim_prefix("--prova=")
 		elif arg.begins_with("--prova-pos="):
 			pos_arg = arg.trim_prefix("--prova-pos=")
+		elif arg == "--prova-mapa":
+			prova_mapa = true
+		elif arg.begins_with("--prova-hora="):
+			hora_jogo = clampf(float(arg.trim_prefix("--prova-hora=")), 0.0, 23.99)
+		elif arg.begins_with("--prova-clima="):
+			clima_forcado = arg.trim_prefix("--prova-clima=")
+		elif arg.begins_with("--prova-fase="):
+			prova_fase = float(arg.trim_prefix("--prova-fase="))
 	if prova_path == "":
 		return
 	if pos_arg != "":
@@ -2258,6 +2924,18 @@ func _prova_se_pedido() -> void:
 		sis.definir_posicao_jogador(p_pos, andar)
 		chunk_centro = Vector3i(-99, -99, -99); grade_tile = Vector2i(-99, -99)
 		_atualizar_chunks(true); _atualizar_bioma(true)
+	_atualizar_clima(0.016)
+	for i in 40:
+		_atualizar_clima(0.05)
+	if prova_fase >= 0.0:
+		var aj := _anim_estado("jogador")
+		aj["andando"] = true; aj["fase"] = prova_fase
+		aj["dir"] = Vector2(0, 1); aj["pos_ant"] = p_pos
+	_atualizar_minimapa_tex(true)
+	if minimap:
+		minimap.queue_redraw()
+	if prova_mapa:
+		_abrir_mapa_grande()
 	for i in 90:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
