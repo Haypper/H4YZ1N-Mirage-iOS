@@ -17,11 +17,12 @@ func _init() -> void:
 		print("FALHOU oceano andavel"); falhas += 1
 	if mapa.andavel(845, 520, 7):
 		print("FALHOU lava vulcao andavel"); falhas += 1
-	# 7 cidades: praca andavel, muralha bloqueia (fora do portao)
+	# 12 cidades: praca andavel, muralha bloqueia (fora do portao)
 	for c in mapa.CIDADES:
 		if not mapa.andavel(int(c[1]), int(c[2]) + 8, 7):
 			print("FALHOU praca ", c[0]); falhas += 1
-		if mapa.andavel(int(c[1]) + int(c[3]), int(c[2]) + 10, 7):
+		if mapa.andavel(int(c[1]) + int(int(c[3]) * 0.94),
+				int(c[2]) + int(int(c[3]) * 0.34), 7):
 			print("FALHOU muralha andavel ", c[0]); falhas += 1
 	# portais: escada desce z7->z15 em cadeia, torre sobe z7->z0, pouso andavel
 	for z in range(7, 15):

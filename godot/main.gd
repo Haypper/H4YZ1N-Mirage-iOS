@@ -8,7 +8,7 @@ extends Node3D
 ## Integracao (setor INTEGRACAO+BUILD): ouro/XP/HP/MP/nivel sao do
 ## sis.jogador (main so le p/ HUD, nunca soma de novo); monstros sao
 ## autoritativos no sistemas (main so desenha sis.monstros_ativos);
-## NPCs vem de sis.npcs_da_cidade() nas 7 cidades; hunts do mapa1024
+## NPCs vem de sis.npcs_da_cidade() nas 12 cidades; hunts do mapa1024
 ## povoadas via sis.spawn_monstro() com os ids da hunt do sistemas.
 ##
 ## BUG v9.2.0 (chao branco/casas flutuando): o chao era um ArrayMesh 3D SEM
@@ -693,9 +693,10 @@ func _build_world() -> void:
 	_povoar_arredores_capital()
 
 func _colocar_npcs() -> void:
-	# NPCs de trade/quest do sistemas1024, nas 7 cidades do mapa.
+	# NPCs de trade/quest do sistemas1024, nas 12 cidades do mapa.
 	var offsets := [Vector2(-3, -5), Vector2(6, -7), Vector2(8, 6),
-		Vector2(-8, 6), Vector2(0, -10), Vector2(10, -2)]
+		Vector2(-8, 6), Vector2(0, -10), Vector2(10, -2), Vector2(-10, -3),
+		Vector2(3, 9)]
 	for cidade in MapaScript.CIDADES:
 		var centro := Vector2(float(cidade[1]), float(cidade[2]))
 		var lista: Array = sis.npcs_da_cidade(String(cidade[0]))
@@ -713,17 +714,32 @@ func _colocar_npcs() -> void:
 		if mapa.andavel(int(morador[2].x), int(morador[2].y), 7):
 			npcs.append({"id": String(morador[0]), "nome": String(morador[1]),
 				"pos": morador[2], "andar": 7, "casa": true})
-	# aldeoes andando pela praca/ruas da Capital (cidade viva)
-	for i in 6:
-		var ang := TAU * float(i) / 6.0
-		npcs.append({"id": "aldeao" if i % 2 == 0 else "aldeia",
-			"nome": ["Tomas", "Lia", "Rui", "Marta", "Ivo", "Nina"][i],
-			"pos": Vector2(512.5 + cos(ang) * 9.0, 512.5 + sin(ang) * 9.0),
-			"andar": 7, "anda": true, "casa_pos": Vector2(512.5, 512.5),
-			"alvo": Vector2(512.5, 512.5), "pausa": float(i)})
-	# guarda da Capital (flavor, sprite proprio; sem trade)
-	npcs.append({"id": "guarda", "nome": "Guarda da Capital",
-		"pos": Vector2(506.5, 522.5), "andar": 7})
+	# aldeoes andando pela praca/ruas de TODAS as cidades (cidade viva)
+	var nomes_moradores := ["Tomas", "Lia", "Rui", "Marta", "Ivo", "Nina",
+		"Pedro", "Ana", "Joao", "Rita", "Caio", "Bia", "Leo", "Sara",
+		"Enzo", "Mila", "Otto", "Luna", "Rafa", "Gabi", "Hugo", "Iris",
+		"Vera", "Noah"]
+	var mi := 0
+	for cidade in MapaScript.CIDADES:
+		var centro2 := Vector2(float(cidade[1]) + 0.5, float(cidade[2]) + 0.5)
+		var qtd := 6 if String(cidade[0]) == "Capital Miragem" else 4
+		for i in qtd:
+			var ang := TAU * float(i) / float(qtd) + float(mi) * 0.35
+			var pos2: Vector2 = centro2 + Vector2(cos(ang), sin(ang)) * 9.0
+			if not mapa.andavel(int(pos2.x), int(pos2.y), 7):
+				pos2 = _tile_andavel_perto(centro2, 7)
+			npcs.append({"id": "aldeao" if mi % 2 == 0 else "aldeia",
+				"nome": nomes_moradores[mi % nomes_moradores.size()],
+				"pos": pos2, "andar": 7, "anda": true, "casa_pos": centro2,
+				"alvo": centro2, "pausa": float(mi % 5)})
+			mi += 1
+		# guarda em cada cidade (flavor, sprite proprio; sem trade)
+		var pos_g: Vector2 = centro2 + Vector2(-6, 10)
+		if not mapa.andavel(int(pos_g.x), int(pos_g.y), 7):
+			pos_g = _tile_andavel_perto(centro2, 7)
+		npcs.append({"id": "guarda",
+			"nome": "Guarda de " + String(cidade[0]),
+			"pos": pos_g, "andar": 7})
 
 func _tile_andavel_perto(centro: Vector2, z: int) -> Vector2:
 	for raio in range(0, 20):
@@ -986,7 +1002,8 @@ func _desenhar_mundo(c: Control) -> void:
 			"companheiro":
 				var cd: Dictionary = item["d"]
 				var cdef: Array = SistemasScript.COMPANHEIROS.get(String(cd["id"]), ["Companheiro"])
-				_desenhar_personagem(c, cd["pos"], sprite_npc,
+				_desenhar_personagem(c, cd["pos"],
+					sprites_npc.get(String(cd["id"]), sprite_npc),
 					String(cdef[0]), Color(0.55, 0.9, 1.0), -1.0, 0.95,
 					Color(0.8, 0.95, 1.0), false, "party_" + String(cd["id"]))
 			"jogador":

@@ -23,8 +23,8 @@ func _init() -> void:
 	# visual ligado pelo manifest
 	check(jogo.sprites_monstro.size() == 36,
 		"36 sprites de monstro, veio %d" % jogo.sprites_monstro.size())
-	check(jogo.sprites_npc.size() == 11,
-		"11 sprites de npc, veio %d" % jogo.sprites_npc.size())
+	check(jogo.sprites_npc.size() == 37,
+		"37 sprites de npc pixel-art, veio %d" % jogo.sprites_npc.size())
 	check(jogo.icones.size() == 10, "10 icones")
 	check(jogo.sprites_decor.size() == 28,
 		"28 sprites decor Blender, veio %d" % jogo.sprites_decor.size())
@@ -45,7 +45,7 @@ func _init() -> void:
 	jogo._log("teste anti-spam")
 	jogo._log("teste anti-spam")
 	check(jogo.chat_log.size() <= antes_chat + 1, "chat nao repete a mesma msg")
-	check(jogo.npcs.size() >= 20, "NPCs cidades+moradores+aldeoes, veio %d" % jogo.npcs.size())
+	check(jogo.npcs.size() >= 90, "NPCs cidades+moradores+aldeoes, veio %d" % jogo.npcs.size())
 	var bosses := 0
 	for m in jogo.sis.monstros_ativos:
 		if bool(m["boss"]):

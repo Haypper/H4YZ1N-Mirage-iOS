@@ -8,7 +8,7 @@ extends RefCounted
 ## inteiro custa 0 bytes no IPA e nao ha pack pra falhar no carregamento.
 ##
 ## Andares: z0 topo de torre/pico · z1-z2 torres · z3 picos · z4 montanha
-## z5 colinas altas · z6 telhados/muralhas/colinas · z7 SUPERFICIE (7 cidades)
+## z5 colinas altas · z6 telhados/muralhas/colinas · z7 SUPERFICIE (12 cidades)
 ## z8-z9 cavernas · z10-z11 masmorras · z12 catacumbas · z13 gruta de cristal
 ## z14 lava · z15 fundo (boss).
 ##
@@ -95,6 +95,11 @@ const CIDADES := [
 	["Forja do Vulcao", 750, 575, 36],
 	["Oasis do Sul", 260, 810, 36],
 	["Porto do Pantano", 810, 810, 36],
+	["Vila das Colinas", 512, 380, 30],
+	["Cidade do Rio", 380, 512, 30],
+	["Porto da Costa", 880, 512, 30],
+	["Vila do Campo", 512, 760, 30],
+	["Cidade das Minas", 180, 560, 30],
 ]
 
 # nome, x, y, z, raio, criaturas (nomes casam com o loot de sistemas2048.gd)
