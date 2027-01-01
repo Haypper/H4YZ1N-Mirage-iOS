@@ -37,7 +37,7 @@ def main():
     itens = [(s["slug"], m) for s in manifest["sets"] for m in s["mapas"]]
     total, feitos = 0, 0
     # baixa em lotes na ordem do manifesto e para ao passar da meta (sem inflar)
-    lote = 120
+    lote = 24
     for i in range(0, len(itens), lote):
         if total >= MIN_BYTES:
             break
