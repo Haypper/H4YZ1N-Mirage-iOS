@@ -27,7 +27,7 @@ cp -f ../iOS/AppIcon1024.png icon.png 2>/dev/null || true
 echo "::notice::ETAPA importar + exportar projeto Xcode =="
 "$GODOT" --headless --path . --import || true
 rm -rf ../build-ios && mkdir -p ../build-ios
-df -h . | tail -1; du -sh assets
+df -h . | tail -1; du -sh assets 2>/dev/null || true
 set +e
 "$GODOT" --headless --verbose --path . --export-release "iOS" ../build-ios/H4Miragem.ipa
 EXPORT_EXIT=$?
