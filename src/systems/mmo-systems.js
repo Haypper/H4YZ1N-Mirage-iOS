@@ -306,7 +306,7 @@ addEventListener('keydown',e=>{if(!started)return;if(e.code==='Digit1')mmoSkill(
  if(e.code==='Digit3')mmoSkill(2);if(e.code==='Tab'){e.preventDefault();mmoTarget();}
  if(e.code==='KeyI')mmoInv();if(e.code==='KeyM')mmoPortals();});
 const _hud=hud;hud=function(){_hud();const nm=document.getElementById('name');
- if(nm)nm.textContent=`${M.name} · ${cls().n} Nv ${P.lv} · ⚔ ${P.dmg}`;};
+ if(nm)nm.textContent='Lv. '+P.lv+'  '+M.name;};
 hud();
 window.__mmo={M,CLASSES,ITEMS,skill:window.mmoSkill,inv:window.mmoInv,target:window.mmoTarget};
 })();

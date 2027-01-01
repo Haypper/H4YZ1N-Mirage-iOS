@@ -10,5 +10,6 @@
   "src/systems/crafting.js",
   "src/systems/expansao-v6.js",
   "src/systems/expansao-v7.js",
-  "src/ui/hud-fix.js"
+  "src/ui/hud-fix.js",
+  "src/ui/pixelart.js"
 ]
