@@ -2,7 +2,7 @@
 """Baixa as texturas PBR 4K CC0 (Poly Haven) do H4 Miragem Godot.
 
 Uso: python3 tools/download_assets.py [--min-gb 1.0]
-Destino: assets/texturas-4k/<slug>/<slug>_<mapa>_4k.jpg
+Destino: assets/texturas-4k/<slug>/<slug>_<mapa>_4k.pbr (JPEG original, extensao trocada p/ Godot nao importar/duplicar)
 Falha (exit 1) se o total ficar abaixo do minimo: o IPA so sai com 1GB+.
 """
 import concurrent.futures, json, os, sys, urllib.request
@@ -13,7 +13,7 @@ BASE = "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/4k/{slug}/{slug}_{m
 
 def baixar(item):
     slug, mapa = item
-    dest = os.path.join(ROOT, "assets", "texturas-4k", slug, f"{slug}_{mapa}_4k.jpg")
+    dest = os.path.join(ROOT, "assets", "texturas-4k", slug, f"{slug}_{mapa}_4k.pbr")
     if os.path.exists(dest) and os.path.getsize(dest) > 100_000:
         return dest, os.path.getsize(dest)
     os.makedirs(os.path.dirname(dest), exist_ok=True)

@@ -3,6 +3,8 @@
 # Roda no macOS (GitHub Actions): baixa assets CC0 1GB+, Godot 4.3 + templates,
 # exporta projeto Xcode, compila iphoneos sem assinatura e empacota Payload/.
 set -euo pipefail
+exec > >(tee /tmp/h4-build.log) 2>&1
+trap 'echo "::error::BUILD FALHOU - ultimas linhas:"; tail -30 /tmp/h4-build.log | while IFS= read -r l; do echo "::error::$l"; done' ERR
 cd "$(dirname "$0")/.."   # raiz do projeto Godot (godot/)
 echo "== assets reais (Poly Haven CC0 4K) =="
 python3 tools/download_assets.py --min-gb 1.0
@@ -37,7 +39,7 @@ echo "== xcodebuild iphoneos sem assinatura =="
 xcodebuild -project "$XCODEPROJ" -scheme "$SCHEME" -configuration Release \
   -sdk iphoneos -destination 'generic/platform=iOS' \
   -derivedDataPath ../build-ios/derived build \
-  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM=
 APP="$(find ../build-ios/derived -name '*.app' -path '*Release-iphoneos*' | head -1)"
 test -n "$APP"
 echo "app: $APP"

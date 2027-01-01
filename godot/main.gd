@@ -64,8 +64,10 @@ func _tex(slug: String, mapa: String) -> Texture2D:
 	var key := slug + "/" + mapa
 	if tex_cache.has(key):
 		return tex_cache[key]
-	var path := "res://assets/texturas-4k/%s/%s_%s_4k.jpg" % [slug, slug, mapa]
-	var img := Image.load_from_file(path)
+	var path := "res://assets/texturas-4k/%s/%s_%s_4k.pbr" % [slug, slug, mapa]
+	var img := Image.new()
+	if img.load_jpg_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
+		return null
 	if img == null:
 		return null
 	img.resize(1024, 1024, Image.INTERPOLATE_BILINEAR)
