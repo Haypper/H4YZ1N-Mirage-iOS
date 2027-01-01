@@ -1,27 +1,24 @@
-name: Build iOS IPA
+name: Build H4 Miragem iOS IPA
 on:
+  push:
+    paths: ['iOS/**', 'index.html', '.github/workflows/build-ios.yml']
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode_15.4.app || sudo xcode-select -s /Applications/Xcode.app
-      - name: Build unsigned
-        run: |
-          xcodebuild -project Mirage.xcodeproj -scheme Mirage -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
-      - name: Package IPA
-        run: |
-          APP=$(find build/Build/Products/Release-iphoneos -name "*.app" -maxdepth 1 | head -1)
-          echo "APP=$APP"
-          ls -la "$APP"
-          mkdir -p Payload
-          cp -R "$APP" Payload/
-          zip -r Mirage.ipa Payload
-          ls -lh Mirage.ipa
-      - name: Upload IPA
-        uses: actions/upload-artifact@v4
+      - name: Compilar IPA sem assinatura
+        run: bash iOS/build.sh
+      - uses: actions/upload-artifact@v4
         with:
-          name: Mirage-IPA
-          path: Mirage.ipa
+          name: H4Miragem-iOS-IPA
+          path: iOS/H4Miragem-iOS-unsigned.ipa
+      - name: Publicar IPA na Release ios-ipa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ios-ipa >/dev/null 2>&1 || gh release create ios-ipa --title "H4 Miragem iOS IPA" --notes "IPA sem assinatura, assinar no ESign. Tile RPG original refeito por H4YZ1N, nao e o Mirage Realms."
+          gh release upload ios-ipa iOS/H4Miragem-iOS-unsigned.ipa --clobber
