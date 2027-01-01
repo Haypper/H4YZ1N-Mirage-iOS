@@ -44,5 +44,5 @@ for(let i=0;i<20;i++)spawn('ghost',8+rnd()*100,135+rnd()*48);
 enemies=enemies.filter(e=>Math.hypot(e.x-P.x,e.y-P.y)>10*T&&!blocked(e.x,e.y));
 if(!P.boss)spawn('dragon',232,42);
 let shots=[],parts=[],started=false,keys={},padPrev={},last=0,time=0,shake=0;
-let inside=null,insideGrace=0,outsidePos=null,faceX=0,faceY=1,camYaw=0,camDist=23,moving=false;
+let inside=null,insideGrace=0,outsidePos=null,faceX=0,faceY=1,camYaw=0,camDist=19,moving=false;
 const $=id=>document.getElementById(id);let logs=[];

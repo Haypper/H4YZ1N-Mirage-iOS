@@ -5,21 +5,34 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;background:#07040f;color:#fff;font-family:system-ui,Arial,sans-serif;overflow:hidden}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 20%,#2a1450,#07040f 65%)}
 #game{position:relative;width:min(100vw,177.78vh);height:min(56.25vw,100vh);background:#000;box-shadow:0 0 60px #7b2cff55;overflow:hidden}
-#game canvas.webgl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#game canvas.webgl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;filter:saturate(1.18) contrast(1.06)}
+#vignette{position:absolute;inset:0;pointer-events:none;z-index:2;background:radial-gradient(ellipse at center,transparent 58%,rgba(5,2,18,.42) 100%)}
 .hud{position:absolute;pointer-events:none;text-shadow:0 2px 3px #000;z-index:3}
-#bars{top:12px;left:14px;width:280px}.bar{height:16px;background:#000a;border:2px solid #fff8;border-radius:8px;margin:4px 0;overflow:hidden}.fill{height:100%;transition:width .15s}
-#hp{background:linear-gradient(90deg,#e11,#f66)}#mp{background:linear-gradient(90deg,#1464ff,#5cf)}#xp{background:linear-gradient(90deg,#a60,#fc3);height:8px}
-#info{top:12px;right:14px;text-align:right;font-weight:800}#area{top:12px;left:50%;transform:translateX(-50%);background:#0009;border:1px solid #ffc94d88;border-radius:999px;padding:7px 16px;font-weight:900;letter-spacing:.5px;white-space:nowrap}#quest{top:76px;right:14px;background:#0009;border:1px solid #fc36;border-radius:12px;padding:8px 10px;max-width:290px;font-size:13px}
-#log{left:14px;bottom:12px;width:360px;max-width:45%;font-size:13px;background:#0007;border-radius:10px;padding:7px 9px}
-#mini{position:absolute;top:150px;right:14px;width:132px;height:96px;border:1px solid #ffc94d88;border-radius:8px;background:#000c;z-index:3;pointer-events:none}
-#title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(#120a24cc,#000d);text-align:center;padding:20px;z-index:5}
-#title h1{font-size:clamp(34px,7vw,72px);margin:0;color:#ffc94d;text-shadow:0 4px #7b2cff,0 8px 24px #000}
-#title p{color:#ddd;max-width:640px}button{pointer-events:auto;border:0;border-radius:14px;padding:13px 20px;font-weight:900;background:linear-gradient(#ffc94d,#f08c00);color:#201000;cursor:pointer}
-button:active{transform:scale(.96)}#panel{position:absolute;inset:auto 50% 70px auto;transform:translateX(50%);width:min(520px,92%);background:#140b2bee;border:2px solid #ffc94d;border-radius:18px;padding:16px;display:none;z-index:6}
-#panel button{margin:5px;padding:10px 13px}.touch{position:absolute;bottom:18px;display:none;z-index:4;pointer-events:none}
-#dpad{left:16px;width:150px;height:150px}.touch button{position:absolute;width:50px;height:50px;padding:0;border-radius:50%;background:#fff3;color:#fff;border:1px solid #fff8;font-size:20px}
-#acts{right:16px;width:170px;height:150px}#acts button{width:62px;height:62px}
-@media(pointer:coarse){.touch{display:block}#log{display:none}#bars{width:210px}#mini{width:104px;height:76px;top:158px}}
+#bars{top:8px;left:12px;width:186px;background:rgba(10,5,28,.55);border:1px solid #ffc94d55;border-radius:12px;padding:6px 9px}
+#bars b{font-size:13px}.bar{height:10px;background:#000a;border:1px solid #fff8;border-radius:6px;margin:3px 0;overflow:hidden}.fill{height:100%;transition:width .15s}
+#hp{background:linear-gradient(90deg,#e11,#f66)}#mp{background:linear-gradient(90deg,#1464ff,#5cf)}#xp{background:linear-gradient(90deg,#a60,#fc3)}
+#info{top:10px;right:118px;width:118px;text-align:right;font-weight:800;font-size:13px;line-height:1.5}
+#info small{display:none}
+#area{top:8px;left:50%;transform:translateX(-50%);max-width:34%;overflow:hidden;text-overflow:ellipsis;background:#0009;border:1px solid #ffc94d88;border-radius:999px;padding:5px 14px;font-weight:900;font-size:14px;letter-spacing:.4px;white-space:nowrap}
+#quest{top:106px;left:12px;width:246px;background:rgba(10,5,28,.62);border:1px solid #fc36;border-radius:10px;padding:6px 9px;font-size:11.5px;line-height:1.35}
+#log{left:12px;bottom:34px;width:330px;max-width:40%;font-size:12.5px;background:#0007;border-radius:10px;padding:7px 9px}
+#mini{position:absolute;top:8px;right:12px;width:96px;height:68px;border:1.5px solid #ffc94d99;border-radius:10px;background:#000c;z-index:3;pointer-events:none}
+#title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(#120a24cc,#000d);text-align:center;padding:14px;z-index:10;overflow:auto}
+#title h1{font-size:clamp(28px,6vw,58px);margin:0;color:#ffc94d;text-shadow:0 4px #7b2cff,0 8px 24px #000}
+#title p{color:#ddd;max-width:640px;margin:8px 0;font-size:14px}button{pointer-events:auto;border:0;border-radius:14px;padding:13px 20px;font-weight:900;background:linear-gradient(#ffc94d,#f08c00);color:#201000;cursor:pointer}
+button:active{transform:scale(.96)}
+#panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(560px,94%);max-height:88%;overflow:auto;background:#140b2bf2;border:2px solid #ffc94d;border-radius:18px;padding:14px 16px;display:none;z-index:30;box-shadow:0 0 0 9999px rgba(3,0,12,.5),0 18px 50px #000}
+#panel h2{margin:2px 0 8px;font-size:20px}#panel h3{margin:12px 0 6px}#panel p{margin:6px 0}
+#panel button{margin:4px;padding:9px 12px;font-size:13.5px}
+.touch{position:absolute;bottom:10px;display:none;z-index:4;pointer-events:none}
+#dpad{left:10px;width:132px;height:132px}.touch button{position:absolute;width:44px;height:44px;padding:0;border-radius:50%;background:rgba(20,11,43,.45);color:#fff;border:1px solid #fff9;font-size:17px;backdrop-filter:blur(2px)}
+#acts{right:10px;width:150px;height:132px}#acts button{width:56px;height:56px;font-size:21px}
+#quickMenu{position:absolute;bottom:72px;left:50%;transform:translateX(-50%);z-index:8;display:flex;gap:6px}
+#quickMenu button{position:static!important;padding:7px 12px;border-radius:999px;background:rgba(20,11,43,.88);color:#ffd76a;border:1px solid #ffd76a88;font:700 12.5px system-ui;white-space:nowrap}
+body:not(.playing) .hud,body:not(.playing) #mini,body:not(.playing) #mmoBar,body:not(.playing) #skillBar,body:not(.playing) #quickMenu,body:not(.playing) .touch,body:not(.playing) #eventBar,body:not(.playing) #fpsHud,body:not(.playing) #targetFrame,body:not(.playing) #chipStatus,body:not(.playing) #coords{display:none!important}
+@media(pointer:coarse){.touch{display:block}#log{display:none}}
+@media(max-width:760px){#quickMenu{gap:5px}#quickMenu button{font-size:11.5px;padding:6px 9px}#bars{width:152px}#quest{width:196px;font-size:10.5px}#mini{width:82px;height:58px}#info{right:102px;width:96px;font-size:11.5px}#area{font-size:12px;max-width:32%}}
+@media(max-height:430px){#title h1{font-size:30px}#title p{font-size:12.5px;margin:5px 0}#title button{padding:10px 18px}}
 </style></head><body><div id="wrap"><div id="game">
 <div class="hud" id="bars"><b id="name">H4 · Nv 1</b><div class="bar"><div class="fill" id="hp"></div></div><div class="bar"><div class="fill" id="mp"></div></div><div class="bar" style="height:10px"><div class="fill" id="xp"></div></div></div>
 <div class="hud" id="info">🪙 <span id="gold">0</span> · 🧪 <span id="pot">3</span> · AF <span id="af">16x</span><br><small>X atacar · C magia · E falar/entrar · Q poção · arrastar gira câmera</small></div>
@@ -110,7 +123,7 @@ for(let i=0;i<20;i++)spawn('ghost',8+rnd()*100,135+rnd()*48);
 enemies=enemies.filter(e=>Math.hypot(e.x-P.x,e.y-P.y)>10*T&&!blocked(e.x,e.y));
 if(!P.boss)spawn('dragon',232,42);
 let shots=[],parts=[],started=false,keys={},padPrev={},last=0,time=0,shake=0;
-let inside=null,insideGrace=0,outsidePos=null,faceX=0,faceY=1,camYaw=0,camDist=23,moving=false;
+let inside=null,insideGrace=0,outsidePos=null,faceX=0,faceY=1,camYaw=0,camDist=19,moving=false;
 const $=id=>document.getElementById(id);let logs=[];
 
 </script>
@@ -210,18 +223,18 @@ function update(dt){time+=dt;insideGrace=Math.max(0,insideGrace-dt);P.cd=Math.ma
 /* module: src/engine/engine3d.js */
 // ================= 3D (Three.js embutido, offline) =================
 const gameEl=document.getElementById('game');
-const renderer=new THREE.WebGLRenderer({antialias:true});
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.domElement.className='webgl';renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
 gameEl.insertBefore(renderer.domElement,gameEl.firstChild);
 const MAXAF=renderer.capabilities.getMaxAnisotropy();
 $('af').textContent=Math.min(16,MAXAF)+'x';
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x87b5e0);scene.fog=new THREE.Fog(0x87b5e0,55,150);
-const camera=new THREE.PerspectiveCamera(52,16/9,.1,500);
-const hemi=new THREE.HemisphereLight(0xcfe4ff,0x3a5a2e,.85);scene.add(hemi);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x7fb0e6);scene.fog=new THREE.Fog(0x7fb0e6,68,185);
+const camera=new THREE.PerspectiveCamera(55,16/9,.1,500);
+const hemi=new THREE.HemisphereLight(0xd8ecff,0x2e5226,.95);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff2d0,1.15);sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-42;sun.shadow.camera.right=42;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.camera.far=180;sun.shadow.bias=-.0006;
+sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-34;sun.shadow.camera.right=34;sun.shadow.camera.top=34;sun.shadow.camera.bottom=-34;sun.shadow.camera.far=180;sun.shadow.bias=-.0006;
 scene.add(sun);scene.add(sun.target);
 const exteriorGroup=new THREE.Group();scene.add(exteriorGroup);
 const interiorGroup=new THREE.Group();interiorGroup.visible=false;scene.add(interiorGroup);
@@ -249,7 +262,7 @@ function spriteMat(name){const i=SPR_ORDER.indexOf(name);
  t.offset.set((i%7)/7,1-(((i/7)|0)+1)/3);t.needsUpdate=true;
  return new THREE.SpriteMaterial({map:t,transparent:true});}
 function applySprite(group,name,scale){if(!atlasTex||group.userData.sprite)return;
- group.traverse(o=>{if(o.isMesh)o.visible=false;});
+ group.traverse(o=>{if(o.isMesh&&!o.userData.blob)o.visible=false;});
  const sp=new THREE.Sprite(spriteMat(name));sp.center.set(.5,0);
  sp.scale.set(scale,scale,1);sp.position.y=0;group.add(sp);group.userData.sprite=sp;}
 const NPC_SPR={quest:'ancia',shop:'ferreiro',heal:'curandeira',guard:'guarda'};
@@ -264,14 +277,19 @@ function applyAllSprites(){applySprite(playerMesh,'heroi',2.5);
   t.insertBefore(d,t.children[1]);t.appendChild(p);}}
 function scheduleGround(){clearTimeout(groundRedrawT);groundRedrawT=setTimeout(redrawGround,250);}
 const TILE_TEX={0:'grama',1:'grama',2:'pedra',3:'calcada',4:'deserto',5:'pedra',6:'grama',7:'estrada',8:'casa',9:'madeira',10:'neve',11:'deserto',12:'pantano',13:'calcada',14:'madeira',15:'pedra',16:'neve',17:'deserto',18:'templo',19:'pedra'};
+const GT=12; // px por tile no chao (era 6: borrado)
 function redrawGround(){if(!window.__groundTex)return;const c=window.__groundTex.image,g=c.getContext('2d');
  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const t=tiles[y][x],img=texImgs[TILE_TEX[t]];
-  if(img)g.drawImage(img,(x%4)*64,(y%4)*64,64,64,x*6,y*6,6,6);
-  else{g.fillStyle=tileCols[t];g.fillRect(x*6,y*6,6,6);}
-  g.fillStyle=tileCols[t]+'2e';g.fillRect(x*6,y*6,6,6);}
+  if(img)g.drawImage(img,(x%4)*64,(y%4)*64,64,64,x*GT,y*GT,GT,GT);
+  else{g.fillStyle=tileCols[t];g.fillRect(x*GT,y*GT,GT,GT);}
+  g.globalAlpha=.16;g.fillStyle=tileCols[t];g.fillRect(x*GT,y*GT,GT,GT);g.globalAlpha=1;
+  const h=((x*73856093)^(y*19349663))>>>0; // variacao deterministica por tile
+  if(h%3===0){g.fillStyle='rgba(0,0,0,.10)';g.fillRect(x*GT+(h%8),y*GT+((h>>3)%8),3,3);}
+  if(h%5===0){g.fillStyle='rgba(255,255,255,.08)';g.fillRect(x*GT+((h>>5)%9),y*GT+((h>>7)%9),2,2);}
+  if(t===13||t===18||t===7){g.strokeStyle='rgba(60,45,25,.35)';g.strokeRect(x*GT+.5,y*GT+.5,GT-1,GT-1);}}
  window.__groundTex.needsUpdate=true;}
 const tileCols=['#2f7d32','#256b2a','#555555','#1769aa','#d9bd7a','#777777','#2f7d32','#b99a68','#6b4a2f','#3a2415','#e8f4ff','#e3c878','#3d6b35','#9a958c','#8a5a2e','#6b7280','#1d4d33','#3f7d2e','#c9a227','#c2410c'];
-const groundTex=canvasTex(MW*6,MH*6,(g)=>{for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){g.fillStyle=tileCols[tiles[y][x]];g.fillRect(x*6,y*6,6,6);}});
+const groundTex=canvasTex(MW*12,MH*12,(g)=>{for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){g.fillStyle=tileCols[tiles[y][x]];g.fillRect(x*12,y*12,12,12);}});
 window.__groundTex=groundTex;Object.keys(TEX_URI).forEach(n=>cc0Tex(n));
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(MW,MH),new THREE.MeshStandardMaterial({map:groundTex,roughness:.95}));
 ground.rotation.x=-Math.PI/2;ground.position.set(MW/2,0,MH/2);ground.receiveShadow=true;exteriorGroup.add(ground);
@@ -296,30 +314,42 @@ for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const t=tiles[y][x],px=x+.5,pz=y+.5;
  else if(t===15)pos.mount.push({x:px,y:0,z:pz,r:rnd()*6.28,s:1.1+rnd()*1.3,sy:2.2+rnd()*2.4});
  else if(t===2||t===5)pos.rock.push({x:px,y:.3,z:pz,r:rnd()*6.28,s:.6+rnd()*.8});
  else if(t===6)pos.flower.push({x:px,y:.22,z:pz,s:.8+rnd()*.5});}
-instanced(new THREE.CylinderGeometry(.14,.2,1.1,7),mat(0x5a3a1e),pos.tree.map(p=>({...p,y:.55})));
-instanced(new THREE.SphereGeometry(1.05,10,8),mat(0x1d7a3a),pos.tree.map(p=>({...p,y:1.9})));
+const flat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.95,flatShading:true});
+instanced(new THREE.CylinderGeometry(.13,.22,1.3,7),mat(0x5a3a1e),pos.tree.map(p=>({...p,y:.65})));
+instanced(new THREE.IcosahedronGeometry(1.12,1),flat(0x1e7d38),pos.tree.map(p=>({...p,y:2.05})));
+instanced(new THREE.IcosahedronGeometry(.78,1),flat(0x2e9e4f),pos.tree.map(p=>({...p,x:p.x+.42,y:2.62,z:p.z+.2})));
+instanced(new THREE.IcosahedronGeometry(.62,1),flat(0x17632e),pos.tree.map(p=>({...p,x:p.x-.48,y:1.72,z:p.z-.25})));
 instanced(new THREE.CylinderGeometry(.12,.18,.9,7),mat(0x4a2f18),pos.pine.map(p=>({...p,y:.45})));
-instanced(new THREE.ConeGeometry(1,2.9,9),mat(0x14532d),pos.pine.map(p=>({...p,y:2.2})));
+instanced(new THREE.ConeGeometry(1.05,2.1,8),flat(0x14532d),pos.pine.map(p=>({...p,y:1.75})));
+instanced(new THREE.ConeGeometry(.72,1.7,8),flat(0x1b6b3a),pos.pine.map(p=>({...p,y:2.85})));
 instanced(new THREE.CylinderGeometry(.3,.36,1.7,8),mat(0x3f7d2e),pos.cactus.map(p=>({...p,y:.85})));
 instanced(new THREE.ConeGeometry(1.7,3.4,7),mat(0x6b7280,.95),pos.mount.map(p=>({...p,y:1.7*p.sy})));
 instanced(new THREE.DodecahedronGeometry(.65),mat(0x888888,.95),pos.rock);
 instanced(new THREE.SphereGeometry(.16,7,6),new THREE.MeshStandardMaterial({color:0xffd94d,emissive:0x664d00}),pos.flower,false);
+const tufts=[];for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const tt=tiles[y][x];
+ if((tt===0||tt===6||tt===12)&&rnd()<.30)tufts.push({x:x+.2+rnd()*.6,y:.22,z:y+.2+rnd()*.6,r:rnd()*6.28,s:.7+rnd()*.8});}
+instanced(new THREE.ConeGeometry(.2,.46,5),flat(0x2f9e44),tufts,false);
 // casas 3D: paredes, telhado, porta, janelas acesas, chaminé
 const winMat=new THREE.MeshStandardMaterial({color:0xffd94d,emissive:0xffb52e,emissiveIntensity:.9});
 const wallTex=cc0Tex('casa',3,1);const roofTex=cc0Tex('telhado',4,2);const woodTex=cc0Tex('madeira',2,1);const stoneTex=cc0Tex('pedra',2,2);
 houses.forEach(h=>{const g=new THREE.Group();const cx=h.x+h.w/2,cz=h.y+h.h/2;
  const walls=new THREE.Mesh(new THREE.BoxGeometry(h.w,2.6,h.h),new THREE.MeshStandardMaterial({map:wallTex,roughness:.9}));
  walls.position.set(cx,1.3,cz);walls.castShadow=walls.receiveShadow=true;g.add(walls);
- const roof=new THREE.Mesh(new THREE.ConeGeometry(1,2,4),new THREE.MeshStandardMaterial({map:roofTex,color:new THREE.Color(h.c).lerp(new THREE.Color(0xffffff),.45),roughness:.85}));
- roof.scale.set(h.w*.78,1,h.h*.78);roof.rotation.y=Math.PI/4;roof.position.set(cx,3.6,cz);roof.castShadow=true;g.add(roof);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(1,2,4),new THREE.MeshStandardMaterial({map:roofTex,color:new THREE.Color(h.c).lerp(new THREE.Color(0xffffff),.22),roughness:.85}));
+ roof.scale.set(h.w*.74,.88,h.h*.74);roof.rotation.y=Math.PI/4;roof.position.set(cx,3.48,cz);roof.castShadow=true;g.add(roof);
  box(g,.55,1.1,.55,0x8a8a8a,cx+h.w/4,4,cz-h.h/5); // chaminé
  box(g,1,1.9,.14,0x4a2c14,h.doorX+.5,.95,h.y+h.h+.03); // porta sul
  sph(g,.07,0xffc94d,h.doorX+.85,1,h.y+h.h+.14);
- [-.28,.28].forEach(off=>{const w=new THREE.Mesh(new THREE.PlaneGeometry(.85,.85),winMat);
+ [-.28,.28].forEach(off=>{box(g,1.02,1.02,.07,0x5a3a1e,cx+off*h.w,1.6,h.y+h.h+.03);
+   const w=new THREE.Mesh(new THREE.PlaneGeometry(.85,.85),winMat);
    w.position.set(cx+off*h.w,1.6,h.y+h.h+.06);g.add(w);
    const w2=w.clone();w2.rotation.y=Math.PI/2;w2.position.set(h.x+h.w+.06,1.6,cz+off*h.h);g.add(w2);
    const w3=w.clone();w3.rotation.y=-Math.PI/2;w3.position.set(h.x-.06,1.6,cz+off*h.h);g.add(w3);});
- box(g,h.w+.4,.24,h.h+.4,0x6b4a2f,cx,.12,cz); // base
+ box(g,h.w+.4,.3,h.h+.4,new THREE.MeshStandardMaterial({map:stoneTex,roughness:.95}),cx,.15,cz); // base de pedra
+ [[h.x+.12,h.y+.12],[h.x+h.w-.12,h.y+.12],[h.x+.12,h.y+h.h-.12],[h.x+h.w-.12,h.y+h.h-.12]]
+  .forEach(([px,pz])=>box(g,.24,2.6,.24,0x5a3a1e,px,1.3,pz)); // vigas de canto
+ box(g,h.w+.16,.22,.16,0x5a3a1e,cx,2.52,h.y+h.h+.02); // viga frontal
+ box(g,1.24,2.06,.1,0x5a3a1e,h.doorX+.5,1.03,h.y+h.h+.01); // moldura da porta
  exteriorGroup.add(g);});
 // templo/praça: pilares dourados + fonte
 for(let i=0;i<8;i++){const a=i/8*Math.PI*2;cyl(exteriorGroup,.32,.4,4.4,0xd8c9a0,130+Math.cos(a)*9,2.2,95+Math.sin(a)*8,10);
@@ -331,12 +361,15 @@ cyl(exteriorGroup,.22,.32,1.8,0x9a958c,130,1.4,95,10);
 for(let x=100;x<=164;x+=16)for(let y=70;y<=126;y+=14){cyl(exteriorGroup,.07,.09,2.6,0x333340,x,1.3,y,6);
  sph(exteriorGroup,.24,new THREE.MeshStandardMaterial({color:0xffe9a0,emissive:0xffc94d,emissiveIntensity:1.6}),x,2.75,y);}
 // placas das regiões
-function label(text,scale,color){const t=canvasTex(512,80,(g)=>{g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,8,512,64);
+function label(text,scale,color,through){const t=canvasTex(512,80,(g)=>{g.fillStyle='rgba(0,0,0,.55)';g.fillRect(0,8,512,64);
   g.font='bold 40px sans-serif';g.textAlign='center';g.fillStyle=color||'#ffc94d';g.fillText(text,256,54);});
- const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:false}));s.scale.set(scale,scale/6.4,1);return s;}
-landmarks.forEach(l=>{const s=label(l.n,11);s.position.set(l.x,7.5,l.y);exteriorGroup.add(s);});
+ const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true,depthTest:through===false}));s.scale.set(scale,scale/6.4,1);return s;}
+landmarks.forEach(l=>{const s=label(l.n,7.5,null,false);s.position.set(l.x,6.4,l.y);exteriorGroup.add(s);});
 // personagens 3D
-function makeChar(color,hat){const g=new THREE.Group();
+function blobShadow(g,r){const m=new THREE.Mesh(new THREE.CircleGeometry(r||.62,18),
+  new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.32,depthWrite:false}));
+ m.rotation.x=-Math.PI/2;m.position.y=.03;m.userData.blob=true;g.add(m);return m;}
+function makeChar(color,hat){const g=new THREE.Group();blobShadow(g,.66);
  const legL=box(g,.26,.62,.3,0x3a3a55,-.17,.31,0),legR=box(g,.26,.62,.3,0x3a3a55,.17,.31,0);
  box(g,.78,.85,.46,color,0,1.05,0); // tronco
  const armL=box(g,.22,.72,.26,color,-.52,1.08,0),armR=box(g,.22,.72,.26,color,.52,1.08,0);
@@ -374,6 +407,7 @@ function makeEnemyMesh(e){const k=kinds[e.kind];let g;
    if(e.kind==='skeleton'){sph(g,.13,0x111111,-.13,1.86,.3);sph(g,.13,0x111111,.13,1.86,.3);}
    if(e.kind==='orc'){sph(g,.1,0xffffff,-.16,1.62,.34);sph(g,.1,0xffffff,.16,1.62,.34);box(g,.9,.3,.55,0x5a3a1e,0,1.42,0);}
    if(e.kind==='ghost')g.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.78;}});}
+ blobShadow(g,e.kind==='dragon'?2.4:.68);
  // barra de HP (sprite)
  const bg=new THREE.Sprite(new THREE.SpriteMaterial({color:0x000000,transparent:true,opacity:.6,depthTest:false}));
  bg.scale.set(1.5,.2,1);bg.position.y=e.kind==='dragon'?5.4:2.75;g.add(bg);
@@ -535,7 +569,7 @@ function render(){const px=inside?IO.x+P.x/T:P.x/T,pz=inside?IO.z+P.y/T:P.y/T;
  // câmera segue (interior: mais perto e alto)
  const dist=inside?Math.min(camDist,15):camDist;
  const shx=shake?(Math.random()-.5)*shake*.04:0;shake=Math.max(0,shake-.6);
- camera.position.set(px+Math.sin(camYaw)*dist*.72+shx,dist*.78,pz+Math.cos(camYaw)*dist*.72);
+ camera.position.set(px+Math.sin(camYaw)*dist*.78+shx,dist*.66,pz+Math.cos(camYaw)*dist*.78);
  camera.lookAt(px,1.2,pz);
  sun.castShadow=!inside;sun.position.set(px-38,52,pz-26);sun.target.position.set(px,0,pz);
  renderer.render(scene,camera);drawMini();}
@@ -609,16 +643,16 @@ function ach(id,n){if(M.ach[id])return;M.ach[id]=Date.now();log('🏆 Conquista:
 function qprog(id,n){const q=M.quests[id];if(q&&!q.done){q.prog=Math.min(q.goal,(q.prog||0)+(n||1));if(q.prog>=q.goal)log('📜 Missão pronta pra entregar: '+q.n);}}
 /* ---------- UI ---------- */
 const css=document.createElement('style');css.textContent=
-'#mmoBar{position:absolute;top:52px;left:14px;z-index:7;display:flex;gap:6px;flex-wrap:wrap;max-width:62%}'+
-'#mmoBar button{padding:8px 10px;font-size:13px;border-radius:10px;background:#140b2bd9;color:#ffc94d;border:1px solid #ffc94d88}'+
-'#skillBar{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:7;display:flex;gap:8px}'+
-'#skillBar button{width:58px;height:58px;border-radius:14px;font-size:11px;padding:4px;background:#140b2bd9;color:#fff;border:2px solid #7b2cff}'+
-'#targetFrame{position:absolute;top:52px;right:14px;z-index:7;background:#000b;border:1px solid #f66;border-radius:10px;padding:7px 10px;display:none;font-size:13px}'+
-'#coords{position:absolute;bottom:14px;left:14px;z-index:6;background:#0008;border-radius:8px;padding:5px 8px;font-size:12px}'+
+'#mmoBar{position:absolute;top:64px;left:12px;z-index:7;display:flex;gap:5px;flex-wrap:nowrap}'+
+'#mmoBar button{width:36px;height:36px;padding:0;font-size:16px;border-radius:10px;background:#140b2bd9;color:#ffc94d;border:1px solid #ffc94d88}'+
+'#skillBar{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:7;display:flex;gap:7px}'+
+'#skillBar button{width:54px;height:54px;border-radius:14px;font-size:11px;padding:4px;background:#140b2bd9;color:#fff;border:2px solid #7b2cff}'+
+'#targetFrame{position:absolute;top:84px;right:12px;width:152px;z-index:7;background:#000b;border:1px solid #f66;border-radius:10px;padding:7px 10px;display:none;font-size:13px}'+
+'#coords{position:absolute;bottom:8px;left:12px;z-index:6;background:#0008;border-radius:8px;padding:5px 8px;font-size:12px}'+
 '.invGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;max-height:46vh;overflow:auto}'+
 '.invItem{background:#ffffff14;border:1px solid #ffc94d55;border-radius:12px;padding:8px;font-size:12px}'+
 '#panel{max-height:82vh;overflow:auto}input,select{background:#000;color:#fff;border:1px solid #ffc94d;border-radius:8px;padding:9px;margin:4px}'+
-'@media(pointer:coarse){#mmoBar{top:96px;max-width:96%}#skillBar{bottom:178px}#coords{display:none}}';
+'@media(pointer:coarse){#coords{display:none}}';
 document.head.appendChild(css);
 const game=document.getElementById('game');
 const bar=document.createElement('div');bar.id='mmoBar';
@@ -876,7 +910,7 @@ window.__mmo={M,CLASSES,ITEMS,skill:window.mmoSkill,inv:window.mmoInv,target:win
 </script>
 <script>
 /* module: src/systems/events.js */
-// H4 Miragem v7.1 — eventos mundiais, recompensa diaria, FPS
+// H4 Miragem v7.2 — eventos mundiais, recompensa diaria, FPS
 (function(){
 const EVENTS=[
  {nome:'🐉 Dragão da Miragem desperta no Vulcão!',bonus:'XP +50% na caça'},
@@ -885,7 +919,7 @@ const EVENTS=[
  {nome:'❄️ Nevasca nas Terras de Neve',bonus:'Lobos mais fortes, mais XP'},
  {nome:'🏜️ Caravana no Deserto Dourado',bonus:'Preços do mercado -20%'}];
 let idx=Math.floor(Date.now()/3600000)%EVENTS.length;
-const bar=document.createElement('div');
+const bar=document.createElement('div');bar.id='eventBar';
 bar.style.cssText='position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:8;padding:6px 14px;border-radius:999px;background:#140b2bd9;color:#ffd76a;border:1px solid #ffd76a88;font:600 13px system-ui;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis';
 function show(){bar.textContent=EVENTS[idx].nome+' · '+EVENTS[idx].bonus;}
 show();document.getElementById('game').appendChild(bar);
@@ -895,18 +929,18 @@ try{const hoje=new Date().toDateString(),ult=localStorage.getItem('h4daily');
  if(ult!==hoje){localStorage.setItem('h4daily',hoje);
   setTimeout(()=>{if(typeof P!=='undefined'){P.gold+=100;P.pot+=2;if(window.log)log('🎁 Recompensa diária: +100 ouro, +2 poções');}},3000);}}catch(e){}
 // FPS
-const fps=document.createElement('div');
+const fps=document.createElement('div');fps.id='fpsHud';
 fps.style.cssText='position:absolute;bottom:8px;right:12px;z-index:8;color:#7df9ff;font:600 12px system-ui;text-shadow:0 1px 3px #000';
 document.getElementById('game').appendChild(fps);
 let frames=0,last=performance.now();
-(function loop(t){frames++;if(t-last>=1000){fps.textContent=Math.round(frames*1000/(t-last))+' FPS · v7.1';frames=0;last=t;}requestAnimationFrame(loop);})(performance.now());
+(function loop(t){frames++;if(t-last>=1000){fps.textContent=Math.round(frames*1000/(t-last))+' FPS · v7.2';frames=0;last=t;}requestAnimationFrame(loop);})(performance.now());
 window.__h4events={atual:()=>EVENTS[idx]};
 })();
 
 </script>
 <script>
 /* module: src/systems/crafting.js */
-// H4 Miragem v7.1 — forja/crafting + coleta de materiais (sistema real, salvo em P.mats)
+// H4 Miragem v7.2 — forja/crafting + coleta de materiais (sistema real, salvo em P.mats)
 (function(){
 function mats(){if(typeof P==='undefined')return null;if(!P.mats)P.mats={ferro:0,madeira:0,cristal:0};return P.mats;}
 const RECIPES=[
@@ -936,9 +970,9 @@ window.h4Forja=function(){
   const custo=Object.entries(r.custo).map(([k,v])=>v+' '+k).join(' + ')+' + '+r.ouro+' ouro';
   return `<button onclick="h4Craft('${r.id}')">${r.nome} — ${r.desc}<br><small>${custo}</small></button>`;
  }).join('');
- panel(`<h2>⚒️ Forja da Miragem · v7.1</h2><p>⛏️ Ferro: ${m.ferro} · 🪵 Madeira: ${m.madeira} · 🔮 Cristal: ${m.cristal}<br>🪙 Ouro: ${typeof P!=='undefined'?P.gold:0}</p><button onclick="h4Coletar()">⛏️ Coletar materiais (20s)</button>${linhas}`);
+ panel(`<h2>⚒️ Forja da Miragem · v7.2</h2><p>⛏️ Ferro: ${m.ferro} · 🪵 Madeira: ${m.madeira} · 🔮 Cristal: ${m.cristal}<br>🪙 Ouro: ${typeof P!=='undefined'?P.gold:0}</p><button onclick="h4Coletar()">⛏️ Coletar materiais (20s)</button>${linhas}`);
 };
-const btn=document.createElement('button');
+const btn=document.createElement('button');btn.id='btnForja';
 btn.textContent='⚒️ Forja';
 btn.style.cssText='position:absolute;bottom:44px;right:12px;z-index:8;padding:8px 12px;border-radius:999px;background:#140b2bd9;color:#ffd76a;border:1px solid #ffd76a88;font:600 13px system-ui';
 btn.onclick=()=>window.h4Forja();
@@ -949,7 +983,7 @@ window.__h4craft={recipes:RECIPES.map(r=>r.id)};
 </script>
 <script>
 /* module: src/systems/expansao-v6.js */
-// H4 Miragem v7.1 — expansao v6: profissoes, torre de ondas, pet/montaria,
+// H4 Miragem v7.2 — expansao v6: profissoes, torre de ondas, pet/montaria,
 // leilao NPC (rotulado), faccoes/contratos, casa propria, titulos, chefe mundial.
 // Sistemas reais offline, salvos em P.v6 (save existente preservado).
 (function(){
@@ -966,7 +1000,7 @@ const S=st();if(!S)return;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function done(msg){if(msg)log(msg);if(window.hud)hud();if(window.save)save();chip();}
 /* ---------- chip de status (pet/titulo) ---------- */
-const chipEl=document.createElement('div');
+const chipEl=document.createElement('div');chipEl.id='chipStatus';
 chipEl.style.cssText='position:absolute;top:52px;right:12px;z-index:8;padding:5px 10px;border-radius:999px;background:#140b2bd9;color:#ffd76a;border:1px solid #ffd76a88;font:600 12px system-ui;display:none';
 document.getElementById('game').appendChild(chipEl);
 function chip(){const p=S.pet?PETS[S.pet]:null;
@@ -1153,13 +1187,13 @@ window.h4Reino=function(sec){
   body='<h3>👑 Títulos</h3>'+(t.length?t.map(x=>`<p>👑 ${esc(x)} ${S.titulo===x?'(equipado)':`<button onclick="h4Titulo('${esc(x)}')">Equipar</button>`}</p>`).join('')
    :'<p>Nenhum título ainda: sobe de nível, vence ondas da Torre, upa profissão…</p>');}
  else body='<p>Escolhe um sistema acima. Tudo salvo no aparelho.</p>';
- panel(`<h2>🏰 Reino da Miragem · v7.1 (~100% offline)</h2><p>${nav}</p>${body}`);};
-const btn=document.createElement('button');
+ panel(`<h2>🏰 Reino da Miragem · v7.2 (~100% offline)</h2><p>${nav}</p>${body}`);};
+const btn=document.createElement('button');btn.id='btnReino';
 btn.textContent='🏰 Reino';
 btn.style.cssText='position:absolute;bottom:88px;right:12px;z-index:8;padding:8px 12px;border-radius:999px;background:#140b2bd9;color:#ffd76a;border:1px solid #ffd76a88;font:600 13px system-ui';
 btn.onclick=()=>window.h4Reino('prof');
 document.getElementById('game').appendChild(btn);
-const btnG=document.createElement('button');
+const btnG=document.createElement('button');btnG.id='btnGalopar';
 btnG.textContent='🐴 Galopar';
 btnG.style.cssText='position:absolute;bottom:132px;right:12px;z-index:8;padding:8px 12px;border-radius:999px;background:#140b2bd9;color:#ffd76a;border:1px solid #ffd76a88;font:600 13px system-ui';
 btnG.onclick=()=>window.h4Galope();
@@ -1172,7 +1206,7 @@ window.__h4v6={S,profs:Object.keys(PROFS),pets:Object.keys(PETS),titulos:titulos
 </script>
 <script>
 /* module: src/systems/expansao-v7.js */
-// H4 Miragem v7.1 — expansao maxima 100% offline:
+// H4 Miragem v7.2 — expansao maxima 100% offline:
 // masmorra procedural, boss rush, codex/cacadas, encantamento, especializacao,
 // culinaria/buffs, mapa do tesouro, exploracao, minigames (runas/corrida),
 // correio, investimento, paragon, dificuldade, auto-pocao, backup de save.
@@ -1456,14 +1490,53 @@ window.h4Lenda=function(sec){
    <p><textarea id="h4savein" rows="4" style="width:100%" placeholder="Cola aqui o código do backup"></textarea>
    <button onclick="h4SaveImport()">Importar save</button></p>`;}
  else body='<p>Escolhe um sistema acima. Tudo salvo no aparelho.</p>';
- panel(`<h2>🌌 Lenda da Miragem · v7.1 (100% offline)</h2><p>${nav}</p>${body}`);};
-const btn=document.createElement('button');
+ panel(`<h2>🌌 Lenda da Miragem · v7.2 (100% offline)</h2><p>${nav}</p>${body}`);};
+const btn=document.createElement('button');btn.id='btnLenda';
 btn.textContent='🌌 Lenda';
 btn.style.cssText='position:absolute;bottom:88px;left:12px;z-index:8;padding:8px 12px;border-radius:999px;background:#140b2bd9;color:#ffd76a;border:1px solid #ffd76a88;font:600 13px system-ui';
 btn.onclick=()=>window.h4Lenda('masmorra');
 document.getElementById('game').appendChild(btn);
 window.__h4v7={S,masmorra:()=>({ativa:masm.ativa,andar:masm.andar,best:S.masmorraBest}),
  rush:()=>({ativa:rush.ativa,idx:rush.idx,best:S.bossRushBest}),runas:()=>runas,corrida:()=>corrida};
+})();
+
+</script>
+<script>
+/* module: src/ui/hud-fix.js */
+// H4 Miragem v7.2 — HUD organizado em zonas, sem sobreposicao (iPhone landscape).
+// Esquerda: barras + menus + missao. Centro topo: area + evento + FPS.
+// Direita: minimapa + ouro + alvo + status. Centro baixo: atalhos + skills.
+// Cantos baixo: D-pad e acoes. Painel sempre centralizado com fundo escuro.
+(function(){
+'use strict';
+const game=document.getElementById('game');
+const css=document.createElement('style');
+css.textContent=
+'#eventBar{top:39px!important;max-width:32%!important;font-size:11.5px!important;padding:4px 12px!important;z-index:6!important}'+
+'#fpsHud{top:70px!important;bottom:auto!important;right:auto!important;left:50%!important;transform:translateX(-50%);font-size:10.5px!important;opacity:.85;z-index:6!important}'+
+'#chipStatus{top:144px!important;right:12px!important;max-width:152px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px!important}'+
+'#targetFrame .bar{width:100%!important}'+
+'@media(max-width:760px){#eventBar{max-width:32%!important;font-size:10.5px!important}#chipStatus{top:138px!important;max-width:138px}#targetFrame{top:74px;width:138px}}';
+document.head.appendChild(css);
+// vinheta pra dar profundidade (nao bloqueia toque)
+const vg=document.createElement('div');vg.id='vignette';game.appendChild(vg);
+// atalhos Forja/Reino/Galopar/Lenda numa fileira so, acima das skills
+const qm=document.createElement('div');qm.id='quickMenu';game.appendChild(qm);
+['btnForja','btnReino','btnGalopar','btnLenda'].forEach(id=>{
+ const b=document.getElementById(id);if(b){b.style.cssText='';qm.appendChild(b);}});
+// HUD so aparece depois da tela inicial (antes ficava por cima do titulo)
+function syncPlaying(){
+ const t=document.getElementById('title');
+ const playing=!t||t.style.display==='none';
+ document.body.classList.toggle('playing',playing);
+}
+syncPlaying();setInterval(syncPlaying,300);
+// painel abre sempre do topo
+if(typeof panel==='function'){
+ const _panel=panel;
+ panel=function(html){_panel(html);const p=document.getElementById('panel');if(p)p.scrollTop=0;};
+}
+window.__h4hud={quickMenu:()=>qm.children.length};
 })();
 
 </script>

@@ -1,4 +1,4 @@
-// H4 Miragem v7.1 — expansao maxima 100% offline:
+// H4 Miragem v7.2 — expansao maxima 100% offline:
 // masmorra procedural, boss rush, codex/cacadas, encantamento, especializacao,
 // culinaria/buffs, mapa do tesouro, exploracao, minigames (runas/corrida),
 // correio, investimento, paragon, dificuldade, auto-pocao, backup de save.
@@ -282,8 +282,8 @@ window.h4Lenda=function(sec){
    <p><textarea id="h4savein" rows="4" style="width:100%" placeholder="Cola aqui o código do backup"></textarea>
    <button onclick="h4SaveImport()">Importar save</button></p>`;}
  else body='<p>Escolhe um sistema acima. Tudo salvo no aparelho.</p>';
- panel(`<h2>🌌 Lenda da Miragem · v7.1 (100% offline)</h2><p>${nav}</p>${body}`);};
-const btn=document.createElement('button');
+ panel(`<h2>🌌 Lenda da Miragem · v7.2 (100% offline)</h2><p>${nav}</p>${body}`);};
+const btn=document.createElement('button');btn.id='btnLenda';
 btn.textContent='🌌 Lenda';
 btn.style.cssText='position:absolute;bottom:88px;left:12px;z-index:8;padding:8px 12px;border-radius:999px;background:#140b2bd9;color:#ffd76a;border:1px solid #ffd76a88;font:600 13px system-ui';
 btn.onclick=()=>window.h4Lenda('masmorra');

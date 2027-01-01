@@ -48,16 +48,16 @@ function ach(id,n){if(M.ach[id])return;M.ach[id]=Date.now();log('🏆 Conquista:
 function qprog(id,n){const q=M.quests[id];if(q&&!q.done){q.prog=Math.min(q.goal,(q.prog||0)+(n||1));if(q.prog>=q.goal)log('📜 Missão pronta pra entregar: '+q.n);}}
 /* ---------- UI ---------- */
 const css=document.createElement('style');css.textContent=
-'#mmoBar{position:absolute;top:52px;left:14px;z-index:7;display:flex;gap:6px;flex-wrap:wrap;max-width:62%}'+
-'#mmoBar button{padding:8px 10px;font-size:13px;border-radius:10px;background:#140b2bd9;color:#ffc94d;border:1px solid #ffc94d88}'+
-'#skillBar{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);z-index:7;display:flex;gap:8px}'+
-'#skillBar button{width:58px;height:58px;border-radius:14px;font-size:11px;padding:4px;background:#140b2bd9;color:#fff;border:2px solid #7b2cff}'+
-'#targetFrame{position:absolute;top:52px;right:14px;z-index:7;background:#000b;border:1px solid #f66;border-radius:10px;padding:7px 10px;display:none;font-size:13px}'+
-'#coords{position:absolute;bottom:14px;left:14px;z-index:6;background:#0008;border-radius:8px;padding:5px 8px;font-size:12px}'+
+'#mmoBar{position:absolute;top:64px;left:12px;z-index:7;display:flex;gap:5px;flex-wrap:nowrap}'+
+'#mmoBar button{width:36px;height:36px;padding:0;font-size:16px;border-radius:10px;background:#140b2bd9;color:#ffc94d;border:1px solid #ffc94d88}'+
+'#skillBar{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:7;display:flex;gap:7px}'+
+'#skillBar button{width:54px;height:54px;border-radius:14px;font-size:11px;padding:4px;background:#140b2bd9;color:#fff;border:2px solid #7b2cff}'+
+'#targetFrame{position:absolute;top:84px;right:12px;width:152px;z-index:7;background:#000b;border:1px solid #f66;border-radius:10px;padding:7px 10px;display:none;font-size:13px}'+
+'#coords{position:absolute;bottom:8px;left:12px;z-index:6;background:#0008;border-radius:8px;padding:5px 8px;font-size:12px}'+
 '.invGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;max-height:46vh;overflow:auto}'+
 '.invItem{background:#ffffff14;border:1px solid #ffc94d55;border-radius:12px;padding:8px;font-size:12px}'+
 '#panel{max-height:82vh;overflow:auto}input,select{background:#000;color:#fff;border:1px solid #ffc94d;border-radius:8px;padding:9px;margin:4px}'+
-'@media(pointer:coarse){#mmoBar{top:96px;max-width:96%}#skillBar{bottom:178px}#coords{display:none}}';
+'@media(pointer:coarse){#coords{display:none}}';
 document.head.appendChild(css);
 const game=document.getElementById('game');
 const bar=document.createElement('div');bar.id='mmoBar';
