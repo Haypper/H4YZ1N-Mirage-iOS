@@ -1,0 +1,3 @@
+PARADO em 2027-01-01 a pedido do Felipe ("nao gostei dela" / Unity 5GB).
+Nao desenvolver, nao compilar e nao entregar mais a versao Godot.
+Engine atual: Unity (pasta unity/).

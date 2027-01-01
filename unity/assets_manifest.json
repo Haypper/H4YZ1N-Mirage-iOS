@@ -1,0 +1,1041 @@
+{
+ "fonte": "Poly Haven CC0 1.0 https://polyhaven.com/license",
+ "resolucao": "8k",
+ "meta_bytes": 5000000000,
+ "sets": [
+  {
+   "slug": "cobblestone_square",
+   "uso": "Cidade Central - praca",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "medieval_blocks_06",
+   "uso": "Cidade Central - casas",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "castle_brick_01",
+   "uso": "Castelo",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "forest_ground_04",
+   "uso": "Floresta Antiga",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "forest_floor",
+   "uso": "Floresta profunda",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "mossy_cobblestone",
+   "uso": "Pântano Verde",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "stone_tiles",
+   "uso": "Templo",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "rocky_trail",
+   "uso": "Montanhas",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "stony_dirt_path",
+   "uso": "Estradas",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "dirt_floor",
+   "uso": "Vilas",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "gravel_floor_04",
+   "uso": "Pedreira",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "dry_ground_rocks",
+   "uso": "Deserto Dourado",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "red_laterite_soil_stones",
+   "uso": "Terras Vermelhas",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "cracked_red_ground",
+   "uso": "Vulcão da Miragem",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "rock_wall_05",
+   "uso": "Caverna",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "stone_wall",
+   "uso": "Muralhas",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "medieval_wood",
+   "uso": "Interiores - madeira",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "wood_planks_dirt",
+   "uso": "Porto da Névoa",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "burned_ground_01",
+   "uso": "Ruínas",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "coral_ground_02",
+   "uso": "Praia",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "coast_land_rocks_01",
+   "uso": "Costa",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "mossy_sandstone",
+   "uso": "Masmorra",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "sandstone_cracks",
+   "uso": "Deserto profundo",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "red_slate_roof_tiles_01",
+   "uso": "Telhados",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "aerial_beach_01",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "aerial_beach_02",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "aerial_beach_03",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "aerial_grass_rock",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "aerial_ground_rock",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "aerial_mud_1",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "aerial_rocks_01",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "aerial_rocks_02",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "aerial_rocks_04",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "aerial_sand",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "aerial_wood_snips",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "american_walnut_veneer",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "angli_veneer",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "ash_veneer",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "asphalt_02",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "asphalt_snow",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "bamboo_veneer",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "bamboo_wall",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "bamboo_wall_02",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "bamboo_wall_03",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "bark_bluegum",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "bark_brown_01",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "bark_brown_02",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "bark_platanus",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "bark_willow",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "bark_willow_02",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "baseball_playground",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "beam_wall_01",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "bicolour_gravel",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "bitumen",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "black_oak_veneer",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "black_painted_planks",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "black_walnut_veneer_01",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "black_walnut_veneer_02",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "black_walnut_veneer_03",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "blue_floor_tiles_01",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "blue_painted_planks",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "box_profile_metal_sheet",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_4",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_crosswalk",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_floor",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_floor_003",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_floor_04",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_gravel",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_moss_001",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_pavement",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_pavement_02",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_pavement_03",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_wall_001",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_wall_003",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_wall_005",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_wall_006",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_wall_02",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_wall_04",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_wall_07",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_wall_08",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_wall_09",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_wall_10",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_wall_11",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_wall_12",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brick_wall_13",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "broken_brick_wall",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "broken_wall",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brown_brick_02",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brown_floor_tiles",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brown_mud",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brown_mud_02",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brown_mud_03",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brown_mud_dry",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  },
+  {
+   "slug": "brown_mud_leaves_01",
+   "uso": "Biblioteca de regioes/masmorras/casas (Unity)",
+   "mapas": [
+    "diff",
+    "nor_gl",
+    "rough",
+    "ao",
+    "disp"
+   ]
+  }
+ ]
+}
