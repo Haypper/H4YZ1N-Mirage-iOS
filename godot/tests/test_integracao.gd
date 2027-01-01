@@ -62,9 +62,13 @@ func _init() -> void:
 	jogo.p_pos = Vector2(518.5, 507.5)
 	jogo.acao_cd = 0.0
 	jogo._talk()
+	check(jogo.loja_overlay.visible, "falar com comerciante abre janela de loja")
+	var compra: Dictionary = jogo.sis.comprar(jogo.loja_npc, "pocao_vida", 1)
+	check(bool(compra.get("ok", false)), "compra na loja ok")
 	check(int(jogo.sis.jogador["ouro"]) < ouro_antes, "trade debitou ouro")
 	check(jogo.sis.mochila_contar("pocao_vida") == pocoes_antes + 1,
 		"trade entregou pocao na mochila")
+	jogo.loja_overlay.visible = false
 	# combate: lobo fraco do lado, alvo + golpe -> corpo com loot -> pegar
 	var uid: int = jogo.sis.spawn_monstro("lobo", Vector2(513.5, 528.5), 7)
 	jogo.p_pos = Vector2(512.5, 528.5)

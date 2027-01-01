@@ -145,6 +145,23 @@ var hora_jogo := 10.0   # 0..24, dia inteiro em ~10 min reais
 var clima := "limpo"    # limpo/chuva/neve/areia/cinzas/neblina
 var clima_forcado := "" # prova/teste
 var particulas: Array = []  # {pos(tela), vel, tam, fase} clima na tela
+# v11: vocacao/loja/casa/guild/party/audio/sprites frame a frame
+var sprites_monstro_b := {}
+var frames_jogador := {}
+var audio_sfx := {}
+var musica_player: AudioStreamPlayer
+var musica_atual := ""
+var nivel_visto := 1
+var party_pos := {}      # companheiro_id -> Vector2 (segue o jogador)
+var party_cd := 0.0
+var loja_overlay: Control
+var loja_npc := ""
+var loja_lista: VBoxContainer
+var loja_titulo: Label
+var loja_qtd := 1
+var menu_overlay: Control
+var menu_texto: Label
+var vocacao_overlay: Control
 
 func _ready() -> void:
 	rng.seed = 1337
@@ -169,6 +186,14 @@ func _ready() -> void:
 	wall_tex = ImageTexture.create_from_image(tile_imgs[16][1])
 	_build_world()
 	_build_hud()
+	_iniciar_audio()
+	nivel_visto = int(sis.jogador["nivel"])
+	var eh_prova := false
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--prova"):
+			eh_prova = true
+	if sis.vocacao == "" and not eh_prova:
+		_abrir_vocacao()
 	_atualizar_chunks(true)
 	_atualizar_bioma(true)
 	pronto = true
@@ -436,6 +461,11 @@ func _sprite_monstro_procedural(cor: Color) -> Texture2D:
 
 func _sprite_do_monstro(m: Dictionary) -> Texture2D:
 	var id := String(m["id"])
+	# frame a frame: alterna A/B pelo passo da animacao do monstro
+	var a := _anim_estado("mon_%d" % int(m.get("uid", 0)))
+	if bool(a.get("andando", false)) and int(float(a.get("fase", 0.0)) * 1.6) % 2 == 1 \
+			and sprites_monstro_b.has(id):
+		return sprites_monstro_b[id]
 	if sprites_monstro.has(id):
 		return sprites_monstro[id]
 	if not sprites_fallback.has(id):
@@ -503,7 +533,8 @@ func _carregar_assets_pixel() -> void:
 		var t2 := _tex_de_arquivo("res://assets_pixel/" + String(sprites["npc"]))
 		if t2: sprite_npc = t2
 	for grupo in [["npcs", sprites_npc], ["monstros", sprites_monstro],
-			["icones", icones]]:
+			["icones", icones], ["monstros_frame_b", sprites_monstro_b],
+			["jogador_frames", frames_jogador]]:
 		var mapa_sprites: Dictionary = sprites.get(grupo[0], {})
 		for id in mapa_sprites:
 			var tex := _tex_de_arquivo(
@@ -907,6 +938,10 @@ func _desenhar_mundo(c: Control) -> void:
 				and (m["pos"] as Vector2).distance_to(p_pos) < 30.0:
 			fila.append({"y": (m["pos"] as Vector2).y,
 				"tipo": "monstro", "d": m})
+	for comp_id in sis.party:
+		var cpos: Vector2 = party_pos.get(String(comp_id), p_pos)
+		fila.append({"y": cpos.y, "tipo": "companheiro",
+			"d": {"id": String(comp_id), "pos": cpos}})
 	fila.append({"y": p_pos.y, "tipo": "jogador", "d": {}})
 	fila.sort_custom(func(a, b): return float(a["y"]) < float(b["y"]))
 	for item in fila:
@@ -934,8 +969,7 @@ func _desenhar_mundo(c: Control) -> void:
 					Color(1.0, 0.9, 0.55))
 			"monstro":
 				var m: Dictionary = item["d"]
-				var tint := Color.WHITE if SPRITE_EXATO.has(String(m["id"])) \
-					else (m["cor"] as Color).lerp(Color.WHITE, 0.45)
+				var tint := Color.WHITE  # v11: os 36 monstros tem sprite proprio
 				_desenhar_personagem(c, m["pos"], _sprite_do_monstro(m),
 					String(m["nome"]),
 					Color(1.0, 0.35, 0.3) if int(m["uid"]) == sis.alvo_uid
@@ -948,8 +982,14 @@ func _desenhar_mundo(c: Control) -> void:
 					c.draw_arc(centro_alvo + Vector2(0, 6),
 						tile_px * 0.55, 0, TAU, 24,
 						Color(1.0, 0.25, 0.2, 0.9), 3.0)
+			"companheiro":
+				var cd: Dictionary = item["d"]
+				var cdef: Array = SistemasScript.COMPANHEIROS.get(String(cd["id"]), ["Companheiro"])
+				_desenhar_personagem(c, cd["pos"], sprite_npc,
+					String(cdef[0]), Color(0.55, 0.9, 1.0), -1.0, 0.95,
+					Color(0.8, 0.95, 1.0), false, "party_" + String(cd["id"]))
 			"jogador":
-				_desenhar_personagem(c, p_pos, sprite_jogador, "H4YZ1N",
+				_desenhar_personagem(c, p_pos, _frame_jogador(), "H4YZ1N",
 					Color(0.5, 1.0, 0.5),
 					float(int(sis.jogador["hp"]))
 						/ float(maxi(1, int(sis.jogador["hp_max"]))),
@@ -2169,6 +2209,15 @@ func _build_hud() -> void:
 	joy_knob = _round(hud, "✥", 0, 1, 66, -134, 122, -78, 28,
 		Color(0.25, 0.22, 0.16, 0.9), 24)
 	_build_mapa_grande(layer)
+	_build_overlays_v11(layer)
+	# botao Menu (casa/guild/party/vocacao) sob a battle list
+	var btn_menu := Button.new(); btn_menu.text = "Menu: Casa / Guild / Party"
+	btn_menu.add_theme_font_size_override("font_size", 15)
+	btn_menu.add_theme_stylebox_override("normal",
+		_estilo(Color(0.16, 0.10, 0.06, 0.95), Color(0.85, 0.65, 0.30), 8))
+	btn_menu.pressed.connect(func() -> void: _abrir_menu())
+	hud.add_child(btn_menu)
+	_anchor(btn_menu, 0, 0, 0, 0, 12, 292, 262, 332)
 	_refresh_hud(true)
 
 func _build_mapa_grande(layer: CanvasLayer) -> void:
@@ -2371,8 +2420,10 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): dir.y += 1
 	if joy.length() > 0.15:
 		dir = joy
-	if mapa_aberto:
-		dir = Vector2.ZERO  # mapa grande aberto: jogador parado
+	if mapa_aberto or (loja_overlay and loja_overlay.visible) \
+			or (menu_overlay and menu_overlay.visible) \
+			or (vocacao_overlay and vocacao_overlay.visible):
+		dir = Vector2.ZERO  # janela aberta: jogador parado
 	if dir.length() > 0.01:
 		dir = dir.normalized()
 		facing = dir
@@ -2391,6 +2442,12 @@ func _process(delta: float) -> void:
 	_processar_eventos(sis.atualizar(delta))
 	_pegar_loot_perto()
 	_atualizar_npcs(delta)
+	_atualizar_party(delta)
+	_atualizar_musica()
+	if int(sis.jogador["nivel"]) > nivel_visto:
+		nivel_visto = int(sis.jogador["nivel"])
+		_tocar_sfx("levelup")
+		_log("LEVEL UP! Nivel %d" % nivel_visto)
 	# v10.4: animacao por deslocamento real + relogio/clima
 	if prova_path == "":
 		_atualizar_anim("jogador", p_pos, delta)
@@ -2472,6 +2529,7 @@ func _checar_portal() -> void:
 	if not portal_armado:
 		return
 	portal_armado = false
+	_tocar_sfx("porta")
 	andar = destino.z
 	p_pos = Vector2(destino.x + 0.5, destino.y + 0.5)
 	cam = p_pos
@@ -2529,6 +2587,7 @@ func _processar_eventos(eventos: Array) -> void:
 					String(ev["nome"]), int(ev["xp"])])
 				_save()
 			"jogador_ferido":
+				_tocar_sfx("dano")
 				_anim_estado("jogador")["dano_t"] = 0.30
 				numeros.append({"pos": p_pos, "t": 0.9,
 					"texto": "-%d" % int(ev["dano"]),
@@ -2598,6 +2657,7 @@ func _pegar_loot_perto() -> void:
 					ganhos.append("%s x%d" % [
 						SistemasScript.nome_item(String(item[0])), q])
 			if not ganhos.is_empty():
+				_tocar_sfx("loot")
 				_log("Loot: " + ", ".join(ganhos))
 				_save()
 			elif not resto.is_empty() and acao_cd <= 0.0:
@@ -2626,6 +2686,7 @@ func _attack() -> void:
 	sis.definir_alvo(int(m["uid"]))
 	facing = ((m["pos"] as Vector2) - p_pos).normalized()
 	swing_t = 0.22
+	_tocar_sfx("ataque")
 	_anim_estado("jogador")["ataque_t"] = 0.28
 	var r: Dictionary = sis.atacar_alvo()
 	_processar_eventos(r.get("eventos", []))
@@ -2636,7 +2697,14 @@ func _skill(i: int) -> void:
 	if acao_cd > 0.0:
 		return
 	acao_cd = 0.35
-	var magia_id: String = MAGIAS_BOTAO[i]
+	var lista_magias: Array = sis.magias_da_vocacao()
+	var magia_id: String = String(lista_magias[mini(i, lista_magias.size() - 1)]) \
+		if not lista_magias.is_empty() else MAGIAS_BOTAO[i]
+	if i == 2:  # botao Curar: magia de cura da vocacao
+		for mid in lista_magias:
+			if String(SistemasScript.magia_def(String(mid)).get("tipo", "")) == "cura":
+				magia_id = String(mid)
+				break
 	var def: Dictionary = SistemasScript.magia_def(magia_id)
 	var m: Dictionary = sis.monstro_por_uid(sis.alvo_uid)
 	if m.is_empty():
@@ -2651,6 +2719,7 @@ func _skill(i: int) -> void:
 			"t": 0.45, "raio": 2.2 if i == 0 else 1.4,
 			"cor": [Color(1, 0.45, 0.1), Color(0.5, 0.8, 1),
 				Color(0.4, 1, 0.5)][i]})
+		_tocar_sfx("magia")
 		_log("%s!" % String(def["nome"]))
 	else:
 		match String(r.get("motivo", "")):
@@ -2685,6 +2754,7 @@ func _usar_consumivel(item_id: String) -> void:
 	if bool(r.get("ok", false)):
 		var cura := int(sis.jogador["hp"]) - hp_antes
 		_mostrar_cura(cura)
+		_tocar_sfx("pocao")
 		_log("%s usada (+%d HP). Restam %d." % [
 			SistemasScript.nome_item(item_id), cura,
 			sis.mochila_contar(item_id)])
@@ -2761,6 +2831,9 @@ func _talk() -> void:
 					_log("%s: %s (%d/%d)." % [String(def["nome"]),
 						String(q["titulo"]), sis.progresso_quest(qid),
 						int(q["qtd"])])
+					# quest em andamento nao trava a loja do NPC
+					if not sis.catalogo_npc(npc_id).is_empty():
+						_abrir_loja(npc_id)
 				_save()
 				return
 			if sis.estado_quest(qid) == "disponivel":
@@ -2768,31 +2841,19 @@ func _talk() -> void:
 				if bool(aceita.get("ok", false)):
 					_log("Quest aceita: %s — %s" % [String(q["titulo"]),
 						String(q["descricao"])])
+					if not sis.catalogo_npc(npc_id).is_empty():
+						_abrir_loja(npc_id)
 				else:
 					_log("%s: %s (nivel %d)." % [String(def["nome"]),
 						String(q["titulo"]), int(q["nivel_min"])])
+					if not sis.catalogo_npc(npc_id).is_empty():
+						_abrir_loja(npc_id)
 				_save()
 				return
-		# trade: vende o loot; sem loot, compra a 1a pocao do catalogo
-		var ganho: int = sis.vender_loot(npc_id)
-		if ganho > 0:
-			_log("%s comprou seu loot (+%d ouro, ja creditado)." % [
-				String(def["nome"]), ganho])
-			_save()
+		# v11: janela de trade/loja completa (comprar/vender qtd/preco/peso)
+		if not sis.catalogo_npc(npc_id).is_empty():
+			_abrir_loja(npc_id)
 			return
-		for item in sis.catalogo_npc(npc_id):
-			if String(item["id"]) in ["pocao_vida", "pocao_mana", "pao"]:
-				var compra: Dictionary = sis.comprar(
-					npc_id, String(item["id"]), 1)
-				if bool(compra.get("ok", false)):
-					_log("%s: %s vendido (-%d ouro)." % [String(def["nome"]),
-						String(item["nome"]), int(compra["total"])])
-				else:
-					_log("%s: %s custa %d de ouro. %s" % [String(def["nome"]),
-						String(item["nome"]), int(item["preco"]),
-						String(def["fala"])])
-				_save()
-				return
 		_log("%s: %s" % [String(def["nome"]), String(def["fala"])])
 		return
 
@@ -2895,12 +2956,324 @@ func _load_save() -> void:
 		andar = 7
 		p_pos = Vector2(MapaScript.SPAWN.x + 0.5, MapaScript.SPAWN.z + 0.5)
 
+
+# ---------- v11: audio, vocacao, loja, casa/guild/party ----------
+func _frame_jogador() -> Texture2D:
+	if frames_jogador.is_empty():
+		return sprite_jogador
+	var a := _anim_estado("jogador")
+	if float(a.get("ataque_t", 0.0)) > 0.12 and frames_jogador.has("attack"):
+		return frames_jogador["attack"]
+	if not bool(a.get("andando", false)):
+		return frames_jogador.get("idle", sprite_jogador)
+	var dirn := "down"
+	if absf(facing.x) > absf(facing.y):
+		dirn = "right" if facing.x > 0.0 else "left"
+	elif facing.y < 0.0:
+		dirn = "up"
+	var fr := int(float(a.get("fase", 0.0)) * 1.6) % 4
+	return frames_jogador.get("%s_%d" % [dirn, fr], sprite_jogador)
+
+func _iniciar_audio() -> void:
+	for nome in ["ataque", "dano", "loot", "pocao", "porta", "levelup", "magia", "moeda"]:
+		var caminho := "res://assets_audio/%s.wav" % nome
+		if ResourceLoader.exists(caminho):
+			var pl := AudioStreamPlayer.new()
+			pl.stream = load(caminho)
+			pl.volume_db = -6.0
+			add_child(pl)
+			audio_sfx[nome] = pl
+	musica_player = AudioStreamPlayer.new()
+	musica_player.volume_db = -16.0
+	add_child(musica_player)
+
+func _tocar_sfx(nome: String) -> void:
+	if audio_sfx.has(nome):
+		(audio_sfx[nome] as AudioStreamPlayer).play()
+
+func _atualizar_musica() -> void:
+	if not musica_player:
+		return
+	var nome := "musica_subsolo"
+	if andar == 7:
+		var regiao := _regiao_de(maxi(cur_bioma, 0))
+		nome = "musica_cidade"
+		if "Neve" in regiao: nome = "musica_neve"
+		elif "Deserto" in regiao or "Oasis" in regiao: nome = "musica_deserto"
+		elif "Pantano" in regiao: nome = "musica_pantano"
+		elif "Vulcao" in regiao or "Lava" in regiao: nome = "musica_vulcao"
+		elif "Floresta" in regiao: nome = "musica_floresta"
+	if nome == musica_atual and musica_player.playing:
+		return
+	var caminho := "res://assets_audio/%s.wav" % nome
+	if ResourceLoader.exists(caminho):
+		var stream: AudioStreamWAV = load(caminho)
+		stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		stream.loop_end = int(stream.get_length() * stream.mix_rate)
+		musica_player.stream = stream
+		musica_player.play()
+		musica_atual = nome
+
+func _atualizar_party(delta: float) -> void:
+	party_cd = maxf(0.0, party_cd - delta)
+	var idx := 0
+	for comp_id in sis.party:
+		var id := String(comp_id)
+		var pos: Vector2 = party_pos.get(id, p_pos + Vector2(-1.5 - idx, 1.0))
+		var alvo_pos := p_pos + Vector2(-1.6 - float(idx) * 1.2, 1.1)
+		if pos.distance_to(alvo_pos) > 0.6:
+			pos = pos.lerp(alvo_pos, 1.0 - exp(-delta * 3.5))
+		party_pos[id] = pos
+		_atualizar_anim("party_" + id, pos, delta)
+		idx += 1
+	# companheiros batem no alvo do jogador
+	if party_cd <= 0.0 and not sis.party.is_empty() and sis.alvo_uid >= 0:
+		var m: Dictionary = sis.monstro_por_uid(sis.alvo_uid)
+		if not m.is_empty() and String(m["estado"]) != "morto" \
+				and (m["pos"] as Vector2).distance_to(p_pos) < 8.0:
+			party_cd = 2.0
+			var eventos: Array = []
+			sis._aplicar_dano_monstro(m, sis.dano_party(), "fisico", eventos)
+			_processar_eventos(eventos)
+			_log("Party bateu junto (-%d)." % sis.dano_party())
+
+func _overlay_base(layer: CanvasLayer) -> Control:
+	var ov := Control.new()
+	ov.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ov.visible = false
+	layer.add_child(ov)
+	var fundo := ColorRect.new()
+	fundo.color = Color(0.02, 0.02, 0.05, 0.82)
+	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ov.add_child(fundo)
+	return ov
+
+func _painel_overlay(ov: Control, larg: float, alt: float) -> Panel:
+	var p := Panel.new()
+	p.add_theme_stylebox_override("panel",
+		_estilo(Color(0.12, 0.09, 0.06, 0.98), Color(0.85, 0.65, 0.30), 10, 3))
+	ov.add_child(p)
+	_anchor(p, 0.5, 0.5, 0.5, 0.5, -larg / 2, -alt / 2, larg / 2, alt / 2)
+	return p
+
+func _botao_overlay(parent: Control, texto: String, pos: Vector2,
+		tam: Vector2, cb: Callable) -> Button:
+	var b := Button.new(); b.text = texto
+	b.position = pos; b.size = tam
+	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_stylebox_override("normal",
+		_estilo(Color(0.22, 0.15, 0.08, 0.98), Color(0.85, 0.65, 0.30), 8))
+	b.add_theme_stylebox_override("pressed",
+		_estilo(Color(0.42, 0.28, 0.12, 0.98), Color(1.0, 0.85, 0.5), 8))
+	b.pressed.connect(cb)
+	parent.add_child(b)
+	return b
+
+func _build_overlays_v11(layer: CanvasLayer) -> void:
+	# --- loja/trade ---
+	loja_overlay = _overlay_base(layer)
+	var lp := _painel_overlay(loja_overlay, 760, 560)
+	loja_titulo = _label(lp, "Loja", Vector2(20, 12), 24, Color(1, 0.88, 0.55))
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(16, 56); scroll.size = Vector2(728, 420)
+	lp.add_child(scroll)
+	loja_lista = VBoxContainer.new()
+	loja_lista.add_theme_constant_override("separation", 6)
+	loja_lista.custom_minimum_size = Vector2(712, 0)
+	scroll.add_child(loja_lista)
+	_botao_overlay(lp, "Qtd: 1", Vector2(20, 492), Vector2(110, 48),
+		func() -> void:
+			loja_qtd = 1 if loja_qtd >= 10 else (5 if loja_qtd == 1 else 10)
+			_atualizar_loja())
+	_botao_overlay(lp, "Vender todo loot", Vector2(146, 492), Vector2(220, 48),
+		func() -> void:
+			var ganho: int = sis.vender_loot(loja_npc)
+			_tocar_sfx("moeda")
+			_log("Vendeu loot (+%d ouro)." % ganho)
+			_save(); _atualizar_loja(); _refresh_hud(true))
+	_botao_overlay(lp, "Fechar", Vector2(610, 492), Vector2(130, 48),
+		func() -> void: loja_overlay.visible = false)
+	# --- vocacao ---
+	vocacao_overlay = _overlay_base(layer)
+	var vp2 := _painel_overlay(vocacao_overlay, 860, 470)
+	_label(vp2, "ESCOLHA SUA VOCACAO", Vector2(20, 14), 28, Color(1, 0.88, 0.55))
+	_label(vp2, "Define vida, mana, arma inicial e suas magias proprias.",
+		Vector2(20, 52), 17, Color(0.92, 0.90, 0.82))
+	var vocs := ["cavaleiro", "arqueiro", "mago", "druida"]
+	for i in vocs.size():
+		var vid: String = vocs[i]
+		var def: Dictionary = SistemasScript.vocacao_def(vid)
+		var nomes_magias: Array = []
+		for mid in def["magias"]:
+			nomes_magias.append(String(SistemasScript.magia_def(String(mid))["nome"]))
+		var texto := "%s\n\nVida x%.2f\nMana x%.2f\n\nMagias:\n%s" % [
+			String(def["nome"]),
+			float(def["mult_hp"]), float(def["mult_mp"]),
+			"\n".join(nomes_magias)]
+		var b := _botao_overlay(vp2, texto, Vector2(20 + i * 208, 100),
+			Vector2(196, 300), func() -> void: _escolher_vocacao(vid))
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.clip_text = true
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_font_size_override("font_size", 16)
+	# --- menu casa/guild/party ---
+	menu_overlay = _overlay_base(layer)
+	var mp := _painel_overlay(menu_overlay, 820, 580)
+	_label(mp, "CASA · GUILD · PARTY (offline)", Vector2(20, 12), 24,
+		Color(1, 0.88, 0.55))
+	menu_texto = _label(mp, "", Vector2(20, 52), 16)
+	menu_texto.size = Vector2(780, 300)
+	menu_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var botoes := [
+		["Comprar casa (5000)", func() -> void: _menu_acao(sis.comprar_casa(), "Casa comprada! Entre numa casa da Capital.")],
+		["Descansar em casa", func() -> void: _menu_acao(sis.descansar_casa(), "Descansou: vida e mana cheias.")],
+		["Comprar movel: cama", func() -> void: _menu_acao(sis.comprar_movel("cama"), "Cama colocada na casa.")],
+		["Comprar movel: lareira", func() -> void: _menu_acao(sis.comprar_movel("lareira"), "Lareira colocada na casa.")],
+		["Guardar loot no bau", func() -> void: _guardar_loot_bau()],
+		["Fundar guild (1000)", func() -> void: _menu_acao(sis.fundar_guild(), "Guild fundada: Guilda da Miragem!")],
+		["Contribuir guild 500", func() -> void: _menu_acao(sis.contribuir_guild(500), "Contribuicao feita pra guild.")],
+		["Recrutar Ivo", func() -> void: _menu_acao(sis.recrutar_companheiro("ivo"), "Ivo entrou na party!")],
+		["Recrutar Lia", func() -> void: _menu_acao(sis.recrutar_companheiro("lia"), "Lia entrou na party!")],
+		["Recrutar Sibila", func() -> void: _menu_acao(sis.recrutar_companheiro("sibila"), "Sibila entrou na party!")],
+		["Recrutar Zefa", func() -> void: _menu_acao(sis.recrutar_companheiro("zefa"), "Zefa entrou na party!")],
+		["Fechar", func() -> void: menu_overlay.visible = false],
+	]
+	for i in botoes.size():
+		_botao_overlay(mp, String(botoes[i][0]),
+			Vector2(20 + (i % 4) * 198, 368 + (i / 4) * 64),
+			Vector2(188, 54), botoes[i][1])
+
+func _escolher_vocacao(vid: String) -> void:
+	var r: Dictionary = sis.escolher_vocacao(vid)
+	if bool(r.get("ok", false)):
+		vocacao_overlay.visible = false
+		_tocar_sfx("levelup")
+		_log("Vocacao escolhida: %s!" % String(r["nome"]))
+		_save(); _refresh_hud(true)
+
+func _abrir_vocacao() -> void:
+	if vocacao_overlay:
+		vocacao_overlay.visible = true
+
+func _abrir_loja(npc_id: String) -> void:
+	loja_npc = npc_id
+	loja_qtd = 1
+	loja_overlay.visible = true
+	_atualizar_loja()
+
+func _atualizar_loja() -> void:
+	if not loja_lista:
+		return
+	for filho in loja_lista.get_children():
+		filho.queue_free()
+	var def: Dictionary = SistemasScript.npc_def(loja_npc)
+	loja_titulo.text = "%s — %s · %d ouro · peso %.1f/%.0f kg" % [
+		String(def.get("nome", "Loja")), String(def.get("profissao", "")),
+		int(sis.jogador["ouro"]), sis.peso_total(), sis.peso_maximo()]
+	for item in sis.catalogo_npc(loja_npc):
+		var linha := HBoxContainer.new()
+		linha.add_theme_constant_override("separation", 8)
+		loja_lista.add_child(linha)
+		var ic := TextureRect.new()
+		ic.texture = _icon_item(String(item["id"]))
+		ic.custom_minimum_size = Vector2(44, 44)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		linha.add_child(ic)
+		var rotulo := Label.new()
+		rotulo.text = "%s\n%d ouro · %.1f kg · voce tem %d" % [
+			String(item["nome"]), int(item["preco"]), float(item["peso"]),
+			int(item["tenho"])]
+		rotulo.custom_minimum_size = Vector2(360, 48)
+		rotulo.add_theme_font_size_override("font_size", 16)
+		linha.add_child(rotulo)
+		var item_id := String(item["id"])
+		var bc := Button.new(); bc.text = "Comprar x%d" % loja_qtd
+		bc.custom_minimum_size = Vector2(140, 48)
+		bc.pressed.connect(func() -> void:
+			var r: Dictionary = sis.comprar(loja_npc, item_id, loja_qtd)
+			if bool(r.get("ok", false)):
+				_tocar_sfx("moeda")
+				_log("Comprou %s x%d (-%d ouro)." % [
+					SistemasScript.nome_item(item_id), loja_qtd, int(r["total"])])
+			else:
+				_log("Nao deu pra comprar (%s)." % String(r.get("motivo", "?")))
+			_save(); _atualizar_loja(); _refresh_hud(true))
+		linha.add_child(bc)
+		var bv := Button.new(); bv.text = "Vender x%d" % loja_qtd
+		bv.custom_minimum_size = Vector2(140, 48)
+		bv.disabled = int(item["preco_venda"]) <= 0 or int(item["tenho"]) <= 0
+		bv.pressed.connect(func() -> void:
+			var r2: Dictionary = sis.vender(loja_npc, item_id,
+				mini(loja_qtd, sis.mochila_contar(item_id)))
+			if bool(r2.get("ok", false)):
+				_tocar_sfx("moeda")
+				_log("Vendeu %s (+%d ouro)." % [
+					SistemasScript.nome_item(item_id), int(r2["total"])])
+			_save(); _atualizar_loja(); _refresh_hud(true))
+		linha.add_child(bv)
+
+func _abrir_menu() -> void:
+	menu_overlay.visible = true
+	_atualizar_menu()
+
+func _atualizar_menu() -> void:
+	if not menu_texto:
+		return
+	var casa_txt := "Casa: ainda nao tem (5000 ouro). Compre e entre numa casa da Capital pra decorar/descansar/guardar no bau."
+	if bool(sis.casa.get("propria", false)):
+		casa_txt = "Casa: SUA na Capital · moveis: %s · bau com %d tipo(s) de item" % [
+			", ".join(sis.casa["moveis"]) if not (sis.casa["moveis"] as Array).is_empty() else "nenhum",
+			(sis.casa["bau"] as Array).size()]
+	var guild_txt := "Guild: nenhuma. Fundar custa 1000 ouro."
+	if String(sis.guild.get("nome", "")) != "":
+		guild_txt = "Guild: %s nivel %d · contribuicao %d ouro" % [
+			String(sis.guild["nome"]), int(sis.guild["nivel"]),
+			int(sis.guild["contribuicao"])]
+	var party_txt := "Party: so voce. Recrute companheiros NPC (offline, seguem e batem junto)."
+	if not sis.party.is_empty():
+		var nomes: Array = []
+		for cid in sis.party:
+			nomes.append(String(SistemasScript.COMPANHEIROS[String(cid)][0]))
+		party_txt = "Party: " + ", ".join(nomes) + " · dano junto %d" % sis.dano_party()
+	var voc_txt := "Vocacao: nao escolhida"
+	if sis.vocacao != "":
+		voc_txt = "Vocacao: %s" % String(SistemasScript.vocacao_def(sis.vocacao)["nome"])
+	menu_texto.text = "%s\n\n%s\n\n%s\n\n%s\n\nOuro: %d" % [
+		voc_txt, casa_txt, guild_txt, party_txt, int(sis.jogador["ouro"])]
+
+func _menu_acao(r: Dictionary, sucesso: String) -> void:
+	if bool(r.get("ok", false)):
+		_tocar_sfx("moeda")
+		_log(sucesso)
+	else:
+		_log("Nao deu (%s)." % String(r.get("motivo", "?")))
+	_save(); _atualizar_menu(); _refresh_hud(true)
+
+func _guardar_loot_bau() -> void:
+	var guardados := 0
+	var ids: Array = []
+	for slot in sis.mochila:
+		var id := String(slot.get("id", ""))
+		if String(SistemasScript.item_def(id).get("tipo", "")) == "loot" \
+				and not ids.has(id):
+			ids.append(id)
+	for id in ids:
+		var q: int = sis.mochila_contar(String(id))
+		if q > 0 and sis.bau_guardar(String(id), q):
+			guardados += q
+	_log("Guardou %d itens de loot no bau da casa." % guardados)
+	_save(); _atualizar_menu(); _refresh_hud(true)
+
 # ---------- prova (screenshot/dump sob demanda, nao roda no jogo normal) ----------
 # godot --path . --rendering-driver opengl3 -- --prova=/tmp/x.png --prova-pos=512,528,7
 func _prova_se_pedido() -> void:
 	var pos_arg := ""
 	var prova_mapa := false
 	var prova_fase := -1.0
+	var prova_loja := false
+	var prova_vocacao := false
+	var prova_menu := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--prova="):
 			prova_path = arg.trim_prefix("--prova=")
@@ -2914,6 +3287,12 @@ func _prova_se_pedido() -> void:
 			clima_forcado = arg.trim_prefix("--prova-clima=")
 		elif arg.begins_with("--prova-fase="):
 			prova_fase = float(arg.trim_prefix("--prova-fase="))
+		elif arg == "--prova-loja":
+			prova_loja = true
+		elif arg == "--prova-vocacao":
+			prova_vocacao = true
+		elif arg == "--prova-menu":
+			prova_menu = true
 	if prova_path == "":
 		return
 	if pos_arg != "":
@@ -2936,6 +3315,16 @@ func _prova_se_pedido() -> void:
 		minimap.queue_redraw()
 	if prova_mapa:
 		_abrir_mapa_grande()
+	if prova_loja:
+		sis.jogador["ouro"] = 5000
+		sis.mochila_adicionar_parcial("pele_lobo", 5)
+		_abrir_loja("comerciante_capital")
+	if prova_vocacao:
+		_abrir_vocacao()
+	if prova_menu:
+		sis.jogador["ouro"] = 9000
+		sis.comprar_casa(); sis.fundar_guild(); sis.recrutar_companheiro("ivo")
+		_abrir_menu()
 	for i in 90:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw

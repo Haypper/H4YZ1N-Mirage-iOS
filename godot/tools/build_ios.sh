@@ -33,6 +33,10 @@ find assets_pixel -name '*.png.b64' | while read -r f; do
   base64 -D -i "$f" -o "${f%.b64}" 2>/dev/null || base64 -d "$f" > "${f%.b64}"
   rm -f "$f"
 done
+find assets_audio -name '*.wav.b64' | while read -r f; do
+  base64 -D -i "$f" -o "${f%.b64}" 2>/dev/null || base64 -d "$f" > "${f%.b64}"
+  rm -f "$f"
+done
 find assets_pixel -name '*.png' | wc -l
 du -sh assets_pixel
 echo "::notice::ETAPA importar + exportar projeto Xcode =="

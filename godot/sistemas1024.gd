@@ -330,9 +330,62 @@ const QUESTS := [
     ["q_vulcao", "Forja Acesa", "Forja do Vulcao", "ferreira_vulcao",
      "A forja da Marta so acende com nucleo de lava de verdade. Enfrente o elemental nas encostas e traga o nucleo ainda quente.",
      "coletar", "nucleo_lava", 3, 3500, 3000, "escudo_ferro", 1, 18, ""],
+    # cadeia principal da historia: Capital -> cidades -> bosses do fundo
+    ["hist_1", "Historia I: Estradas Cercadas", "Capital Miragem", "ancia_luma",
+     "A Ancia conta que a Miragem esta fechando as estradas. Prove que aguenta a floresta: derrote lobos fora dos muros.",
+     "matar", "lobo", 10, 500, 500, "pocao_vida", 5, 2, "q_capital"],
+    ["hist_2", "Historia II: Recado pro Porto", "Vila do Porto", "marinheiro_porto",
+     "Leve o recado da Ancia ao Velho Caio e limpe as cavernas rasas de esqueletos no caminho.",
+     "matar", "esqueleto", 8, 900, 900, "pocao_mana", 4, 6, "hist_1"],
+    ["hist_3", "Historia III: Areia e Tumulos", "Oasis do Sul", "mercador_oasis",
+     "Salim viu mumias saindo dos tumulos do deserto. Derrote-as e traga faixas como prova.",
+     "coletar", "faixa_mumia", 6, 2200, 2000, "pocao_vida_grande", 2, 14, "hist_2"],
+    ["hist_4", "Historia IV: Branco Silencioso", "Cidade da Neve", "cacadora_neve",
+     "Inga perdeu caçadores pro yeti. Cace o branco e volte com chifres.",
+     "coletar", "chifre_yeti", 3, 4000, 3600, "arco_curto", 1, 18, "hist_3"],
+    ["hist_5", "Historia V: A Bruxa do Pantano", "Porto do Pantano", "herbalista_pantano",
+     "A bruxa esta envenenando o porto. Dona Zefa pede que voce a enfrente.",
+     "matar", "bruxa", 3, 5500, 5000, "pocao_mana_grande", 3, 20, "hist_4"],
+    ["hist_6", "Historia VI: Orcs Organizados", "Cidade da Floresta", "guia_floresta",
+     "Tomas achou bandeira orc nas masmorras. Quebre a guarda deles.",
+     "matar", "orc_guerreiro", 10, 8000, 7500, "espada_longa", 1, 26, "hist_5"],
+    ["hist_7", "Historia VII: Mortos que Andam", "Capital Miragem", "ancia_luma",
+     "As catacumbas acordaram. A Ancia manda descer e calar os vampiros.",
+     "matar", "vampiro", 5, 14000, 13000, "cota_malha", 1, 36, "hist_6"],
+    ["hist_8", "Historia VIII: Cristal Vivo", "Forja do Vulcao", "ferreira_vulcao",
+     "Marta quer cristal da gruta pra forjar a lamina que fere o Guardiao.",
+     "coletar", "cristal_miragem", 5, 20000, 19000, "lamina_cristal", 1, 46, "hist_7"],
+    ["hist_9", "Historia IX: O Dragao Anciao", "Capital Miragem", "ancia_luma",
+     "Antes do Guardiao, o Dragao Anciao guarda o fundo. Derrote ele.",
+     "matar", "dragao_anciao", 1, 35000, 32000, "armadura_placas", 1, 58, "hist_8"],
+    # secundarias por cidade
+    ["sec_capital", "Bandidos da Estrada", "Capital Miragem", "comerciante_capital",
+     "Rui perdeu duas carroças pros bandidos da floresta. De um jeito neles.",
+     "matar", "bandido", 8, 700, 650, "pocao_vida", 4, 4, ""],
+    ["sec_forja_capital", "Minerio pro Bento", "Capital Miragem", "ferreiro_capital",
+     "Bento paga bem por minerio de ferro dos goblins mineiros.",
+     "coletar", "minerio_ferro", 10, 900, 800, "escudo_madeira", 1, 6, ""],
+    ["sec_neve", "Peles Brancas", "Cidade da Neve", "cacadora_neve",
+     "Inga compra pele branca pra roupa de inverno da cidade.",
+     "coletar", "pele_branca", 8, 1500, 1300, "pocao_vida", 4, 11, ""],
+    ["sec_floresta", "Aranhas da Mata", "Cidade da Floresta", "guia_floresta",
+     "Aranha demais na trilha das carroças. Tomas pede limpeza.",
+     "matar", "aranha", 12, 650, 600, "flecha", 40, 3, ""],
+    ["sec_porto", "Ratos do Porão", "Vila do Porto", "marinheiro_porto",
+     "Rato de caverna entrou no armazem do porto. Caio quer caudas.",
+     "coletar", "cauda_rato", 12, 450, 420, "pao", 6, 3, ""],
+    ["sec_oasis", "Cobras na Trilha", "Oasis do Sul", "mercador_oasis",
+     "Cobra do deserto fechou a trilha do oasis. Salim paga pela limpeza.",
+     "matar", "cobra", 10, 1100, 1000, "pocao_mana", 3, 9, ""],
+    ["sec_pantano", "Couro de Crocodilo", "Porto do Pantano", "herbalista_pantano",
+     "Zefa faz bolsa de remedio com couro de crocodilo do pantano.",
+     "coletar", "couro_crocodilo", 6, 2000, 1800, "pocao_vida_grande", 2, 14, ""],
+    ["sec_vulcao", "Escamas de Fogo", "Forja do Vulcao", "ferreira_vulcao",
+     "Escama de lagarto de fogo reveste a forja da Marta.",
+     "coletar", "escama_fogo", 10, 3200, 3000, "pocao_vida_grande", 3, 20, ""],
     ["q_fundo", "O Guardiao da Miragem", "Capital Miragem", "ancia_luma",
      "No fundo, quinze andares abaixo da praca, o Guardiao segura a Miragem fechada. Derrote ele e traga um fragmento como prova. A Ancia espera.",
-     "matar", "guardiao_miragem", 1, 50000, 40000, "lamina_cristal", 1, 60, "q_vulcao"],
+     "matar", "guardiao_miragem", 1, 50000, 40000, "lamina_cristal", 1, 60, "hist_9"],
 ]
 
 # ---------------- magias do jogador (nomes nossos) ----------------
@@ -345,7 +398,42 @@ const MAGIAS := {
     "raio_curto": ["Raio Curto", 45, 4.0, 20, 110, 230, 8.0, 0.0, 0, "raio"],
     "onda_cristal": ["Onda de Cristal", 70, 6.0, 32, 160, 340, 6.0, 3.5, 0, "cristal"],
     "restauracao_maior": ["Restauracao Maior", 60, 8.0, 30, 0, 0, 0.0, 0.0, 420, "cura"],
+    # vocacao: cavaleiro
+    "golpe_escudo": ["Golpe de Escudo", 15, 5.0, 6, 50, 110, 2.2, 0.0, 0, "fisico"],
+    "furia_capital": ["Furia da Capital", 40, 9.0, 24, 140, 300, 3.2, 2.6, 0, "fisico"],
+    # vocacao: arqueiro
+    "flecha_perfurante": ["Flecha Perfurante", 18, 4.0, 6, 60, 130, 8.5, 0.0, 0, "distancia"],
+    "chuva_flechas": ["Chuva de Flechas", 45, 9.0, 26, 130, 280, 8.0, 3.2, 0, "distancia"],
+    # vocacao: mago
+    "bola_fogo": ["Bola de Fogo", 35, 4.5, 10, 90, 190, 8.0, 2.2, 0, "fogo"],
+    "tempestade_miragem": ["Tempestade da Miragem", 90, 12.0, 40, 240, 520, 7.0, 4.0, 0, "raio"],
+    # vocacao: druida
+    "cura_natureza": ["Cura da Natureza", 25, 5.0, 6, 0, 0, 0.0, 0.0, 220, "cura"],
+    "raizes_pantano": ["Raizes do Pantano", 38, 7.0, 20, 110, 240, 7.5, 3.0, 0, "veneno"],
 }
+# vocacao -> [nome, descricao, mult_hp, mult_mp, arma_inicial, [magias]]
+const VOCACOES := {
+    "cavaleiro": ["Cavaleiro", "Tanque de espada e escudo. Muita vida, magia curta.", 1.45, 0.7, "espada_curta",
+        ["golpe_escudo", "toque_restaurador", "furia_capital"]],
+    "arqueiro": ["Arqueiro", "Dano a distancia e velocidade. Usa flechas.", 1.0, 1.0, "arco_curto",
+        ["flecha_perfurante", "toque_restaurador", "chuva_flechas"]],
+    "mago": ["Mago", "Magia de area devastadora, pouca vida.", 0.75, 1.8, "cajado_miragem",
+        ["chama_miragem", "lanca_gelo", "bola_fogo", "tempestade_miragem"]],
+    "druida": ["Druida", "Cura forte e veneno da natureza.", 1.05, 1.45, "cajado_miragem",
+        ["cura_natureza", "lanca_gelo", "raizes_pantano", "restauracao_maior"]],
+}
+# companheiros NPC de party/guild offline (sem online/servidor)
+const COMPANHEIROS := {
+    "ivo": ["Ivo Escudeiro", "cavaleiro", 180, 40, 26],
+    "lia": ["Lia Arqueira", "arqueiro", 130, 60, 34],
+    "sibila": ["Sibila Aprendiz", "mago", 100, 130, 46],
+    "zefa": ["Zefa Curandeira", "druida", 120, 110, 20],
+}
+const GUILD_NOME := "Guilda da Miragem"
+const CASA_PRECO := 5000
+const MOVEIS_CASA := {"cama": ["Cama", 400], "mesa": ["Mesa de Carvalho", 250],
+    "tapete": ["Tapete Vermelho", 300], "lareira": ["Lareira", 600],
+    "estante": ["Estante de Livros", 450], "trofeu": ["Trofeu de Cacada", 800]}
 
 const SKILLS := ["Espada", "Machado", "Clava", "Distancia", "Escudo",
     "Magia", "Velocidade"]
@@ -371,6 +459,10 @@ var equipamento := {"arma": "espada_curta", "armadura": "tunica",
 var skill_xp: Array = [0, 0, 0, 0, 0, 0, 0]
 var quests_estado := {}       # id -> {estado, progresso}
 var quests_feitas: Array = [] # ids entregues (compat sistemas2048)
+var vocacao := ""             # cavaleiro|arqueiro|mago|druida ("" = nao escolheu)
+var casa := {"propria": false, "moveis": [], "bau": []}  # casa do jogador
+var guild := {"nome": "", "nivel": 0, "contribuicao": 0}
+var party: Array = []         # ids de COMPANHEIROS (NPCs offline)
 var monstros_ativos: Array = []
 var corpos: Array = []        # [{pos:Vector2, andar, itens:[[id,qtd]], expira}]
 var alvo_uid := -1
@@ -386,7 +478,7 @@ func _init() -> void:
     rng.seed = 2027
     jogador = {"nome": "H4YZ1N", "nivel": 1, "xp": 0, "hp": 150, "hp_max": 150,
         "mp": 50, "mp_max": 50, "ouro": 100, "pos": Vector2(1024, 1040),
-        "andar": 7, "mortes": 0, "kills": 0}
+        "andar": 7, "mortes": 0, "kills": 0, "vocacao": ""}
     mochila_adicionar("pocao_vida", 3)
     mochila_adicionar("pao", 2)
 
@@ -544,8 +636,13 @@ func _recalcular_maximos() -> void:
     var n := int(jogador["nivel"])
     var hp_ant := int(jogador["hp_max"])
     var mp_ant := int(jogador["mp_max"])
-    jogador["hp_max"] = 150 + (n - 1) * 15
-    jogador["mp_max"] = 50 + (n - 1) * 10
+    var mult_hp := 1.0
+    var mult_mp := 1.0
+    if VOCACOES.has(vocacao):
+        mult_hp = float(VOCACOES[vocacao][2])
+        mult_mp = float(VOCACOES[vocacao][3])
+    jogador["hp_max"] = int(round(float(150 + (n - 1) * 15) * mult_hp))
+    jogador["mp_max"] = int(round(float(50 + (n - 1) * 10) * mult_mp))
     jogador["hp"] = clampi(int(jogador["hp"]) + int(jogador["hp_max"]) - hp_ant,
         1, int(jogador["hp_max"]))
     jogador["mp"] = clampi(int(jogador["mp"]) + int(jogador["mp_max"]) - mp_ant,
@@ -855,8 +952,12 @@ func catalogo_npc(npc_id: String) -> Array:
     if npc.is_empty():
         return saida
     for item_id in npc["vende"]:
+        var def := item_def(String(item_id))
         saida.append({"id": String(item_id), "nome": nome_item(String(item_id)),
-            "preco": preco_compra_npc(npc_id, String(item_id))})
+            "preco": preco_compra_npc(npc_id, String(item_id)),
+            "peso": float(def["peso"]), "tipo": String(def["tipo"]),
+            "preco_venda": preco_venda_npc(npc_id, String(item_id)),
+            "tenho": mochila_contar(String(item_id))})
     return saida
 
 func comprar(npc_id: String, item_id: String, qtd: int) -> Dictionary:
@@ -1135,6 +1236,9 @@ func _usar_magia(magia_id: String, uid_alvo: int, eventos: Array) -> Dictionary:
     var d := magia_def(magia_id)
     if d.is_empty():
         return {"ok": false, "motivo": "magia_invalida"}
+    if vocacao != "" and not magias_da_vocacao().has(magia_id) \
+            and magia_id != "toque_restaurador":
+        return {"ok": false, "motivo": "magia_de_outra_vocacao"}
     if int(jogador["nivel"]) < int(d["nivel_min"]):
         return {"ok": false, "motivo": "nivel_baixo", "nivel_min": int(d["nivel_min"])}
     if float(_cds_magia.get(magia_id, 0.0)) > 0.0:
@@ -1461,6 +1565,8 @@ func serializar() -> Dictionary:
         "skill_xp": skill_xp.duplicate(),
         "quests_estado": quests_estado.duplicate(true),
         "quests_feitas": quests_feitas.duplicate(),
+        "vocacao": vocacao, "casa": casa.duplicate(true),
+        "guild": guild.duplicate(true), "party": party.duplicate(),
     }
 
 func desserializar(dados: Dictionary) -> bool:
@@ -1495,6 +1601,15 @@ func desserializar(dados: Dictionary) -> bool:
         quests_estado = (dados["quests_estado"] as Dictionary).duplicate(true)
     if dados.get("quests_feitas") is Array:
         quests_feitas = (dados["quests_feitas"] as Array).duplicate()
+    vocacao = String(dados.get("vocacao", ""))
+    if dados.get("casa") is Dictionary:
+        casa = (dados["casa"] as Dictionary).duplicate(true)
+    if dados.get("guild") is Dictionary:
+        guild = (dados["guild"] as Dictionary).duplicate(true)
+    if dados.get("party") is Array:
+        party = (dados["party"] as Array).duplicate()
+    jogador["vocacao"] = vocacao
+    _recalcular_maximos()
     return true
 
 func salvar(caminho := SAVE_PATH) -> bool:
@@ -1509,3 +1624,138 @@ func carregar(caminho := SAVE_PATH) -> bool:
         return false
     var dados: Variant = JSON.parse_string(FileAccess.get_file_as_string(caminho))
     return desserializar(dados) if dados is Dictionary else false
+
+
+# ---------------- vocacao / casa / guild / party (offline) ----------------
+static func vocacao_def(id: String) -> Dictionary:
+    if not VOCACOES.has(id):
+        return {}
+    var r: Array = VOCACOES[id]
+    return {"id": id, "nome": String(r[0]), "descricao": String(r[1]),
+        "mult_hp": float(r[2]), "mult_mp": float(r[3]),
+        "arma_inicial": String(r[4]), "magias": (r[5] as Array).duplicate()}
+
+func escolher_vocacao(id: String) -> Dictionary:
+    if not VOCACOES.has(id):
+        return {"ok": false, "motivo": "vocacao_invalida"}
+    if vocacao != "":
+        return {"ok": false, "motivo": "ja_escolheu", "vocacao": vocacao}
+    vocacao = id
+    jogador["vocacao"] = id
+    _recalcular_maximos()
+    jogador["hp"] = int(jogador["hp_max"])
+    jogador["mp"] = int(jogador["mp_max"])
+    var arma := String(VOCACOES[id][4])
+    if mochila_adicionar_parcial(arma, 1) > 0:
+        equipar(arma)
+    if id == "arqueiro":
+        mochila_adicionar_parcial("flecha", 50)
+    return {"ok": true, "vocacao": id, "nome": String(VOCACOES[id][0])}
+
+func magias_da_vocacao() -> Array:
+    if VOCACOES.has(vocacao):
+        return (VOCACOES[vocacao][5] as Array).duplicate()
+    return ["chama_miragem", "lanca_gelo", "toque_restaurador"]
+
+func cooldown_magia(id: String) -> float:
+    return maxf(0.0, float(_cds_magia.get(id, 0.0)))
+
+# casa do jogador: comprar, decorar, bau (container proprio)
+func comprar_casa() -> Dictionary:
+    if bool(casa.get("propria", false)):
+        return {"ok": false, "motivo": "ja_tem_casa"}
+    if int(jogador["ouro"]) < CASA_PRECO:
+        return {"ok": false, "motivo": "sem_ouro", "preco": CASA_PRECO}
+    _mudar_ouro(-CASA_PRECO)
+    casa["propria"] = true
+    return {"ok": true, "preco": CASA_PRECO}
+
+func comprar_movel(id: String) -> Dictionary:
+    if not bool(casa.get("propria", false)):
+        return {"ok": false, "motivo": "sem_casa"}
+    if not MOVEIS_CASA.has(id):
+        return {"ok": false, "motivo": "movel_invalido"}
+    if (casa["moveis"] as Array).has(id):
+        return {"ok": false, "motivo": "ja_tem"}
+    var preco := int(MOVEIS_CASA[id][1])
+    if int(jogador["ouro"]) < preco:
+        return {"ok": false, "motivo": "sem_ouro", "preco": preco}
+    _mudar_ouro(-preco)
+    (casa["moveis"] as Array).append(id)
+    return {"ok": true, "preco": preco}
+
+func bau_guardar(item_id: String, qtd: int) -> bool:
+    if not bool(casa.get("propria", false)) or qtd <= 0:
+        return false
+    if not mochila_remover(item_id, qtd):
+        return false
+    for s in casa["bau"]:
+        if String(s.get("id", "")) == item_id:
+            s["qtd"] = int(s["qtd"]) + qtd
+            return true
+    (casa["bau"] as Array).append({"id": item_id, "qtd": qtd})
+    return true
+
+func bau_retirar(item_id: String, qtd: int) -> bool:
+    if not bool(casa.get("propria", false)) or qtd <= 0:
+        return false
+    for s in casa["bau"]:
+        if String(s.get("id", "")) == item_id and int(s["qtd"]) >= qtd:
+            if not mochila_adicionar(item_id, qtd):
+                return false
+            s["qtd"] = int(s["qtd"]) - qtd
+            if int(s["qtd"]) <= 0:
+                (casa["bau"] as Array).erase(s)
+            return true
+    return false
+
+func descansar_casa() -> Dictionary:
+    if not bool(casa.get("propria", false)):
+        return {"ok": false, "motivo": "sem_casa"}
+    jogador["hp"] = int(jogador["hp_max"])
+    jogador["mp"] = int(jogador["mp_max"])
+    return {"ok": true}
+
+# guild offline: fundar, contribuir ouro -> nivel/bonus de XP de quest
+func fundar_guild() -> Dictionary:
+    if String(guild.get("nome", "")) != "":
+        return {"ok": false, "motivo": "ja_tem_guild"}
+    if int(jogador["ouro"]) < 1000:
+        return {"ok": false, "motivo": "sem_ouro", "preco": 1000}
+    _mudar_ouro(-1000)
+    guild = {"nome": GUILD_NOME, "nivel": 1, "contribuicao": 1000}
+    return {"ok": true, "nome": GUILD_NOME}
+
+func contribuir_guild(qtd: int) -> Dictionary:
+    if String(guild.get("nome", "")) == "" or qtd <= 0:
+        return {"ok": false, "motivo": "sem_guild"}
+    if int(jogador["ouro"]) < qtd:
+        return {"ok": false, "motivo": "sem_ouro"}
+    _mudar_ouro(-qtd)
+    guild["contribuicao"] = int(guild["contribuicao"]) + qtd
+    guild["nivel"] = 1 + int(guild["contribuicao"]) / 5000
+    return {"ok": true, "nivel": int(guild["nivel"])}
+
+# party offline: companheiros NPC que seguem e batem junto (main desenha)
+func recrutar_companheiro(id: String) -> Dictionary:
+    if not COMPANHEIROS.has(id):
+        return {"ok": false, "motivo": "companheiro_invalido"}
+    if party.has(id):
+        return {"ok": false, "motivo": "ja_na_party"}
+    if party.size() >= 3:
+        return {"ok": false, "motivo": "party_cheia"}
+    party.append(id)
+    return {"ok": true, "nome": String(COMPANHEIROS[id][0])}
+
+func dispensar_companheiro(id: String) -> bool:
+    if party.has(id):
+        party.erase(id)
+        return true
+    return false
+
+func dano_party() -> int:
+    var total := 0
+    for id in party:
+        if COMPANHEIROS.has(String(id)):
+            total += int(COMPANHEIROS[String(id)][4])
+    return total

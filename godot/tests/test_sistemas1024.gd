@@ -208,7 +208,7 @@ func _init() -> void:
     check(String(s8.aceitar_quest("q_fundo")["motivo"]) == "pre_requisito",
         "quest final exige pre-requisito")
     s8.jogador["nivel"] = 60
-    s8.quests_feitas.append("q_vulcao")
+    s8.quests_feitas.append("hist_9")
     check(bool(s8.aceitar_quest("q_fundo")["ok"]), "aceita quest final")
     s8._registrar_morte_quest("guardiao_miragem")
     check(s8.progresso_quest("q_fundo") == 1, "progresso matar boss")
