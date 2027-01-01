@@ -20,7 +20,8 @@ curl -fL --retry 3 -o "$WORK/templates.tpz" \
   "https://github.com/godotengine/godot/releases/download/$GODOT_VER/Godot_v${GODOT_VER}_export_templates.tpz"
 TPL_DIR="$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
 mkdir -p "$TPL_DIR"
-unzip -q -o "$WORK/templates.tpz" -d "$WORK/tpz"
+unzip -q -o "$WORK/templates.tpz" "templates/ios.zip" "templates/version.txt" -d "$WORK/tpz"
+rm -f "$WORK/templates.tpz" "$WORK/godot.zip"
 cp "$WORK/tpz/templates/"* "$TPL_DIR/" 2>/dev/null || cp "$WORK/tpz/"* "$TPL_DIR/"
 ls "$TPL_DIR"
 
@@ -28,7 +29,15 @@ cp -f ../iOS/AppIcon1024.png icon.png 2>/dev/null || true
 echo "== importar + exportar projeto Xcode =="
 "$GODOT" --headless --path . --import || true
 rm -rf ../build-ios && mkdir -p ../build-ios
-"$GODOT" --headless --path . --export-release "iOS" ../build-ios/H4Miragem.ipa
+df -h . | tail -1; du -sh assets
+set +e
+"$GODOT" --headless --verbose --path . --export-release "iOS" ../build-ios/H4Miragem.ipa
+EXPORT_EXIT=$?
+set -e
+echo "export exit=$EXPORT_EXIT"
+ls -la ../build-ios; du -sh ../build-ios/* 2>/dev/null | head
+test "$EXPORT_EXIT" -eq 0
+rm -rf assets/texturas-4k  # pck ja empacotado, libera disco p/ Xcode
 ls -la ../build-ios
 XCODEPROJ="$(find ../build-ios -maxdepth 2 -name '*.xcodeproj' | head -1)"
 test -n "$XCODEPROJ"
