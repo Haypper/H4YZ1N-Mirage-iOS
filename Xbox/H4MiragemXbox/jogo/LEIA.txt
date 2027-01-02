@@ -1,0 +1,3 @@
+Esta pasta recebe o export Web (single-thread) do Godot no CI
+(.github/workflows/build-xbox.yml, preset "Web Xbox" -> jogo/index.html).
+Nao commitar os arquivos exportados aqui; so este LEIA.txt fica no repo.

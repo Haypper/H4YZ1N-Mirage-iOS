@@ -35,14 +35,17 @@
  <ItemGroup>
   <Compile Include="App.xaml.cs"><DependentUpon>App.xaml</DependentUpon></Compile>
   <Compile Include="MainPage.xaml.cs"><DependentUpon>MainPage.xaml</DependentUpon></Compile>
+  <Compile Include="LanBridge.cs"/>
   <Compile Include="Properties\AssemblyInfo.cs"/>
  </ItemGroup>
  <ItemGroup>
   <AppxManifest Include="Package.appxmanifest"><SubType>Designer</SubType></AppxManifest>
   <None Include="H4MiragemXbox_TemporaryKey.pfx"/>
+  <None Include="Properties\Default.rd.xml"/>
  </ItemGroup>
  <ItemGroup>
-  <Content Include="index.html"/>
+  <!-- Export Web do Godot, gerado no CI pra dentro de jogo\ (index.html, .js, .wasm, .pck) -->
+  <Content Include="jogo\**\*"/>
   <Content Include="Assets\SplashScreen.png"/>
   <Content Include="Assets\Square150x150Logo.png"/>
   <Content Include="Assets\Square44x44Logo.png"/>
@@ -55,6 +58,17 @@
  </ItemGroup>
  <ItemGroup>
   <PackageReference Include="Microsoft.NETCore.UniversalWindowsPlatform"><Version>6.2.14</Version></PackageReference>
+  <PackageReference Include="Microsoft.UI.Xaml"><Version>2.8.7</Version></PackageReference>
+  <PackageReference Include="Microsoft.Web.WebView2"><Version>1.0.2849.39</Version></PackageReference>
  </ItemGroup>
  <Import Project="$(MSBuildExtensionsPath)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets"/>
+ <!-- Export Web do Godot antes de empacotar (workflow atual nao exporta;
+      se o workflow novo ja exportou, o script pula). Os arquivos gerados
+      entram como Content aqui porque nao existiam na avaliacao inicial. -->
+ <Target Name="ExportarJogoWeb" BeforeTargets="BeforeBuild">
+  <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\build-web.ps1&quot;" />
+  <ItemGroup>
+   <Content Include="jogo\index.*" />
+  </ItemGroup>
+ </Target>
 </Project>

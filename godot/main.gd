@@ -109,6 +109,25 @@ var grade_tile := Vector2i(-99, -99)
 
 var joy := Vector2.ZERO; var joy_id := -1; var joy_origin := Vector2.ZERO
 var joy_knob: Panel
+# Controle Xbox (gamepad, WebView2/Gamepad API -> joypad Godot; no
+# iPhone sem controle nada muda). Mapa: stick esq./D-pad mover
+# (deadzone 0,25, magnitude proporcional igual analogico de toque;
+# toque ativo manda), A atacar, B falar, X skill0, Y skill1,
+# LB skill2, RB pocao, LT curar, RT comer, L3 correr (segurar,
+# = Shift), R3 montaria, stick dir. Y zoom, Start pause, Back mapa.
+# Janela aberta: A = ui_accept nativo no botao focado (foco garantido
+# em _pad_garantir_foco), D-pad/stick navega, B fecha a janela de
+# cima (vocacao nao: escolher com A); digitando, B sai do campo.
+# Mapa grande: stick/D-pad pan, A marcador no centro, LB/RB zoom,
+# X/Y andar z-/z+, B/Back fecha. Acao de gameplay so sem janela e
+# sem digitar, senao A atacava junto com o ui_accept do overlay.
+const PAD_DEADZONE := 0.25
+var pad_id := -1
+var pad_vistos := {}   # id -> true (log "conectado" 1x por conexao)
+var pad_ant := {}      # botao/eixo+100 -> bool (edge detection)
+var pad_mov := Vector2.ZERO
+var pad_correndo := false
+var pad_mapa_pan := false
 var chat_log: Array[String] = ["H4: H4 Miragem - mapa 1024x1024, 16 andares.",
 	"H4: Capital Miragem - fale com a Ancia Luma (E), cace fora da praca.",
 	"H4: Segure um item p/ inspecionar; arraste p/ o chao p/ dropar."]
@@ -2928,6 +2947,15 @@ func _estilo(cor: Color, borda: Color, raio := 6, largura_borda := 2) -> StyleBo
 	sb.set_corner_radius_all(raio)
 	return sb
 
+func _estilo_foco(b: BaseButton) -> void:
+	# anel dourado do foco (navegacao por controle/teclado no overlay)
+	var sb := StyleBoxFlat.new()
+	sb.draw_center = false
+	sb.border_color = Color(1.0, 0.85, 0.35)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(8)
+	b.add_theme_stylebox_override("focus", sb)
+
 func _slot(parent: Control, pos: Vector2, lado: float) -> Dictionary:
 	# slot classico: fundo escuro, borda dourada, icone, quantidade, nome
 	var painel := Panel.new()
@@ -3054,6 +3082,7 @@ func _build_hud() -> void:
 	# zoom +/- do minimapa (canto inferior direito, botoes tocaveis)
 	for zb in [["+", -1, Vector2(216, 72)], ["-", 1, Vector2(252, 72)]]:
 		var btn_z := Button.new()
+		btn_z.focus_mode = Control.FOCUS_NONE
 		btn_z.text = String(zb[0])
 		btn_z.position = zb[2]; btn_z.size = Vector2(32, 32)
 		btn_z.add_theme_font_size_override("font_size", 20)
@@ -3211,6 +3240,7 @@ func _build_hud() -> void:
 	_build_overlays_v11(layer)
 	# botao Menu (casa/guild/party/vocacao) sob a battle list
 	var btn_menu := Button.new(); btn_menu.text = "Menu: Casa / Guild / Party"
+	btn_menu.focus_mode = Control.FOCUS_NONE
 	btn_menu.add_theme_font_size_override("font_size", 15)
 	btn_menu.add_theme_stylebox_override("normal",
 		_estilo(Color(0.16, 0.10, 0.06, 0.95), Color(0.85, 0.65, 0.30), 8))
@@ -3320,7 +3350,8 @@ func _build_mapa_grande(_layer: CanvasLayer) -> void:
 		btn.text = String(zb[0])
 		btn.name = "BtnMapa_" + String(zb[0]).replace("+", "mais").replace("-", "menos")
 		btn.size = Vector2(68, 54)
-		btn.focus_mode = Control.FOCUS_NONE
+		btn.focus_mode = Control.FOCUS_ALL
+		_estilo_foco(btn)
 		btn.mouse_filter = Control.MOUSE_FILTER_STOP
 		btn.add_theme_font_size_override("font_size", 26)
 		btn.add_theme_stylebox_override("normal",
@@ -3493,7 +3524,10 @@ Criaturas eliminadas: %d" % [
 
 # ---------- gameplay ----------
 func _process(delta: float) -> void:
-	if not pronto or pausado:
+	if not pronto:
+		return
+	_pad_poll(delta)  # antes do pause: Start/B fecham, foco do overlay
+	if pausado:
 		return  # v16 pause: mundo/IA/clima/animacao parados de verdade
 	_checar_hold_item()
 	swing_t = maxf(0.0, swing_t - delta)
@@ -3508,6 +3542,11 @@ func _process(delta: float) -> void:
 	if joy.length() > 0.01:
 		dir = joy
 		mag_analog = 0.45 + 0.55 * joy.length()  # empurrar pouco = andar devagar
+	elif joy_id == -1 and pad_mov.length() > 0.01:
+		# controle: mesma magnitude proporcional do analogico de toque
+		# (toque ativo manda; teclado continua valendo sem os dois)
+		dir = pad_mov
+		mag_analog = 0.45 + 0.55 * pad_mov.length()
 	var digitando := get_viewport().gui_get_focus_owner() is LineEdit
 	if digitando or mapa_aberto or (loja_overlay and loja_overlay.visible) \
 			or (menu_overlay and menu_overlay.visible) \
@@ -3520,7 +3559,8 @@ func _process(delta: float) -> void:
 	if dir.length() > 0.01:
 		dir = dir.normalized()
 		facing = dir
-		var vel := (6.4 if Input.is_key_pressed(KEY_SHIFT) else 4.6) * mag_analog
+		var vel := (6.4 if Input.is_key_pressed(KEY_SHIFT) \
+				or pad_correndo else 4.6) * mag_analog
 		vel *= 1.0 + sis.bonus_montaria()
 		var antes := p_pos
 		_mover(dir * vel * delta)
@@ -3578,14 +3618,26 @@ func _process(delta: float) -> void:
 	if not alvo_remoto.is_empty() \
 			and _remoto_por_id(alvo_remoto.get("id", "")).is_empty():
 		alvo_remoto = {}
-	if not digitando and Input.is_key_pressed(KEY_SPACE): _attack()
-	if not digitando and Input.is_key_pressed(KEY_1): _skill(0)
-	if not digitando and Input.is_key_pressed(KEY_2): _skill(1)
-	if not digitando and Input.is_key_pressed(KEY_3): _skill(2)
-	if not digitando and Input.is_key_pressed(KEY_Q): _potion()
-	if not digitando and Input.is_key_pressed(KEY_R): _curar_magia()
-	if not digitando and Input.is_key_pressed(KEY_F): _comer()
-	if not digitando and Input.is_key_pressed(KEY_E): _talk()
+	# botao de overlay focado (controle): Espaco e ui_accept dele,
+	# nao ataca junto; sem foco, teclas iguais a antes.
+	var sem_foco_botao := not (get_viewport().gui_get_focus_owner()
+		is BaseButton)
+	if not digitando and sem_foco_botao \
+			and Input.is_key_pressed(KEY_SPACE): _attack()
+	if not digitando and sem_foco_botao \
+			and Input.is_key_pressed(KEY_1): _skill(0)
+	if not digitando and sem_foco_botao \
+			and Input.is_key_pressed(KEY_2): _skill(1)
+	if not digitando and sem_foco_botao \
+			and Input.is_key_pressed(KEY_3): _skill(2)
+	if not digitando and sem_foco_botao \
+			and Input.is_key_pressed(KEY_Q): _potion()
+	if not digitando and sem_foco_botao \
+			and Input.is_key_pressed(KEY_R): _curar_magia()
+	if not digitando and sem_foco_botao \
+			and Input.is_key_pressed(KEY_F): _comer()
+	if not digitando and sem_foco_botao \
+			and Input.is_key_pressed(KEY_E): _talk()
 	if Input.is_key_pressed(KEY_EQUAL) or Input.is_key_pressed(KEY_KP_ADD):
 		tile_px = clampf(tile_px + delta * 22.0, 30.0, 58.0); grade_tile = Vector2i(-99, -99)
 	if Input.is_key_pressed(KEY_MINUS) or Input.is_key_pressed(KEY_KP_SUBTRACT):
@@ -4031,7 +4083,8 @@ func _build_inspecao() -> void:
 	var btn_x := Button.new()
 	btn_x.name = "BtnFecharInspecao"; btn_x.text = "X"
 	btn_x.position = Vector2(516, 14); btn_x.size = Vector2(50, 50)
-	btn_x.focus_mode = Control.FOCUS_NONE
+	btn_x.focus_mode = Control.FOCUS_ALL
+	_estilo_foco(btn_x)
 	btn_x.add_theme_font_size_override("font_size", 24)
 	btn_x.add_theme_stylebox_override("normal",
 		_estilo(Color(0.22, 0.15, 0.08, 0.98), Color(0.85, 0.65, 0.30), 8))
@@ -4296,6 +4349,8 @@ func _build_container() -> void:
 		var sl := _slot(painel,
 			Vector2(24 + (i % 8) * 90, 104 + (i / 8) * 76), 68)
 		cont_slots.append(sl)
+		(sl["btn"] as Button).focus_mode = Control.FOCUS_ALL
+		_estilo_foco(sl["btn"] as Button)
 		var idx := i
 		(sl["btn"] as Button).name = "SlotMochila_%d" % idx
 		(sl["btn"] as Button).pressed.connect(
@@ -4307,6 +4362,8 @@ func _build_container() -> void:
 		var sl2 := _slot(painel,
 			Vector2(24 + (i % 8) * 90, 366 + (i / 8) * 62), 54)
 		cont_inv_slots.append(sl2)
+		(sl2["btn"] as Button).focus_mode = Control.FOCUS_ALL
+		_estilo_foco(sl2["btn"] as Button)
 		var idx2 := i
 		(sl2["btn"] as Button).name = "SlotGuardar_%d" % idx2
 		(sl2["btn"] as Button).pressed.connect(
@@ -4324,7 +4381,8 @@ func _botao_container(pai: Control, texto: String, pos: Vector2,
 	b.name = "BtnMochila_" + texto.replace(" ", "_")
 	b.text = texto
 	b.position = pos; b.size = Vector2(220, 62)
-	b.focus_mode = Control.FOCUS_NONE
+	b.focus_mode = Control.FOCUS_ALL
+	_estilo_foco(b)
 	b.add_theme_font_size_override("font_size", 20)
 	b.add_theme_stylebox_override("normal",
 		_estilo(Color(0.25, 0.17, 0.09, 0.98), Color(0.85, 0.65, 0.30), 8))
@@ -4670,6 +4728,225 @@ func _joy_atualizar(pos: Vector2) -> void:
 		joy = vetor.normalized() * clampf((len - 0.12) / 0.88, 0.0, 1.0)
 	_mover_knob(vetor.limit_length(1.0))
 
+# ---------- controle Xbox: polling + edge detection ----------
+func _pad_vetor() -> Vector2:
+	# D-pad (magnitude cheia) ou stick esq. com deadzone radial 0,25
+	# reescalada: empurrar pouco = vetor curto = andar devagar.
+	if pad_id < 0:
+		return Vector2.ZERO
+	var dpad := Vector2(
+		(1.0 if Input.is_joy_button_pressed(pad_id,
+			JOY_BUTTON_DPAD_RIGHT) else 0.0)
+		- (1.0 if Input.is_joy_button_pressed(pad_id,
+			JOY_BUTTON_DPAD_LEFT) else 0.0),
+		(1.0 if Input.is_joy_button_pressed(pad_id,
+			JOY_BUTTON_DPAD_DOWN) else 0.0)
+		- (1.0 if Input.is_joy_button_pressed(pad_id,
+			JOY_BUTTON_DPAD_UP) else 0.0))
+	if dpad != Vector2.ZERO:
+		return dpad.normalized()
+	var v := Vector2(Input.get_joy_axis(pad_id, JOY_AXIS_LEFT_X),
+		Input.get_joy_axis(pad_id, JOY_AXIS_LEFT_Y))
+	var len := v.length()
+	if len <= PAD_DEADZONE:
+		return Vector2.ZERO
+	return v.normalized() * clampf(
+		(len - PAD_DEADZONE) / (1.0 - PAD_DEADZONE), 0.0, 1.0)
+
+func _pad_poll(delta: float) -> void:
+	var conectados := Input.get_connected_joypads()
+	if conectados.is_empty():
+		if pad_id != -1:
+			_log("Controle desconectado.")
+		pad_id = -1; pad_vistos.clear(); pad_ant.clear()
+		pad_mov = Vector2.ZERO; pad_correndo = false
+		return
+	if not conectados.has(pad_id):
+		pad_id = int(conectados[0])
+		pad_ant.clear()  # troca de controle nao dispara edge fantasma
+	if not pad_vistos.has(pad_id):
+		pad_vistos[pad_id] = true
+		_log("Controle conectado: %s — A atacar · B falar/fechar · Start pause · Back mapa"
+			% Input.get_joy_name(pad_id))
+	# edge de TODOS os botoes/gatilhos todo frame, mesmo digitando ou
+	# com janela aberta: segurar B fechando overlay nao vira "falar"
+	# no frame seguinte.
+	var apertou := {}
+	for btn in [JOY_BUTTON_A, JOY_BUTTON_B, JOY_BUTTON_X, JOY_BUTTON_Y,
+			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER,
+			JOY_BUTTON_START, JOY_BUTTON_BACK, JOY_BUTTON_RIGHT_STICK]:
+		var agora := Input.is_joy_button_pressed(pad_id, btn)
+		apertou[btn] = agora and not bool(pad_ant.get(btn, false))
+		pad_ant[btn] = agora
+	for eixo in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		var agora_e := Input.get_joy_axis(pad_id, eixo) > 0.5
+		apertou[eixo + 100] = agora_e \
+			and not bool(pad_ant.get(eixo + 100, false))
+		pad_ant[eixo + 100] = agora_e
+	pad_mov = _pad_vetor()
+	pad_correndo = Input.is_joy_button_pressed(pad_id,
+		JOY_BUTTON_LEFT_STICK)
+	if get_viewport().gui_get_focus_owner() is LineEdit:
+		# digitando (chat/LAN): tecla/botao e do campo; B sai do campo
+		# (no web o A no LineEdit focado abre o teclado virtual).
+		if bool(apertou.get(JOY_BUTTON_B, false)):
+			get_viewport().gui_release_focus()
+		return
+	if bool(apertou.get(JOY_BUTTON_START, false)):
+		if pausado:
+			_fechar_pause()
+		else:
+			_abrir_pause()
+		return
+	if bool(apertou.get(JOY_BUTTON_BACK, false)) and not pausado:
+		if mapa_aberto:
+			_fechar_mapa_grande()
+		elif not _janela_aberta():
+			_abrir_mapa_grande()
+		return
+	if pausado:
+		if bool(apertou.get(JOY_BUTTON_B, false)):
+			_fechar_pause()
+			return
+		_pad_garantir_foco()
+		return
+	if mapa_aberto:
+		_pad_mapa(delta, apertou)
+		return
+	if _janela_aberta():
+		if bool(apertou.get(JOY_BUTTON_B, false)):
+			_pad_fechar_janela()
+			return
+		_pad_garantir_foco()  # A = ui_accept nativo, D-pad navega
+		return
+	# gameplay: solta foco de botao (clique/toque em overlay fechado)
+	# pra A nao apertar botao junto com o ataque.
+	if get_viewport().gui_get_focus_owner() is BaseButton:
+		get_viewport().gui_release_focus()
+	if bool(apertou.get(JOY_BUTTON_A, false)): _attack()
+	if bool(apertou.get(JOY_BUTTON_X, false)): _skill(0)
+	if bool(apertou.get(JOY_BUTTON_Y, false)): _skill(1)
+	if bool(apertou.get(JOY_BUTTON_LEFT_SHOULDER, false)): _skill(2)
+	if bool(apertou.get(JOY_BUTTON_B, false)): _talk()
+	if bool(apertou.get(JOY_BUTTON_RIGHT_SHOULDER, false)): _potion()
+	if bool(apertou.get(JOY_AXIS_TRIGGER_LEFT + 100, false)): _curar_magia()
+	if bool(apertou.get(JOY_AXIS_TRIGGER_RIGHT + 100, false)): _comer()
+	if bool(apertou.get(JOY_BUTTON_RIGHT_STICK, false)): _alternar_montaria()
+	var ry := Input.get_joy_axis(pad_id, JOY_AXIS_RIGHT_Y)
+	if absf(ry) > PAD_DEADZONE:
+		# stick dir. p/ cima = zoom + (mesma velocidade do +/-)
+		tile_px = clampf(tile_px - ry * delta * 22.0, 30.0, 58.0)
+		grade_tile = Vector2i(-99, -99)
+
+func _pad_mapa(delta: float, apertou: Dictionary) -> void:
+	# mapa grande sem foco de botao: A e marcador, nao ui_accept.
+	if get_viewport().gui_get_focus_owner() is BaseButton:
+		get_viewport().gui_release_focus()
+	if bool(apertou.get(JOY_BUTTON_B, false)):
+		_fechar_mapa_grande()
+		return
+	if bool(apertou.get(JOY_BUTTON_A, false)):
+		_alternar_marcador(mapa_centro)
+	if bool(apertou.get(JOY_BUTTON_LEFT_SHOULDER, false)):
+		_zoom_mapa_grande(1)   # LB: zoom - (span maior)
+	if bool(apertou.get(JOY_BUTTON_RIGHT_SHOULDER, false)):
+		_zoom_mapa_grande(-1)  # RB: zoom +
+	if bool(apertou.get(JOY_BUTTON_X, false)):
+		_mudar_andar_mapa(-1)
+	if bool(apertou.get(JOY_BUTTON_Y, false)):
+		_mudar_andar_mapa(1)
+	if pad_mov.length() > 0.01:
+		# pan proporcional ao span (igual arrasto: base recortada na
+		# hora, detalhe so ao soltar longe — v15)
+		pad_mapa_pan = true
+		mapa_centro += pad_mov * delta \
+			* float(MAPA_SPANS[mapa_span]) * 0.55
+		_clamp_mapa_centro()
+		mapa_sujo = true
+		if mapa_grande:
+			mapa_grande.queue_redraw()
+	elif pad_mapa_pan:
+		pad_mapa_pan = false
+		if mapa_centro.distance_to(mapa_tex_centro) \
+				> MAPA_SPANS[mapa_span] * 0.18:
+			_assar_mapa_grande()
+
+func _pad_fechar_janela() -> void:
+	# B fecha so a janela de cima (camadas: container 51, inspecao/
+	# pause 50, resto na HUD). Vocacao nao fecha no B: escolher com A.
+	if insp_overlay and insp_overlay.visible:
+		_fechar_inspecao()
+	elif cont_overlay and cont_overlay.visible:
+		_fechar_container()
+	elif perfil_overlay and perfil_overlay.visible:
+		perfil_overlay.visible = false
+	elif lan_overlay and lan_overlay.visible:
+		lan_overlay.visible = false
+		if sis.vocacao == "":
+			_abrir_vocacao()  # igual botao "Jogar (fechar)"
+	elif loja_overlay and loja_overlay.visible:
+		loja_overlay.visible = false
+	elif menu_overlay and menu_overlay.visible:
+		menu_overlay.visible = false
+
+func _pad_overlay_topo() -> Array:
+	# [overlay, nome/texto do botao inicial seguro] — foco comeca em
+	# Fechar/Continuar/Jogar, nao em Comprar/Atacar/Criar (A sem querer
+	# nao gasta ouro nem abre teclado virtual do LineEdit da LAN).
+	if cont_overlay and cont_overlay.visible:
+		return [cont_overlay, "BtnMochila_Fechar"]
+	if pausado and pause_overlay and pause_overlay.visible:
+		return [pause_overlay, "BtnContinuar"]
+	if insp_overlay and insp_overlay.visible:
+		return [insp_overlay, "BtnFecharInspecao"]
+	if perfil_overlay and perfil_overlay.visible:
+		return [perfil_overlay, "Fechar"]
+	if lan_overlay and lan_overlay.visible:
+		return [lan_overlay, "Jogar (fechar)"]
+	if loja_overlay and loja_overlay.visible:
+		return [loja_overlay, "Fechar"]
+	if menu_overlay and menu_overlay.visible:
+		return [menu_overlay, "Fechar"]
+	if vocacao_overlay and vocacao_overlay.visible:
+		return [vocacao_overlay, ""]
+	return []
+
+func _pad_garantir_foco() -> void:
+	# overlay aberto com controle e sem foco dentro dele: foca o botao
+	# inicial (vale p/ abrir por toque/tecla/B e p/ vocacao do _ready).
+	# Sem controle conectado nao mexe: iPhone/toque e teclado iguais.
+	var topo := _pad_overlay_topo()
+	if topo.is_empty():
+		return
+	var ov: Control = topo[0]
+	var dono := get_viewport().gui_get_focus_owner()
+	if dono and ov.is_ancestor_of(dono):
+		return
+	var focaveis: Array = []
+	_pad_coletar_focaveis(ov, focaveis)
+	if focaveis.is_empty():
+		return
+	var alvo: Control = focaveis[0]
+	var pref := String(topo[1])
+	if pref != "":
+		for c in focaveis:
+			if String(c.name) == pref or (c is Button
+					and (c as Button).text == pref):
+				alvo = c
+				break
+	alvo.grab_focus()
+
+func _pad_coletar_focaveis(no: Node, out: Array) -> void:
+	for filho in no.get_children():
+		if filho is Control:
+			var c := filho as Control
+			if c.visible and c.focus_mode == Control.FOCUS_ALL \
+					and (c is BaseButton or c is LineEdit) \
+					and not (c is BaseButton
+						and (c as BaseButton).disabled):
+				out.append(c)
+		_pad_coletar_focaveis(filho, out)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if get_viewport().gui_get_focus_owner() is LineEdit:
 		return  # digitando no chat/login: tecla e do campo
@@ -4946,7 +5223,8 @@ func _painel_overlay(ov: Control, larg: float, alt: float) -> Panel:
 func _botao_overlay(parent: Control, texto: String, pos: Vector2,
 		tam: Vector2, cb: Callable) -> Button:
 	var b := Button.new(); b.text = texto
-	b.focus_mode = Control.FOCUS_NONE
+	b.focus_mode = Control.FOCUS_ALL
+	_estilo_foco(b)
 	b.position = pos; b.size = tam
 	b.add_theme_font_size_override("font_size", 16)
 	b.add_theme_stylebox_override("normal",
@@ -4963,6 +5241,7 @@ func _build_overlays_v11(layer: CanvasLayer) -> void:
 	var lp := _painel_overlay(loja_overlay, 760, 560)
 	loja_titulo = _label(lp, "Loja", Vector2(20, 12), 24, Color(1, 0.88, 0.55))
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true
 	scroll.position = Vector2(16, 56); scroll.size = Vector2(728, 420)
 	lp.add_child(scroll)
 	loja_lista = VBoxContainer.new()
@@ -5094,6 +5373,8 @@ func _atualizar_loja() -> void:
 		rotulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		area.add_child(rotulo)
 		var bc := Button.new(); bc.text = "Comprar x%d" % loja_qtd
+		bc.focus_mode = Control.FOCUS_ALL
+		_estilo_foco(bc)
 		bc.custom_minimum_size = Vector2(140, 48)
 		bc.pressed.connect(func() -> void:
 			var r: Dictionary = sis.comprar(loja_npc, item_id, loja_qtd)
@@ -5106,6 +5387,8 @@ func _atualizar_loja() -> void:
 			_save(); _atualizar_loja(); _refresh_hud(true))
 		linha.add_child(bc)
 		var bv := Button.new(); bv.text = "Vender x%d" % loja_qtd
+		bv.focus_mode = Control.FOCUS_ALL
+		_estilo_foco(bv)
 		bv.custom_minimum_size = Vector2(140, 48)
 		bv.disabled = int(item["preco_venda"]) <= 0 or int(item["tenho"]) <= 0
 		bv.pressed.connect(func() -> void:
@@ -5997,6 +6280,7 @@ func _build_lan(layer: CanvasLayer) -> void:
 	_label(p, "Mundos encontrados na rede (toque pra entrar):",
 		Vector2(24, 294), 16, Color(0.85, 0.92, 0.85))
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true
 	scroll.position = Vector2(20, 324)
 	scroll.size = Vector2(880, 196)
 	p.add_child(scroll)
@@ -6061,7 +6345,8 @@ func _atualizar_lan_ui() -> void:
 		for m in lan.descobertos:
 			var mundo: Dictionary = m
 			var b := Button.new()
-			b.focus_mode = Control.FOCUS_NONE
+			b.focus_mode = Control.FOCUS_ALL
+			_estilo_foco(b)
 			b.custom_minimum_size = Vector2(864, 56)
 			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			b.add_theme_font_size_override("font_size", 18)

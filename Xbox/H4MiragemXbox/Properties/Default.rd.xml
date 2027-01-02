@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Diretivas do .NET Native (Release). Sem isso o toolchain pode podar
+  tipos usados por reflexao pelo WebView2/WinUI2.
+-->
+<Directives xmlns="http://schemas.microsoft.com/netfx/2013/01/metadata">
+  <Application>
+    <Assembly Name="*Application*" Dynamic="Required All"/>
+  </Application>
+</Directives>

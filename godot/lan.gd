@@ -24,6 +24,12 @@ extends Node
 ##
 ## Sem mundo LAN ativo nada sai da rede: offline intacto.
 ## v21: multiplayer e SOMENTE LAN (servidor URL/login removidos).
+##
+## Transporte Web (Xbox: export Web em WebView2 UWP): socket raw nao
+## existe no web, entao a casca nativa C# faz os sockets e fala com a
+## pagina via window.H4Lan (cmd(jsonString) / drain() -> JSON array
+## de eventos). Aqui so delega pra ponte; protocolo/estado iguais.
+## iOS/offline seguem nos sockets nativos, sem mudanca.
 
 signal estado_mudou
 signal chat_novo(mensagens: Array)
@@ -72,8 +78,121 @@ var _pvp_cd := {}             # anfitriao: autor_id -> tempo do ultimo golpe
 var _rng := RandomNumberGenerator.new()
 var _conectando := {}         # amigo: {ip, mundo_id, tentativas, t}
 
+# --- transporte Web (ponte JS window.H4Lan da casca) ---
+var _web := OS.has_feature("web")
+var _ips_web: Array = []      # cache do evento {"ev":"ips"} da casca
+var _procurando_web := false  # discover ligado na casca
+var _web_cliente_ok := false  # cliente web conectado (evento "conectado")
+var _erro_web_msg := ""       # anti-spam de erro_lan repetido da casca
+var _erro_web_t := -99.0
+var cmds_web_teste: Array = [] # transporte_teste+_web: cmds guardados (sem eval)
+
 func _ready() -> void:
 	_rng.randomize()
+	if _web:
+		_web_cmd({"cmd": "ips"})
+
+## Manda comando pra casca: window.H4Lan.cmd("<json do comando>").
+## O comando inteiro vai como string JSON, embutida como literal JS
+## via JSON.stringify de novo (escape seguro de aspas/quebras/unicode).
+func _web_cmd(cmd: Dictionary) -> void:
+	if not _web:
+		return
+	var texto := JSON.stringify(cmd)
+	if transporte_teste:
+		cmds_web_teste.append(texto)
+		return
+	JavaScriptBridge.eval("window.H4Lan&&H4Lan.cmd(%s)" % JSON.stringify(texto))
+
+## Drena a fila de eventos da casca (todo frame no web, mesmo sem
+## mundo ativo: descoberta e ips chegam fora de jogo) e expira os
+## mundos descobertos, igual ao _ler_descoberta nativo.
+func _web_drenar() -> void:
+	if not _web:
+		return
+	if not transporte_teste:
+		var bruto: Variant = JavaScriptBridge.eval(
+			"window.H4Lan?H4Lan.drain():'[]'")
+		if bruto is String and String(bruto) != "":
+			_web_processar_eventos(String(bruto))
+	var agora := Time.get_ticks_msec() / 1000.0
+	var antes := descobertos.size()
+	descobertos = descobertos.filter(
+		func(m): return agora - float(m["visto"]) < 4.0)
+	if descobertos.size() != antes:
+		estado_mudou.emit()
+
+## Parse do drain(): string JSON array de eventos da casca.
+func _web_processar_eventos(bruto: String) -> void:
+	var eventos: Variant = JSON.parse_string(bruto)
+	if not (eventos is Array):
+		return
+	for ev in eventos:
+		if ev is Dictionary:
+			_web_evento(ev)
+
+func _web_evento(ev: Dictionary) -> void:
+	match String(ev.get("ev", "")):
+		"ips":
+			var lista: Variant = ev.get("lista", [])
+			_ips_web = lista.duplicate() if lista is Array else []
+			# ips chegaram depois de criar o mundo: completa o IP
+			if sou_anfitriao and ativo and anfitriao_ip == "" \
+					and not _ips_web.is_empty():
+				anfitriao_ip = String(_ips_web[0])
+			estado_mudou.emit()
+		"conectado":
+			if _conectando.is_empty() and not ativo:
+				return  # evento atrasado depois de sair
+			_web_cliente_ok = true
+			if not _conectando.is_empty() and not _entrar_enviado:
+				_entrar_enviado = true
+				_enviar_anfitriao({"tipo": "entrar", "app": APP,
+					"mundo_id": String(_conectando["mundo_id"]),
+					"jogador": _meu_estado()})
+		"conn":
+			var id := int(ev.get("id", 0))
+			if id >= 1 and sou_anfitriao:
+				_conexoes[id] = {"peer": null, "buffer": ""}
+		"data":
+			if not ativo and _conectando.is_empty():
+				return  # pacote atrasado depois de sair/fechar
+			var id := int(ev.get("id", -1))
+			if sou_anfitriao and id >= 1 and not _conexoes.has(id):
+				_conexoes[id] = {"peer": null, "buffer": ""}
+			var d: Variant = JSON.parse_string(String(ev.get("linha", "")))
+			if d is Dictionary:
+				_receber(d, "", id)
+		"closed":
+			var id := int(ev.get("id", -1))
+			if id == 0:
+				_web_cliente_ok = false
+				if not sou_anfitriao and (ativo or not _conectando.is_empty()):
+					ultimo_erro = "Conexao LAN caiu (anfitriao saiu ou Wi-Fi mudou)."
+					erro_lan.emit(ultimo_erro)
+					sair()
+			elif id >= 1:
+				_on_conexao_caiu(id)
+		"beacon":
+			var d: Variant = JSON.parse_string(String(ev.get("json", "")))
+			if _registrar_beacon(d, String(ev.get("ip", ""))):
+				estado_mudou.emit()
+		"erro":
+			# So avisa (erro_lan): sem evento tipado da casca nao da pra
+			# saber se foi listen/connect/discover/announce, entao nao
+			# derruba mundo ativo por erro generico. Se o listen falhar,
+			# o anfitriao ve o aviso e fecha o mundo se quiser.
+			var msg := String(ev.get("msg", ""))
+			if msg == "":
+				msg = "Erro na rede local."
+			ultimo_erro = msg
+			if not ativo and _conectando.is_empty() and not _procurando_web:
+				return  # erro atrasado de socket ja fechado
+			var agora := Time.get_ticks_msec() / 1000.0
+			if msg != _erro_web_msg or agora - _erro_web_t > 5.0:
+				_erro_web_msg = msg
+				_erro_web_t = agora
+				erro_lan.emit(msg)
 
 # ---------- puros / testaveis ----------
 static func gerar_id_mundo(rng: RandomNumberGenerator) -> String:
@@ -151,6 +270,12 @@ static func broadcast_de(ip: String) -> String:
 # ---------- ciclo de vida ----------
 func _abrir_servidor() -> bool:
 	_fechar_sockets()
+	if _web:
+		# assincrono: se a porta estiver ocupada, a casca manda
+		# {"ev":"erro"} e o _web_evento avisa via erro_lan
+		_web_cmd({"cmd": "listen"})
+		_web_cmd({"cmd": "ips"})
+		return true
 	_servidor = TCPServer.new()
 	if _servidor.listen(PORTA_JOGO, "*") != OK:
 		ultimo_erro = "Porta LAN %d ocupada (outro mundo aberto neste aparelho?)." % PORTA_JOGO
@@ -160,17 +285,28 @@ func _abrir_servidor() -> bool:
 
 func _abrir_cliente(ip: String) -> bool:
 	_fechar_sockets()
+	_entrar_enviado = false
+	_buffer_cliente = ""
+	if _web:
+		_web_cliente_ok = false
+		_web_cmd({"cmd": "connect", "ip": ip})
+		return true
 	_cliente = StreamPeerTCP.new()
 	_cliente.set_no_delay(true)
 	if _cliente.connect_to_host(ip, PORTA_JOGO) != OK:
 		ultimo_erro = "Nao consegui conectar em %s." % ip
 		_cliente = null
 		return false
-	_entrar_enviado = false
-	_buffer_cliente = ""
 	return true
 
 func _fechar_sockets() -> void:
+	if _web:
+		_web_cliente_ok = false
+		_procurando_web = false
+		_conexoes.clear()
+		_conn_jogador.clear()
+		_web_cmd({"cmd": "close"})
+		return
 	if _servidor:
 		_servidor.stop()
 		_servidor = null
@@ -178,7 +314,9 @@ func _fechar_sockets() -> void:
 		_cliente.disconnect_from_host()
 		_cliente = null
 	for conn_id in _conexoes:
-		(_conexoes[conn_id]["peer"] as StreamPeerTCP).disconnect_from_host()
+		var peer := _conexoes[conn_id]["peer"] as StreamPeerTCP
+		if peer:
+			peer.disconnect_from_host()
 	_conexoes.clear()
 	_conn_jogador.clear()
 	if _desc:
@@ -206,9 +344,9 @@ func criar_mundo(nome: String, modo: String) -> Dictionary:
 	mundo_id = gerar_id_mundo(_rng)
 	anfitriao_nick = String(_meu_estado().get("nick", "H4YZ1N"))
 	meu_id = String(_meu_estado().get("id", "anfitriao"))
-	var ips := ips_locais()
+	var ips := _ips_web if _web else ips_locais()
 	anfitriao_ip = String(ips[0]) if not ips.is_empty() else ""
-	if not transporte_teste and not _abrir_servidor():
+	if (not transporte_teste or _web) and not _abrir_servidor():
 		sou_anfitriao = false
 		return {"ok": false, "erro": ultimo_erro}
 	ativo = true
@@ -221,6 +359,13 @@ func criar_mundo(nome: String, modo: String) -> Dictionary:
 
 ## Liga a escuta de beacons (lista de mundos na rede).
 func procurar_mundos() -> void:
+	if _web:
+		if _procurando_web:
+			return
+		_procurando_web = true
+		_web_cmd({"cmd": "discover", "ligar": true})
+		_web_cmd({"cmd": "ips"})
+		return
 	if transporte_teste or _desc:
 		return
 	_desc = PacketPeerUDP.new()
@@ -230,6 +375,11 @@ func procurar_mundos() -> void:
 		erro_lan.emit(ultimo_erro)
 
 func parar_procurar() -> void:
+	if _web:
+		if _procurando_web:
+			_procurando_web = false
+			_web_cmd({"cmd": "discover", "ligar": false})
+		return
 	if _desc:
 		_desc.close()
 		_desc = null
@@ -246,7 +396,7 @@ func entrar_mundo(ip: String, id_mundo: String) -> Dictionary:
 	sou_anfitriao = false
 	meu_id = String(_meu_estado().get("id", "amigo"))
 	_conectando = {"ip": alvo_ip, "mundo_id": alvo_id, "tentativas": 0, "t": 0.0}
-	if not transporte_teste and not _abrir_cliente(alvo_ip):
+	if (not transporte_teste or _web) and not _abrir_cliente(alvo_ip):
 		_conectando = {}
 		return {"ok": false, "erro": ultimo_erro}
 	return {"ok": true, "conectando": true}
@@ -288,20 +438,34 @@ func _meu_estado() -> Dictionary:
 
 # ---------- rede ----------
 func _enviar_peer(conn_id: int, dados: Dictionary) -> void:
-	if transporte_teste or not _conexoes.has(conn_id):
+	if (transporte_teste and not _web) or not _conexoes.has(conn_id):
+		return
+	if _web:
+		_web_cmd({"cmd": "send", "id": conn_id,
+			"linha": JSON.stringify(dados)})
 		return
 	var peer := _conexoes[conn_id]["peer"] as StreamPeerTCP
-	if peer.get_status() == StreamPeerTCP.STATUS_CONNECTED:
+	if peer and peer.get_status() == StreamPeerTCP.STATUS_CONNECTED:
 		peer.put_data((JSON.stringify(dados) + "\n").to_utf8_buffer())
 
 func _enviar_anfitriao(dados: Dictionary) -> void:
-	if transporte_teste or not _cliente:
+	if transporte_teste and not _web:
+		return
+	if _web:
+		if _web_cliente_ok:
+			_web_cmd({"cmd": "send", "id": 0,
+				"linha": JSON.stringify(dados)})
+		return
+	if not _cliente:
 		return
 	if _cliente.get_status() == StreamPeerTCP.STATUS_CONNECTED:
 		_cliente.put_data((JSON.stringify(dados) + "\n").to_utf8_buffer())
 
 func _process(delta: float) -> void:
-	_ler_descoberta()
+	if _web:
+		_web_drenar()  # mesmo sem mundo ativo: descoberta/ips
+	else:
+		_ler_descoberta()
 	if not ativo and _conectando.is_empty():
 		return
 	_ler_jogo()
@@ -342,11 +506,15 @@ func _process(delta: float) -> void:
 					"jogador": _meu_estado()})
 
 func _anunciar() -> void:
-	if transporte_teste:
+	if transporte_teste and not _web:
 		return
 	var beacon := {"tipo": "beacon", "app": APP, "mundo_id": mundo_id,
 		"nome": mundo_nome, "modo": mundo_modo, "anfitriao": anfitriao_nick,
 		"jogadores": total_jogadores(), "porta": PORTA_JOGO}
+	if _web:
+		# a casca faz o broadcast UDP; aqui so o beacon JSON
+		_web_cmd({"cmd": "announce", "json": JSON.stringify(beacon)})
+		return
 	var alvos := {"255.255.255.255": true}
 	for ip in ips_locais():
 		var b := broadcast_de(String(ip))
@@ -361,8 +529,8 @@ func _anunciar() -> void:
 		bc.close()
 
 func _ler_descoberta() -> void:
-	if not _desc:
-		return
+	if _web or not _desc:
+		return  # web: beacons chegam pelo drain da ponte
 	var mudou := false
 	while _desc.get_available_packet_count() > 0:
 		var bruto := _desc.get_packet()
@@ -399,8 +567,8 @@ func _registrar_beacon(d: Variant, ip: String) -> bool:
 	return true
 
 func _ler_jogo() -> void:
-	if transporte_teste:
-		return
+	if transporte_teste or _web:
+		return  # web: linhas chegam pelo drain da ponte
 	if sou_anfitriao and _servidor:
 		while _servidor.is_connection_available():
 			var peer := _servidor.take_connection()
