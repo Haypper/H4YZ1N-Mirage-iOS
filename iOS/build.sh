@@ -16,3 +16,5 @@ bash godot/tools/build_ios.sh
 # v13.1.0 animacao andar sem cortar: sprite inteiro + passo sincronizado
 
 # v14.0.0 18 cidades NPCs/quests + mapa arrastavel/marcador/hunts-respawn
+
+# v14.1.0 mapa rapido: bake em fatias+cache, botoes grandes, sem travar
