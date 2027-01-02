@@ -28,6 +28,7 @@ const MapaScript := preload("res://mapa1024.gd")
 const SistemasScript := preload("res://sistemas1024.gd")
 const IconesItensScript := preload("res://icones_itens.gd")
 const OnlineScript := preload("res://online.gd")  # v19 cliente online
+const LanScript := preload("res://lan.gd")  # v20 mundo LAN nome/ID
 const SAVE_PATH := "user://h4miragem_godot_save_1024.json"
 const CHUNK_TILES := 32
 const TILE_TEX := 32
@@ -218,7 +219,8 @@ var cfg := {"qualidade": 1, "hud_escala": 1.0, "hud_opacidade": 1.0,
 	"mostrar_missoes": true, "mostrar_battle": true, "mostrar_chat": true,
 	"mostrar_acoes": true, "mostrar_painel": true, "joy_tamanho": 1.0,
 	"joy_opacidade": 0.9, "joy_fixo": true, "som": true, "musica": true,
-	"servidor_url": "", "online_token": "", "online_personagem": {}}
+	"servidor_url": "", "online_token": "", "online_personagem": {},
+	"lan_nick": "", "lan_mundo_nome": "", "lan_modo": "pve", "lan_id": ""}
 var cfg_labels := {}
 var hud_root: Control
 var hud_dir: Panel
@@ -293,6 +295,15 @@ var painel_valores := {}
 var troca_item_idx := 0
 var leilao_item_idx := 0
 var perfil_atual: Dictionary = {}
+# v20 LAN: mundo nome/ID, amigo entra pelo mesmo Wi-Fi
+var lan = null
+var lan_overlay: Control
+var lan_campos := {}
+var lan_status: Label
+var lan_info: Label
+var lan_lista: VBoxContainer
+var lan_modo_sel := "pve"
+var btn_lan_hud: Button
 var perfil_texto: Label
 
 func _ready() -> void:
@@ -1268,6 +1279,10 @@ func _desenhar_mundo(c: Control) -> void:
 					and (jr["pos"] as Vector2).distance_to(p_pos) < 30.0:
 				fila.append({"y": (jr["pos"] as Vector2).y,
 					"tipo": "remoto", "d": jr})
+	if lan and lan.ativo:
+		for jr in lan.jogadores_remotos:
+			if int(jr["z"]) == andar and (jr["pos"] as Vector2).distance_to(p_pos) < 30.0:
+				fila.append({"y": (jr["pos"] as Vector2).y, "tipo": "remoto", "d": jr})
 	fila.append({"y": p_pos.y, "tipo": "jogador", "d": {}})
 	fila.sort_custom(func(a, b): return float(a["y"]) < float(b["y"]))
 	for item in fila:
@@ -1348,7 +1363,7 @@ func _desenhar_mundo(c: Control) -> void:
 					frac_remoto = float(int(jr["hp"])) / float(int(jr["hp_max"]))
 				_desenhar_personagem(c, jr["pos"], sprite_jogador,
 					String(jr["nick"]),
-					Color(1.0, 0.55, 0.45) if online and online.mundo == "pvp"
+					Color(1.0, 0.55, 0.45) if (online and online.mundo == "pvp") or (lan and lan.ativo and lan.mundo_modo == "pvp")
 						else Color(0.55, 0.9, 1.0),
 					frac_remoto, 1.0, OnlineScript.tint_roupa(jr["roupa"]),
 					false, "remoto_" + str(jr["id"]))
@@ -3300,10 +3315,23 @@ func _build_hud() -> void:
 	btn_online.pressed.connect(func() -> void: _abrir_painel_online("amigos"))
 	hud.add_child(btn_online)
 	_anchor(btn_online, 0, 0, 0, 0, 12, 444, 262, 488)
+	btn_lan_hud = Button.new()
+	btn_lan_hud.name = "BtnLan"
+	btn_lan_hud.text = "Mundo LAN: criar / entrar"
+	btn_lan_hud.focus_mode = Control.FOCUS_NONE
+	btn_lan_hud.add_theme_font_size_override("font_size", 15)
+	btn_lan_hud.add_theme_stylebox_override("normal",
+		_estilo(Color(0.08, 0.20, 0.14, 0.95), Color(0.45, 1.0, 0.65), 8))
+	btn_lan_hud.add_theme_stylebox_override("pressed",
+		_estilo(Color(0.14, 0.34, 0.22, 0.95), Color(0.7, 1.0, 0.8), 8))
+	btn_lan_hud.pressed.connect(func() -> void: _abrir_lan())
+	hud.add_child(btn_lan_hud)
+	_anchor(btn_lan_hud, 0, 0, 0, 0, 12, 496, 262, 540)
 	_build_pause()
 	_build_inspecao()
 	_build_container()
 	_build_online(layer)
+	_build_lan(layer)
 	_refresh_hud(true)
 
 func _build_mapa_grande(_layer: CanvasLayer) -> void:
@@ -3539,6 +3567,7 @@ func _process(delta: float) -> void:
 			or (online_overlay and online_overlay.visible) \
 			or (painel_online_overlay and painel_online_overlay.visible) \
 			or (perfil_overlay and perfil_overlay.visible) \
+			or (lan_overlay and lan_overlay.visible) \
 			or (vocacao_overlay and vocacao_overlay.visible):
 		dir = Vector2.ZERO  # janela aberta/digitando: jogador parado
 	if dir.length() > 0.01:
@@ -3599,9 +3628,12 @@ func _process(delta: float) -> void:
 	if online and online.conectado:
 		for jr in online.jogadores_remotos:
 			_atualizar_anim("remoto_" + str(jr["id"]), jr["pos"], delta)
-		if not alvo_remoto.is_empty() \
-				and _remoto_por_id(alvo_remoto.get("id", "")).is_empty():
-			alvo_remoto = {}
+	if lan and lan.ativo:
+		for jr in lan.jogadores_remotos:
+			_atualizar_anim("remoto_" + str(jr["id"]), jr["pos"], delta)
+	if not alvo_remoto.is_empty() \
+			and _remoto_por_id(alvo_remoto.get("id", "")).is_empty():
+		alvo_remoto = {}
 	if not digitando and Input.is_key_pressed(KEY_SPACE): _attack()
 	if not digitando and Input.is_key_pressed(KEY_1): _skill(0)
 	if not digitando and Input.is_key_pressed(KEY_2): _skill(1)
@@ -3891,6 +3923,27 @@ func _monstro_mais_perto(max_dist: float) -> Dictionary:
 	return best
 
 func _attack() -> void:
+	if lan and lan.ativo and not alvo_remoto.is_empty():
+		var jl := _remoto_por_id(alvo_remoto.get("id", ""))
+		if not jl.is_empty() and int(jl["z"]) == andar:
+			if lan.mundo_modo != "pvp":
+				_log("Mundo LAN PvE: sem ataque a jogador.")
+				alvo_remoto = {}
+				return
+			if (jl["pos"] as Vector2).distance_to(p_pos) <= 2.4:
+				if acao_cd > 0.0:
+					return
+				acao_cd = 0.9
+				facing = ((jl["pos"] as Vector2) - p_pos).normalized()
+				swing_t = 0.22
+				_tocar_sfx("ataque")
+				_anim_estado("jogador")["ataque_t"] = 0.28
+				var rol: Dictionary = sis.rolar_dano_jogador()
+				lan.atacar_pvp(str(jl["id"]), int(rol["dano"]))
+				_log("PvP LAN: golpe em %s." % String(jl["nick"]))
+				return
+			_log("Alvo PvP longe: chegue perto de %s." % String(jl["nick"]))
+			return
 	if online and online.conectado and not alvo_remoto.is_empty():
 		var jr := _remoto_por_id(alvo_remoto.get("id", ""))
 		if not jr.is_empty() and int(jr["z"]) == andar:
@@ -4684,6 +4737,7 @@ func _janela_aberta() -> bool:
 		or (online_overlay and online_overlay.visible) \
 		or (painel_online_overlay and painel_online_overlay.visible) \
 		or (perfil_overlay and perfil_overlay.visible) \
+		or (lan_overlay and lan_overlay.visible) \
 		or (menu_overlay and menu_overlay.visible) \
 		or (vocacao_overlay and vocacao_overlay.visible)
 
@@ -5724,6 +5778,7 @@ func _prova_se_pedido() -> void:
 	var prova_mochila := false
 	var prova_v18 := false
 	var prova_online := false
+	var prova_lan := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--prova="):
 			prova_path = arg.trim_prefix("--prova=")
@@ -5755,6 +5810,8 @@ func _prova_se_pedido() -> void:
 			prova_v18 = true
 		elif arg == "--prova-online":
 			prova_online = true
+		elif arg == "--prova-lan":
+			prova_lan = true
 	if prova_path == "":
 		return
 	if pos_arg != "":
@@ -5830,6 +5887,14 @@ func _prova_se_pedido() -> void:
 		_refresh_hud(true)
 	if prova_online:
 		_abrir_login_online()
+	if prova_lan:
+		lan.transporte_teste = true
+		(lan_campos["nome"] as LineEdit).text = "Mundo do Felipe"
+		_criar_mundo_lan()
+		lan.descobertos = [{"id": "H4-7K2QX9", "nome": "Mundo do Amigo",
+			"modo": "pvp", "anfitriao": "Amigo", "jogadores": 2,
+			"ip": "192.168.0.10", "visto": 0.0}]
+		_abrir_lan()
 	if prova_menu:
 		sis.jogador["ouro"] = 9000
 		sis.comprar_casa(); sis.fundar_guild(); sis.recrutar_companheiro("ivo")
@@ -5866,6 +5931,7 @@ func _iniciar_online() -> void:
 			"nivel": int(sis.jogador["nivel"]),
 			"xp": int(sis.jogador["xp"]), "ouro": int(sis.jogador["ouro"])}
 	online.chat_novo.connect(_on_chat_remoto)
+	_iniciar_lan()
 
 func _salvar_online_cfg() -> void:
 	cfg["servidor_url"] = online.base_url
@@ -5885,7 +5951,9 @@ func _enviar_chat_local(texto: String) -> void:
 		chat_input.release_focus()
 	if t == "":
 		return
-	if online and online.conectado:
+	if lan and lan.ativo:
+		lan.enviar_chat(t)
+	elif online and online.conectado:
 		_log("[Global] %s: %s" % [nick_jogador, t])
 		online.enviar_chat("global", t, func(r: Dictionary) -> void:
 			if not bool(r.get("ok", false)):
@@ -5894,18 +5962,30 @@ func _enviar_chat_local(texto: String) -> void:
 		_log("Voce (offline): %s" % t)
 
 func _remoto_por_id(id: Variant) -> Dictionary:
+	if lan and lan.ativo:
+		for jr in lan.jogadores_remotos:
+			if str(jr["id"]) == str(id):
+				return jr
 	if online:
 		for jr in online.jogadores_remotos:
 			if str(jr["id"]) == str(id):
 				return jr
 	return {}
 
+func _remotos_todos() -> Array:
+	var lista: Array = []
+	if lan and lan.ativo:
+		lista.append_array(lan.jogadores_remotos)
+	if online and online.conectado:
+		lista.append_array(online.jogadores_remotos)
+	return lista
+
 func _remoto_no_toque(tile_toque: Vector2) -> Dictionary:
-	if not online or not online.conectado:
+	if _remotos_todos().is_empty():
 		return {}
 	var melhor: Dictionary = {}
 	var bd := 1.6
-	for jr in online.jogadores_remotos:
+	for jr in _remotos_todos():
 		if int(jr["z"]) != andar:
 			continue
 		var d: float = (jr["pos"] as Vector2).distance_to(tile_toque)
@@ -5983,7 +6063,9 @@ func _build_online(layer: CanvasLayer) -> void:
 	_botao_overlay(on_painel_login, "Status do servidor", Vector2(340, 402),
 		Vector2(296, 54), func() -> void: _status_servidor_login())
 	_botao_overlay(on_painel_login, "Jogar offline", Vector2(24, 468),
-		Vector2(612, 54), func() -> void: _jogar_offline())
+		Vector2(296, 54), func() -> void: _jogar_offline())
+	_botao_overlay(on_painel_login, "Mundo LAN (amigo)", Vector2(340, 468),
+		Vector2(296, 54), func() -> void: _abrir_lan())
 	on_status = _label(on_painel_login, "", Vector2(24, 534), 16,
 		Color(1, 0.85, 0.6))
 	on_status.size = Vector2(612, 56)
@@ -6730,3 +6812,205 @@ func _perfil_reportar(motivo: String) -> void:
 			_log("Online: report de %s (%s) %s." % [nick, motivo,
 				"enviado" if bool(r.get("ok", false))
 				else "falhou (%s)" % String(r.get("erro", "?"))]))
+
+# ---------- v20 MUNDO LAN: nome/ID, amigo entra pelo Wi-Fi ----------
+func _iniciar_lan() -> void:
+	lan = LanScript.new()
+	lan.name = "Lan"
+	add_child(lan)
+	lan_modo_sel = String(cfg.get("lan_modo", "pve"))
+	lan.provedor_estado = func() -> Dictionary:
+		var roupa: Dictionary = {}
+		if online and not online.personagem.is_empty():
+			roupa = online.personagem.get("roupa", {})
+		return {"id": _lan_meu_id(), "nick": nick_jogador,
+			"classe": sis.vocacao, "nivel": int(sis.jogador["nivel"]),
+			"x": p_pos.x, "y": p_pos.y, "z": andar,
+			"hp": int(sis.jogador["hp"]), "hp_max": int(sis.jogador["hp_max"]),
+			"roupa": roupa}
+	lan.chat_novo.connect(func(mensagens: Array) -> void:
+		for msg in mensagens:
+			_log("[LAN] %s: %s" % [String(msg.get("nick", "?")),
+				String(msg.get("texto", ""))]))
+	lan.dano_pvp.connect(func(dano: int, de_nick: String) -> void:
+		var eventos: Array = []
+		var aplicado: int = sis._ferir_jogador(dano, de_nick, "fisico", eventos)
+		_processar_eventos(eventos)
+		_log("PvP LAN: %s te acertou (%d de dano)." % [de_nick, aplicado])
+		_refresh_hud(true))
+	lan.entrou_mundo.connect(func(info: Dictionary) -> void:
+		_log("LAN: mundo %s (%s) %s · %d jogador(es).%s" % [
+			String(info.get("nome", "?")), String(info.get("id", "?")),
+			String(info.get("modo", "")).to_upper(),
+			int(info.get("jogadores", 1)),
+			" Passe o ID pro amigo entrar." if lan.sou_anfitriao else ""])
+		_atualizar_lan_ui())
+	lan.erro_lan.connect(func(msg: String) -> void:
+		_log("LAN: " + msg)
+		if lan_status:
+			lan_status.text = msg
+		_atualizar_lan_ui())
+	lan.estado_mudou.connect(_atualizar_lan_ui)
+
+func _lan_meu_id() -> String:
+	# ID estavel deste aparelho/personagem no mundo LAN (save)
+	if String(cfg.get("lan_id", "")) == "":
+		cfg["lan_id"] = "jogador-" + LanScript.gerar_id_mundo(
+			RandomNumberGenerator.new()).trim_prefix("H4-").to_lower()
+	return String(cfg["lan_id"])
+
+func _build_lan(layer: CanvasLayer) -> void:
+	lan_overlay = _overlay_base(layer)
+	lan_overlay.name = "LanOverlay"
+	lan_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	var p := _painel_overlay(lan_overlay, 920, 660)
+	_label(p, "MUNDO LAN — criar ou entrar pelo Wi-Fi", Vector2(24, 14), 27,
+		Color(0.65, 1.0, 0.75))
+	lan_info = _label(p, "", Vector2(24, 52), 17, Color(0.94, 0.92, 0.82))
+	lan_info.size = Vector2(872, 52)
+	lan_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# criar mundo: nome + modo -> ID unico gerado
+	_label(p, "CRIAR MUNDO (voce vira o anfitriao):", Vector2(24, 108), 17,
+		Color(1, 0.88, 0.55))
+	lan_campos["nome"] = _campo(p, Vector2(24, 138), Vector2(430, 50),
+		"Nome do mundo (ex.: Mundo do Felipe)")
+	lan_campos["btn_modo"] = _botao_overlay(p, "Modo: PvE",
+		Vector2(466, 138), Vector2(190, 50), func() -> void:
+			lan_modo_sel = "pvp" if lan_modo_sel == "pve" else "pve"
+			_atualizar_lan_ui())
+	_botao_overlay(p, "Criar mundo LAN", Vector2(668, 138),
+		Vector2(228, 50), func() -> void: _criar_mundo_lan())
+	# entrar: lista descoberta + ID/IP manual
+	_label(p, "ENTRAR NO MUNDO DO AMIGO (mesmo Wi-Fi):", Vector2(24, 202), 17,
+		Color(1, 0.88, 0.55))
+	lan_campos["id"] = _campo(p, Vector2(24, 232), Vector2(260, 50),
+		"ID do mundo (H4-XXXXXX)")
+	lan_campos["ip"] = _campo(p, Vector2(296, 232), Vector2(300, 50),
+		"IP do anfitriao (se nao aparecer na lista)")
+	_botao_overlay(p, "Entrar pelo ID/IP", Vector2(608, 232),
+		Vector2(288, 50), func() -> void: _entrar_mundo_lan_manual())
+	_label(p, "Mundos encontrados na rede (toque pra entrar):",
+		Vector2(24, 294), 16, Color(0.85, 0.92, 0.85))
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(20, 324)
+	scroll.size = Vector2(880, 196)
+	p.add_child(scroll)
+	lan_lista = VBoxContainer.new()
+	lan_lista.add_theme_constant_override("separation", 8)
+	lan_lista.custom_minimum_size = Vector2(864, 0)
+	scroll.add_child(lan_lista)
+	lan_status = _label(p, "", Vector2(24, 530), 16, Color(1, 0.88, 0.6))
+	lan_status.size = Vector2(620, 64)
+	lan_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_botao_overlay(p, "Fechar mundo / sair", Vector2(24, 596),
+		Vector2(300, 50), func() -> void: _sair_lan())
+	_botao_overlay(p, "Jogar (fechar)", Vector2(596, 596),
+		Vector2(300, 50), func() -> void:
+			lan_overlay.visible = false
+			online_overlay.visible = false
+			if sis.vocacao == "":
+				_abrir_vocacao())
+
+func _abrir_lan() -> void:
+	(lan_campos["nome"] as LineEdit).text = String(cfg.get("lan_mundo_nome", ""))
+	lan.procurar_mundos()
+	lan_overlay.visible = true
+	_atualizar_lan_ui()
+
+func _atualizar_lan_ui() -> void:
+	if not lan_overlay or not lan_info:
+		return
+	if lan_campos.has("btn_modo"):
+		(lan_campos["btn_modo"] as Button).text = \
+			"Modo: " + lan_modo_sel.to_upper()
+	if lan.ativo:
+		lan_info.text = "Mundo: %s  ·  ID: %s  ·  %s  ·  %d jogador(es)%s%s" % [
+			lan.mundo_nome, lan.mundo_id, lan.mundo_modo.to_upper(),
+			lan.total_jogadores(),
+			"\nVoce e o anfitriao. Amigo entra pelo mesmo Wi-Fi com o ID %s%s." % [
+				lan.mundo_id,
+				" (IP " + lan.anfitriao_ip + ")" if lan.anfitriao_ip != "" else ""]
+				if lan.sou_anfitriao else
+			"\nAnfitriao: %s (%s). Chat e jogadores sincronizados." % [
+				lan.anfitriao_nick, lan.anfitriao_ip],
+			""]
+	elif not lan._conectando.is_empty():
+		lan_info.text = "Conectando no mundo %s (%s)..." % [
+			String(lan._conectando.get("mundo_id", "")),
+			String(lan._conectando.get("ip", ""))]
+	else:
+		var ips := LanScript.ips_locais()
+		lan_info.text = "Sem mundo LAN ativo. Crie um (nome + modo, o ID e gerado) ou entre no do amigo.%s" % (
+			"\nSeu IP nesta rede: " + ", ".join(ips) if not ips.is_empty() else "")
+	if btn_lan_hud:
+		btn_lan_hud.text = "LAN: %s %s (%d)" % [lan.mundo_nome, lan.mundo_id,
+			lan.total_jogadores()] if lan.ativo else "Mundo LAN: criar / entrar"
+	# lista de mundos descobertos
+	if lan_lista and lan_overlay.visible:
+		for filho in lan_lista.get_children():
+			filho.queue_free()
+		if lan.descobertos.is_empty():
+			var vazio := Label.new()
+			vazio.text = "Procurando mundos no Wi-Fi... (amigo precisa criar o mundo e estar no mesmo Wi-Fi/hotspot)"
+			vazio.add_theme_font_size_override("font_size", 16)
+			lan_lista.add_child(vazio)
+		for m in lan.descobertos:
+			var mundo: Dictionary = m
+			var b := Button.new()
+			b.focus_mode = Control.FOCUS_NONE
+			b.custom_minimum_size = Vector2(864, 56)
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			b.add_theme_font_size_override("font_size", 18)
+			b.add_theme_stylebox_override("normal",
+				_estilo(Color(0.10, 0.18, 0.12, 0.98), Color(0.45, 1.0, 0.65), 8))
+			b.add_theme_stylebox_override("pressed",
+				_estilo(Color(0.18, 0.34, 0.22, 0.98), Color(0.7, 1.0, 0.8), 8))
+			b.text = "  %s  ·  ID %s  ·  %s  ·  anfitriao %s  ·  %d jogador(es)  ·  %s" % [
+				String(mundo["nome"]), String(mundo["id"]),
+				String(mundo["modo"]).to_upper(), String(mundo["anfitriao"]),
+				int(mundo["jogadores"]), String(mundo["ip"])]
+			b.pressed.connect(func() -> void:
+				_entrar_mundo_lan(String(mundo["ip"]), String(mundo["id"])))
+			lan_lista.add_child(b)
+
+func _criar_mundo_lan() -> void:
+	var nome := (lan_campos["nome"] as LineEdit).text
+	var r: Dictionary = lan.criar_mundo(nome, lan_modo_sel)
+	if bool(r.get("ok", false)):
+		cfg["lan_mundo_nome"] = lan.mundo_nome
+		cfg["lan_modo"] = lan.mundo_modo
+		_lan_meu_id()
+		_save()
+		lan_status.text = "Mundo criado! ID %s — passe pro amigo entrar pelo mesmo Wi-Fi." % lan.mundo_id
+	else:
+		lan_status.text = String(r.get("erro", "Nao deu pra criar."))
+	_atualizar_lan_ui()
+
+func _entrar_mundo_lan(ip: String, id_mundo: String) -> void:
+	lan_status.text = "Entrando no mundo %s..." % id_mundo
+	var r: Dictionary = lan.entrar_mundo(ip, id_mundo)
+	if not bool(r.get("ok", false)):
+		lan_status.text = String(r.get("erro", "Nao deu pra entrar."))
+	_atualizar_lan_ui()
+
+func _entrar_mundo_lan_manual() -> void:
+	var id_mundo := (lan_campos["id"] as LineEdit).text
+	var ip := (lan_campos["ip"] as LineEdit).text.strip_edges()
+	if ip == "":
+		# so o ID: procura na lista descoberta
+		var alvo := LanScript.normalizar_id_mundo(id_mundo)
+		for m in lan.descobertos:
+			if String(m["id"]) == alvo:
+				ip = String(m["ip"])
+				break
+		if ip == "":
+			lan_status.text = "Mundo %s nao apareceu na rede ainda. Espere uns segundos no mesmo Wi-Fi ou digite o IP do anfitriao." % alvo
+			return
+	_entrar_mundo_lan(ip, id_mundo)
+
+func _sair_lan() -> void:
+	lan.sair()
+	alvo_remoto = {}
+	lan_status.text = "Saiu do mundo LAN. Save offline intacto."
+	_log("LAN: saiu do mundo.")
+	_atualizar_lan_ui()
