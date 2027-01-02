@@ -64,7 +64,7 @@
  <!-- Export Web do Godot antes de empacotar (workflow atual nao exporta;
       se o workflow novo ja exportou, o script pula). Os arquivos gerados
       entram como Content aqui porque nao existiam na avaliacao inicial. -->
- <Target Name="ExportarJogoWeb" BeforeTargets="BeforeBuild">
+ <Target Name="ExportarJogoWeb" BeforeTargets="BeforeBuild" Condition="'$(H4ComExport)' == '1'">
   <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\build-web.ps1&quot;" ContinueOnError="true" ConsoleToMSBuild="true">
    <Output TaskParameter="ExitCode" PropertyName="BuildWebExit" />
    <Output TaskParameter="ConsoleOutput" ItemName="BuildWebLog" />
