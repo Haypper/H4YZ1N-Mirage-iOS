@@ -213,6 +213,7 @@ var vocacao_overlay: Control
 var pausado := false
 var pause_overlay: Control
 var cfg := {"qualidade": 1, "hud_escala": 1.0, "hud_opacidade": 1.0,
+	"vol_som": 1.0, "vol_musica": 1.0,
 	"mostrar_missoes": true, "mostrar_battle": true, "mostrar_chat": true,
 	"mostrar_acoes": true, "mostrar_painel": true, "joy_tamanho": 1.0,
 	"joy_opacidade": 0.9, "joy_fixo": true, "som": true, "musica": true}
@@ -225,6 +226,15 @@ var hud_chat: Panel
 var hud_acoes: HBoxContainer
 var btn_menu_hud: Button
 var btn_pause_hud: Button
+var btn_montaria_hud: Button
+var boss_bar: Panel
+var boss_bar_fill: ColorRect
+var boss_bar_lbl: Label
+var lbl_objetivo: Label
+var tremor := 0.0
+var tremor_offset := Vector2.ZERO
+var passo_t := 0.0
+var portal_especial_armado := true
 var joy_base: Panel
 const JOY_CENTRO := Vector2(94, -106)  # hud coords, ancora canto inf. esq.
 var joy_centro_atual := JOY_CENTRO
@@ -822,6 +832,7 @@ func _build_world() -> void:
 	_colocar_npcs()
 	_povoar_hunts()
 	_povoar_arredores_capital()
+	_povoar_bosses()
 
 func _sprite_do_npc(npc_id: String) -> Texture2D:
 	if sprites_npc.has(npc_id):
@@ -1021,6 +1032,17 @@ func _povoar_arredores_capital() -> void:
 					sis.spawn_monstro(id, Vector2(x + 0.5, y + 0.5), 7)
 					break
 
+func _povoar_bosses() -> void:
+	# v18: 1 boss por andar (fundo ja vem da hunt) perto da hunt do andar
+	var bosses := [["lobo_alfa", 512, 612, 7], ["rei_rato", 620, 620, 8],
+		["rainha_aranha", 700, 300, 9], ["senhor_orc", 512, 700, 10],
+		["minotauro_rei", 300, 600, 11], ["vampiro_lorde", 512, 512, 12],
+		["coracao_cristal", 640, 640, 13], ["senhor_lava", 700, 500, 14]]
+	for b in bosses:
+		var centro := Vector2(float(b[1]), float(b[2]))
+		var pos := _tile_andavel_perto(centro + Vector2(6, 6), int(b[3]))
+		sis.spawn_monstro(String(b[0]), pos, int(b[3]))
+
 func _pos_spawn_hunt
 (h: Array) -> Vector2:
 	var z := int(h[3])
@@ -1124,6 +1146,9 @@ func _tela_pos(tile_pos: Vector2) -> Vector2:
 
 func _desenhar_mundo(c: Control) -> void:
 	var vp := c.size
+	cam -= tremor_offset
+	tremor_offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * tremor * 0.14 if tremor > 0.01 else Vector2.ZERO
+	cam += tremor_offset
 	# fundo: ceu/subsolo escuro, NUNCA branco
 	var fundo := Color(0.10, 0.16, 0.28) if andar <= 7 else Color(0.05, 0.04, 0.08)
 	if andar == 14 or andar == 15:
@@ -1159,6 +1184,7 @@ func _desenhar_mundo(c: Control) -> void:
 	if andar == 7:
 		_desenhar_praca(c)
 		_desenhar_props(c)
+	_desenhar_portais_v18(c)
 	# entidades ordenadas por y (profundidade top-down)
 	var fila: Array = []
 	var minha_casa := _casa_do_jogador()
@@ -1241,13 +1267,19 @@ func _desenhar_mundo(c: Control) -> void:
 					Color(1.0, 0.92, 0.65))
 			"monstro":
 				var m: Dictionary = item["d"]
+				if bool(m.get("boss", false)) or bool(m.get("pvp", false)):
+					var centro_b := _tela_pos(m["pos"])
+					var pulso := 0.75 + sin(Time.get_ticks_msec() / 220.0) * 0.25
+					c.draw_arc(centro_b + Vector2(0, 8), tile_px * 0.95,
+						0, TAU, 36, Color(1, 0.72, 0.25, 0.55 * pulso), 4.0)
 				var tint := Color.WHITE  # v11: os 36 monstros tem sprite proprio
 				_desenhar_personagem(c, m["pos"], _sprite_do_monstro(m),
-					String(m["nome"]),
-					Color(1.0, 0.35, 0.3) if int(m["uid"]) == sis.alvo_uid
-						else Color(1.0, 0.55, 0.5),
+					(("★ " if bool(m.get("boss", false)) else "") + String(m["nome"])),
+					Color(1.0, 0.80, 0.30) if bool(m.get("boss", false))
+						else (Color(1.0, 0.35, 0.3) if int(m["uid"]) == sis.alvo_uid
+						else Color(1.0, 0.55, 0.5)),
 					float(int(m["hp"])) / float(maxi(1, int(m["hp_max"]))),
-					clampf(float(m["escala"]), 0.55, 2.4), tint, true,
+					clampf(float(m["escala"]), 0.55, 2.8), tint, true,
 					"mon_%d" % int(m["uid"]))
 				if int(m["uid"]) == sis.alvo_uid:
 					var centro_alvo := _tela_pos(m["pos"])
@@ -1262,6 +1294,8 @@ func _desenhar_mundo(c: Control) -> void:
 					String(cdef[0]), Color(0.55, 0.9, 1.0), -1.0, 0.95,
 					Color(0.8, 0.95, 1.0), false, "party_" + String(cd["id"]))
 			"jogador":
+				if sis.montado:
+					_desenhar_montaria(c)
 				_desenhar_personagem(c, p_pos, _frame_jogador(), "H4YZ1N",
 					Color(0.5, 1.0, 0.5),
 					float(int(sis.jogador["hp"]))
@@ -1278,10 +1312,11 @@ func _desenhar_mundo(c: Control) -> void:
 		c.draw_circle(pos, maxf(raio, 4.0), Color(ef["cor"], float(ef["t"]) * 0.55))
 	for num in numeros:
 		var pos := _tela_pos(num["pos"]) + Vector2(0, -46.0 - (0.9 - float(num["t"])) * 34.0)
+		var tam_num := int(num.get("tam", 19))
 		c.draw_string_outline(fonte, pos, String(num["texto"]),
-			HORIZONTAL_ALIGNMENT_CENTER, 90.0, 19, 5, Color.BLACK)
+			HORIZONTAL_ALIGNMENT_CENTER, 120.0, tam_num, 5, Color.BLACK)
 		c.draw_string(fonte, pos, String(num["texto"]),
-			HORIZONTAL_ALIGNMENT_CENTER, 90.0, 19, num["cor"])
+			HORIZONTAL_ALIGNMENT_CENTER, 120.0, tam_num, num["cor"])
 	# escuridao do subsolo/alto + luz da tocha no jogador
 	if andar != 7:
 		var alfa := 0.16 + absf(float(andar - 7)) * 0.028
@@ -1291,6 +1326,14 @@ func _desenhar_mundo(c: Control) -> void:
 			Vector2(380, 380)), false, Color(1, 1, 1, 0.5))
 	_desenhar_clima(c)
 	_desenhar_mortes(c)
+	# vida baixa: vinheta vermelha pulsante (polimento)
+	var frac_hp := float(int(sis.jogador["hp"])) / float(maxi(1, int(sis.jogador["hp_max"])))
+	if frac_hp < 0.30:
+		var alfa_v := (0.30 - frac_hp) * (0.55 + sin(Time.get_ticks_msec() / 180.0) * 0.25)
+		c.draw_rect(Rect2(Vector2.ZERO, Vector2(vp.x, 46)), Color(0.7, 0.05, 0.05, alfa_v))
+		c.draw_rect(Rect2(Vector2(0, vp.y - 46), Vector2(vp.x, 46)), Color(0.7, 0.05, 0.05, alfa_v))
+		c.draw_rect(Rect2(Vector2.ZERO, Vector2(46, vp.y)), Color(0.7, 0.05, 0.05, alfa_v))
+		c.draw_rect(Rect2(Vector2(vp.x - 46, 0), Vector2(46, vp.y)), Color(0.7, 0.05, 0.05, alfa_v))
 
 func _hash_mapa(x: int, y: int, sal: int) -> float:
 	var h := x * 374761393 + y * 668265263 + sal * 974634211
@@ -2011,10 +2054,10 @@ func _desenhar_personagem(c: Control, pos: Vector2, tex: Texture2D, nome: String
 	c.draw_texture_rect(tex, Rect2(-w * 0.5, -h * 0.72 * respiro,
 		w, h * respiro), false, tint)
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var topo := centro - Vector2(80.0, h * 0.72 + 8.0)
+	var topo := centro - Vector2(120.0, h * 0.72 + 8.0)
 	c.draw_string_outline(fonte, topo, nome, HORIZONTAL_ALIGNMENT_CENTER,
-		160.0, 15, 4, Color.BLACK)
-	c.draw_string(fonte, topo, nome, HORIZONTAL_ALIGNMENT_CENTER, 160.0, 15, cor_nome)
+		240.0, 15, 4, Color.BLACK)
+	c.draw_string(fonte, topo, nome, HORIZONTAL_ALIGNMENT_CENTER, 240.0, 15, cor_nome)
 	if fracao_hp >= 0.0 and fracao_hp < 1.0:
 		var bw := 44.0 * escala
 		var bp := centro + Vector2(-bw * 0.5, -h * 0.72 - 2.0)
@@ -3131,6 +3174,38 @@ func _build_hud() -> void:
 	btn_pause_hud.pressed.connect(func() -> void: _abrir_pause())
 	hud.add_child(btn_pause_hud)
 	_anchor(btn_pause_hud, 0, 0, 0, 0, 12, 340, 262, 384)
+	btn_montaria_hud = Button.new()
+	btn_montaria_hud.name = "BtnMontaria"
+	btn_montaria_hud.text = "Montaria"
+	btn_montaria_hud.focus_mode = Control.FOCUS_NONE
+	btn_montaria_hud.add_theme_font_size_override("font_size", 16)
+	btn_montaria_hud.add_theme_stylebox_override("normal",
+		_estilo(Color(0.16, 0.10, 0.06, 0.95), Color(0.85, 0.65, 0.30), 8))
+	btn_montaria_hud.add_theme_stylebox_override("pressed",
+		_estilo(Color(0.40, 0.26, 0.12, 0.95), Color(1.0, 0.85, 0.5), 8))
+	btn_montaria_hud.pressed.connect(func() -> void: _alternar_montaria())
+	hud.add_child(btn_montaria_hud)
+	_anchor(btn_montaria_hud, 0, 0, 0, 0, 12, 392, 262, 436)
+	# v18 barra de boss/rival + objetivo (topo, centro)
+	boss_bar = Panel.new(); boss_bar.name = "BossBar"; boss_bar.visible = false
+	boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_bar.add_theme_stylebox_override("panel",
+		_estilo(Color(0.10, 0.04, 0.04, 0.92), Color(0.95, 0.70, 0.30), 8, 2))
+	hud.add_child(boss_bar)
+	_anchor(boss_bar, 0.5, 0, 0.5, 0, -230, 34, 230, 82)
+	boss_bar_lbl = _label(boss_bar, "", Vector2(10, 3), 16, Color(1, 0.88, 0.55))
+	boss_bar_lbl.size = Vector2(440, 20)
+	boss_bar_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bb_bg := ColorRect.new(); bb_bg.color = Color(0.25, 0.08, 0.08)
+	bb_bg.position = Vector2(12, 27); bb_bg.size = Vector2(436, 13)
+	boss_bar.add_child(bb_bg)
+	boss_bar_fill = ColorRect.new(); boss_bar_fill.color = Color(0.92, 0.22, 0.18)
+	boss_bar_fill.position = Vector2(12, 27); boss_bar_fill.size = Vector2(436, 13)
+	boss_bar.add_child(boss_bar_fill)
+	lbl_objetivo = _label(hud, "", Vector2(0, 86), 15, Color(1, 0.95, 0.75))
+	lbl_objetivo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_anchor(lbl_objetivo, 0.5, 0, 0.5, 0, -320, 86, 320, 112)
+	lbl_objetivo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_build_pause()
 	_build_inspecao()
 	_build_container()
@@ -3371,9 +3446,15 @@ func _process(delta: float) -> void:
 		dir = dir.normalized()
 		facing = dir
 		var vel := (6.4 if Input.is_key_pressed(KEY_SHIFT) else 4.6) * mag_analog
+		vel *= 1.0 + sis.bonus_montaria()
 		var antes := p_pos
 		_mover(dir * vel * delta)
-		sis.registrar_movimento(antes.distance_to(p_pos))
+		var andou := antes.distance_to(p_pos)
+		sis.registrar_movimento(andou)
+		passo_t -= delta
+		if andou > 0.001 and passo_t <= 0.0:
+			passo_t = 0.34 if sis.montado else 0.42
+			_tocar_sfx("galope" if sis.montado else "passo")
 	cam = cam.lerp(p_pos, 1.0 - exp(-delta * 9.0))
 	if cam.distance_to(p_pos) < 0.01:
 		cam = p_pos
@@ -3457,7 +3538,10 @@ func _process(delta: float) -> void:
 			minimap.queue_redraw()
 		if tela:
 			tela.queue_redraw()
+	tremor = maxf(0.0, tremor - delta * 2.2)
+	_checar_bau_dungeon()
 	_refresh_hud()
+	_atualizar_boss_bar()
 
 func _livre(pos: Vector2) -> bool:
 	# caixa do jogador (raio 0.30 tile) nos 4 cantos: agua/lava/parede bloqueiam
@@ -3486,6 +3570,8 @@ func _checar_portal() -> void:
 	if tile == ultimo_tile:
 		return
 	ultimo_tile = tile
+	if _checar_portal_especial(tile):
+		return
 	var destino: Vector3i = mapa.portal_destino(tile.x, tile.y, andar)
 	if destino.x < 0:
 		portal_armado = true
@@ -3546,14 +3632,17 @@ func _processar_eventos(eventos: Array) -> void:
 				if not mm.is_empty():
 					mortes.append({"pos": mm["pos"], "t": 0.7,
 						"tex": _sprite_do_monstro(mm),
-						"escala": clampf(float(mm["escala"]), 0.55, 2.4),
+						"escala": clampf(float(mm["escala"]), 0.55, 2.8),
 						"tint": Color.WHITE if SPRITE_EXATO.has(String(mm["id"]))
 							else (mm["cor"] as Color).lerp(Color.WHITE, 0.45)})
+				_tocar_sfx("morte_monstro")
 				_log("Derrotou %s! +%d XP. Loot no corpo — chegue perto." % [
 					String(ev["nome"]), int(ev["xp"])])
 				_save()
 			"jogador_ferido":
 				_tocar_sfx("dano")
+				if int(ev["dano"]) >= 40:
+					tremor = maxf(tremor, 0.45)
 				_anim_estado("jogador")["dano_t"] = 0.30
 				numeros.append({"pos": p_pos, "t": 0.9,
 					"texto": "-%d" % int(ev["dano"]),
@@ -3563,6 +3652,54 @@ func _processar_eventos(eventos: Array) -> void:
 					"cor": Color(0.75, 0.4, 1.0)})
 			"ajuda_chamada":
 				_log("A criatura chamou ajuda!")
+			"critico":
+				_tocar_sfx("critico")
+				var mc: Dictionary = sis.monstro_por_uid(int(ev.get("uid", -1)))
+				if not mc.is_empty():
+					numeros.append({"pos": mc["pos"], "t": 1.1,
+						"texto": "CRIT %d!" % int(ev["dano"]),
+						"cor": Color(1, 0.55, 0.15), "tam": 26})
+			"boss_aggro":
+				_tocar_sfx("rugido_boss"); tremor = 0.7
+				_log("BOSS: %s acordou! Fase 1." % String(ev["nome"]))
+			"boss_fase":
+				_tocar_sfx("rugido_boss"); tremor = 1.0
+				_log("%s entrou na FASE %d%s!" % [String(ev["nome"]),
+					int(ev["fase"]),
+					" — invocou lacaios!" if int(ev["fase"]) == 2 else " — furia total!"])
+				efeitos.append({"pos": ev["pos"], "t": 0.45, "raio": 3.2,
+					"cor": Color(1, 0.35, 0.15)})
+			"boss_morreu":
+				_tocar_sfx("vitoria"); tremor = 0.5
+				_log("BOSS DERROTADO: %s! Trofeu no corpo." % String(ev["nome"]))
+			"dungeon_onda":
+				_tocar_sfx("sino_arena")
+				_log("%s — onda %d/%d. Mate todos!" % [String(ev["nome"]),
+					int(ev["onda"]), int(ev["total_ondas"])])
+			"dungeon_boss":
+				_tocar_sfx("rugido_boss"); tremor = 0.8
+				_log("%s — o BOSS chegou!" % String(ev["nome"]))
+			"dungeon_bau":
+				_tocar_sfx("bau")
+				_log("%s limpa! Bau no centro da arena — encoste pra abrir." % String(ev["nome"]))
+			"pvp_vitoria":
+				_tocar_sfx("vitoria")
+				_log("VITORIA no duelo contra %s! +%d pontos (%s), +%d ouro, Medalha da Arena." % [
+					String(ev["nome"]), int(ev["pontos"]), String(ev["titulo"]),
+					int(ev["ouro"])])
+				_save()
+			"pvp_derrota":
+				_tocar_sfx("derrota")
+				_log("Derrota pra %s. Sem penalidade: renasceu na Capital (%s)." % [
+					String(ev["nome"]), String(ev["titulo"])])
+				_teleportar(Vector2(MapaScript.SPAWN.x + 0.5,
+					MapaScript.SPAWN.z + 0.5), 7)
+				_save()
+			"pvp_pocao":
+				_tocar_sfx("pocao")
+				_log("%s tomou pocao!" % String(ev["nome"]))
+			"desmontou":
+				_log("Desmontou%s." % (" (montaria cansada)" if String(ev.get("motivo", "")) == "cansada" else " (dano)"))
 			"jogador_morreu":
 				andar = 7
 				p_pos = Vector2(MapaScript.SPAWN.x + 0.5,
@@ -4595,7 +4732,10 @@ func _frame_jogador() -> Texture2D:
 	return frames_jogador.get("%s_%d" % [dirn, fr], sprite_jogador)
 
 func _iniciar_audio() -> void:
-	for nome in ["ataque", "dano", "loot", "pocao", "porta", "levelup", "magia", "moeda"]:
+	for nome in ["ataque", "dano", "loot", "pocao", "porta", "levelup", "magia", "moeda",
+			"passo", "galope", "relincho", "rugido_boss", "critico",
+			"morte_monstro", "bau", "escada", "vitoria", "derrota",
+			"sino_arena", "portal"]:
 		var caminho := "res://assets_audio/%s.wav" % nome
 		if ResourceLoader.exists(caminho):
 			var pl := AudioStreamPlayer.new()
@@ -4617,7 +4757,21 @@ func _atualizar_musica() -> void:
 			musica_player.stop()
 		return
 	var nome := "musica_subsolo"
-	if andar == 7:
+	# v18 musica contextual: boss > dungeon > arena > bioma
+	var boss_perto := false
+	for m in sis.monstros_ativos:
+		if bool(m.get("boss", false)) and bool(m.get("aggro", false)) \
+				and String(m["estado"]) != "morto" and int(m["andar"]) == andar \
+				and (m["pos"] as Vector2).distance_to(p_pos) < 18.0:
+			boss_perto = true
+			break
+	if boss_perto:
+		nome = "musica_boss"
+	elif not sis.dungeon_atual.is_empty():
+		nome = "musica_dungeon"
+	elif not sis.pvp_atual.is_empty():
+		nome = "musica_arena"
+	elif andar == 7:
 		var regiao := _regiao_de(maxi(cur_bioma, 0))
 		nome = "musica_cidade"
 		if "Neve" in regiao: nome = "musica_neve"
@@ -4741,10 +4895,10 @@ func _build_overlays_v11(layer: CanvasLayer) -> void:
 	# --- menu casa/guild/party ---
 	menu_overlay = _overlay_base(layer)
 	var mp := _painel_overlay(menu_overlay, 820, 580)
-	_label(mp, "CASA · GUILD · PARTY (offline)", Vector2(20, 12), 24,
+	_label(mp, "CASA · GUILD · PARTY · MONTARIA · ARENA", Vector2(20, 12), 24,
 		Color(1, 0.88, 0.55))
 	menu_texto = _label(mp, "", Vector2(20, 52), 16)
-	menu_texto.size = Vector2(780, 300)
+	menu_texto.size = Vector2(780, 238)
 	menu_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var botoes := [
 		["Comprar casa (5000)", func() -> void: _menu_acao(sis.comprar_casa(), "Casa comprada! Entre numa casa da Capital.")],
@@ -4758,11 +4912,15 @@ func _build_overlays_v11(layer: CanvasLayer) -> void:
 		["Recrutar Lia", func() -> void: _menu_acao(sis.recrutar_companheiro("lia"), "Lia entrou na party!")],
 		["Recrutar Sibila", func() -> void: _menu_acao(sis.recrutar_companheiro("sibila"), "Sibila entrou na party!")],
 		["Recrutar Zefa", func() -> void: _menu_acao(sis.recrutar_companheiro("zefa"), "Zefa entrou na party!")],
+		["Comprar montaria", func() -> void: _comprar_proxima_montaria()],
+		["Montar / Desmontar", func() -> void: _alternar_montaria()],
+		["Arena PvP (duelo)", func() -> void: _entrar_arena()],
+		["Dungeon do andar", func() -> void: _entrar_dungeon_menu()],
 		["Fechar", func() -> void: menu_overlay.visible = false],
 	]
 	for i in botoes.size():
 		_botao_overlay(mp, String(botoes[i][0]),
-			Vector2(20 + (i % 4) * 198, 368 + (i / 4) * 64),
+			Vector2(20 + (i % 4) * 198, 300 + (i / 4) * 64),
 			Vector2(188, 54), botoes[i][1])
 
 func _escolher_vocacao(vid: String) -> void:
@@ -4874,8 +5032,22 @@ func _atualizar_menu() -> void:
 	var voc_txt := "Vocacao: nao escolhida"
 	if sis.vocacao != "":
 		voc_txt = "Vocacao: %s" % String(SistemasScript.vocacao_def(sis.vocacao)["nome"])
-	menu_texto.text = "%s\n\n%s\n\n%s\n\n%s\n\nOuro: %d" % [
-		voc_txt, casa_txt, guild_txt, party_txt, int(sis.jogador["ouro"])]
+	var mont_txt := "Montaria: nenhuma (Cavalo 800 ouro no botao abaixo)."
+	if sis.montaria_ativa != "":
+		mont_txt = "Montaria: %s (+%d%% velocidade, stamina %d%%)%s · tem: %s" % [
+			String(SistemasScript.montaria_def(sis.montaria_ativa)["nome"]),
+			int(round(sis.bonus_montaria() * 100.0)) if sis.montado else int(round(float(SistemasScript.montaria_def(sis.montaria_ativa)["bonus"]) * 100.0)),
+			int(sis.montaria_stamina), " MONTADO" if sis.montado else "",
+			", ".join(sis.montarias_possuidas)]
+	var pvp_txt := "Arena PvP (offline): %s · %d pontos · %dV/%dD · sequencia %d · proximo rival: %s" % [
+		sis.titulo_pvp(), int(sis.pvp["pontos"]), int(sis.pvp["vitorias"]),
+		int(sis.pvp["derrotas"]), int(sis.pvp["sequencia"]),
+		String(sis.rival_pvp_atual()["nome"])]
+	var dg_txt := "Dungeons feitas: %d/8 · Bosses derrotados: %d/10 (portal roxo ao lado da cidade subterranea de cada andar)" % [
+		sis.dungeons_feitas.size(), sis.bosses_derrotados.size()]
+	menu_texto.text = "%s\n%s\n%s\n%s\n%s\n%s\n%s\nOuro: %d" % [
+		voc_txt, casa_txt, guild_txt, party_txt, mont_txt, pvp_txt, dg_txt,
+		int(sis.jogador["ouro"])]
 
 func _menu_acao(r: Dictionary, sucesso: String) -> void:
 	if bool(r.get("ok", false)):
@@ -4935,11 +5107,13 @@ func _build_pause() -> void:
 		["hud_opacidade", "Opacidade da HUD", 0.15],
 		["joy_tamanho", "Tamanho do analogico", 0.2],
 		["joy_opacidade", "Opacidade do analogico", 0.15],
+		["vol_som", "Volume dos efeitos", 0.1],
+		["vol_musica", "Volume da musica", 0.1],
 	]
 	for li in linhas.size():
 		var chave := String(linhas[li][0])
 		var passo := float(linhas[li][2])
-		var y := 202.0 + li * 62.0
+		var y := 196.0 + li * 50.0
 		_label(pp, String(linhas[li][1]), Vector2(24, y + 8), 16)
 		var bm := _botao_overlay(pp, "−", Vector2(300, y), Vector2(48, 48),
 			func() -> void: _cfg_passo(chave, -passo))
@@ -4949,7 +5123,7 @@ func _build_pause() -> void:
 		var bp := _botao_overlay(pp, "+", Vector2(412, y), Vector2(48, 48),
 			func() -> void: _cfg_passo(chave, passo))
 		bp.name = "BtnMais_" + chave
-	var bf := _botao_overlay(pp, "", Vector2(24, 456), Vector2(436, 48),
+	var bf := _botao_overlay(pp, "", Vector2(24, 500), Vector2(436, 48),
 		func() -> void: _cfg_set("joy_fixo", not bool(cfg["joy_fixo"])))
 	bf.name = "BtnJoyFixo"
 	cfg_labels["joy_fixo"] = bf
@@ -5005,9 +5179,10 @@ func _fechar_pause() -> void:
 
 func _cfg_passo(chave: String, passo: float) -> void:
 	var limites := {"hud_escala": [0.8, 1.2], "hud_opacidade": [0.4, 1.0],
-		"joy_tamanho": [0.8, 1.4], "joy_opacidade": [0.3, 1.0]}
+		"joy_tamanho": [0.8, 1.4], "joy_opacidade": [0.3, 1.0],
+		"vol_som": [0.0, 1.0], "vol_musica": [0.0, 1.0]}
 	var lim: Array = limites[chave]
-	_cfg_set(chave, snappedf(clampf(float(cfg[chave]) + passo,
+	_cfg_set(chave, snappedf(clampf(float(cfg.get(chave, 1.0)) + passo,
 		float(lim[0]), float(lim[1])), 0.01))
 
 func _cfg_set(chave: String, valor: Variant) -> void:
@@ -5017,6 +5192,8 @@ func _cfg_set(chave: String, valor: Variant) -> void:
 	_save()
 
 func _aplicar_config() -> void:
+	if not cfg.has("vol_som"): cfg["vol_som"] = 1.0
+	if not cfg.has("vol_musica"): cfg["vol_musica"] = 1.0
 	var q := clampi(int(cfg["qualidade"]), 0, 3)
 	cfg["qualidade"] = q
 	Engine.max_fps = [30, 60, 60, 120][q]
@@ -5024,12 +5201,12 @@ func _aplicar_config() -> void:
 	_aplicar_hud()
 	_aplicar_joy()
 	if musica_player:
-		musica_player.volume_db = -16.0 if bool(cfg["musica"]) else -80.0
+		musica_player.volume_db = lerpf(-30.0, -12.0, clampf(float(cfg.get("vol_musica", 1.0)), 0.0, 1.0)) if bool(cfg["musica"]) and float(cfg.get("vol_musica", 1.0)) > 0.01 else -80.0
 		if not bool(cfg["musica"]) and musica_player.playing:
 			musica_player.stop()
 	for nome in audio_sfx:
 		(audio_sfx[nome] as AudioStreamPlayer).volume_db = \
-			-6.0 if bool(cfg["som"]) else -80.0
+			lerpf(-24.0, -5.0, clampf(float(cfg.get("vol_som", 1.0)), 0.0, 1.0)) if bool(cfg["som"]) and float(cfg.get("vol_som", 1.0)) > 0.01 else -80.0
 	if tela:
 		tela.queue_redraw()
 
@@ -5058,10 +5235,10 @@ func _atualizar_pause_labels() -> void:
 			"Alta: 60 FPS, tudo ligado",
 			"Ultra: ate 120 FPS, mais particulas/animacao"][int(cfg["qualidade"])]
 	for chave in ["hud_escala", "hud_opacidade", "joy_tamanho",
-			"joy_opacidade"]:
+			"joy_opacidade", "vol_som", "vol_musica"]:
 		if cfg_labels.has(chave):
 			(cfg_labels[chave] as Label).text = "%d%%" % int(round(
-				float(cfg[chave]) * 100.0))
+				float(cfg.get(chave, 1.0)) * 100.0))
 	if cfg_labels.has("joy_fixo"):
 		(cfg_labels["joy_fixo"] as Button).text = \
 			"Analogico: Fixo no canto (toque p/ flutuante)" \
@@ -5073,6 +5250,317 @@ func _atualizar_pause_labels() -> void:
 			var b := cfg_labels[chave] as Button
 			b.text = "%s: %s" % [String(b.get_meta("rotulo")),
 				"Ligado" if bool(cfg[chave]) else "Desligado"]
+
+
+# ---------- v18: montaria / dungeon / PvP / boss bar / portais ----------
+func _teleportar(pos: Vector2, z: int) -> void:
+	andar = z
+	p_pos = pos
+	cam = p_pos
+	tremor_offset = Vector2.ZERO
+	ultimo_tile = Vector2i(int(floor(p_pos.x)), int(floor(p_pos.y)))
+	portal_armado = false
+	chunk_centro = Vector3i(-99, -99, -99)
+	grade_tile = Vector2i(-99, -99)
+	cur_bioma = -1; cur_regiao = ""
+	sis.definir_posicao_jogador(p_pos, andar)
+	_atualizar_chunks(true)
+	_atualizar_bioma(true)
+
+func _alternar_montaria() -> void:
+	var r: Dictionary = sis.alternar_montaria()
+	if bool(r.get("ok", false)):
+		_tocar_sfx("relincho")
+		_log("%s %s (+%d%% velocidade)." % [
+			"Montou" if bool(r["montado"]) else "Desmontou",
+			String(r["nome"]),
+			int(round(float(SistemasScript.montaria_def(sis.montaria_ativa)["bonus"]) * 100.0))])
+	else:
+		_log(String(r.get("msg", "Sem montaria. Compre no Menu.")))
+	_save(); _refresh_hud(true)
+	if menu_overlay and menu_overlay.visible:
+		_atualizar_menu()
+
+func _comprar_proxima_montaria() -> void:
+	for id in SistemasScript.MONTARIAS.keys():
+		if not sis.montarias_possuidas.has(String(id)):
+			var r: Dictionary = sis.comprar_montaria(String(id))
+			if bool(r.get("ok", false)):
+				_tocar_sfx("relincho")
+				_log("Montaria comprada: %s! Toque Montar/Desmontar." % String(r["nome"]))
+			elif String(r.get("motivo", "")) == "nivel_baixo":
+				_log("%s exige nivel %d." % [
+					String(SistemasScript.montaria_def(String(id))["nome"]),
+					int(r["nivel_min"])])
+			else:
+				_log("%s custa %d ouro (voce: %d)." % [
+					String(SistemasScript.montaria_def(String(id))["nome"]),
+					int(r.get("preco", 0)), int(sis.jogador["ouro"])])
+			_save(); _atualizar_menu(); _refresh_hud(true)
+			return
+	# ja tem todas: cicla a ativa
+	var idx: int = sis.montarias_possuidas.find(sis.montaria_ativa)
+	var prox := String(sis.montarias_possuidas[(idx + 1) % sis.montarias_possuidas.size()])
+	sis.selecionar_montaria(prox)
+	_log("Montaria ativa: %s." % String(SistemasScript.montaria_def(prox)["nome"]))
+	_save(); _atualizar_menu()
+
+func _entrar_dungeon_menu() -> void:
+	if andar < 8:
+		_log("Dungeon: desca ate uma cidade subterranea (z8-z15) e pise no portal roxo ao lado dela, ou use este botao ja no subsolo.")
+		return
+	_iniciar_dungeon_andar(andar)
+
+func _iniciar_dungeon_andar(z: int) -> void:
+	var id: String = sis.dungeon_do_andar(z)
+	if id == "":
+		return
+	var centro := Vector2(MapaScript.DUNGEON_CENTRO) + Vector2(0.5, 0.5)
+	var r: Dictionary = sis.iniciar_dungeon(id, centro)
+	if not bool(r.get("ok", false)):
+		_log("Dungeon nao comecou (%s)." % String(r.get("motivo", "?")))
+		return
+	if menu_overlay:
+		menu_overlay.visible = false
+	_tocar_sfx("portal")
+	_teleportar(centro + Vector2(0, MapaScript.DUNGEON_MEIA - 7), z)
+	_log("DUNGEON: %s (nivel recomendado %d). Ondas, boss e bau. Portal sul = sair." % [
+		String(r["nome"]), int(r["nivel_rec"])])
+	_processar_eventos(r.get("eventos", []))
+	_save()
+
+func _sair_dungeon() -> void:
+	var z := andar
+	sis.sair_dungeon()
+	var entrada: Vector2i = MapaScript.dungeon_entrada(z)
+	_tocar_sfx("portal")
+	_teleportar(Vector2(entrada) + Vector2(-2.5, 0.5), z)
+	_log("Saiu da dungeon.")
+	_save()
+
+func _entrar_arena() -> void:
+	if menu_overlay:
+		menu_overlay.visible = false
+	var centro := Vector2(MapaScript.ARENA_CENTRO) + Vector2(0.5, 0.5)
+	_teleportar(centro + Vector2(-5, 0), 7)
+	_comecar_duelo(centro)
+
+func _comecar_duelo(centro: Vector2) -> void:
+	var r: Dictionary = sis.iniciar_pvp(centro, 7)
+	if not bool(r.get("ok", false)):
+		_log("Duelo nao comecou (%s)." % String(r.get("motivo", "?")))
+		return
+	_tocar_sfx("sino_arena")
+	sis.definir_alvo(int(r["uid"]))
+	_log("ARENA PvP: %s, %s Lv.%d. Voce e %s (%d pontos). Portal sul = desistir." % [
+		String(r["nome"]), String(r["vocacao"]), int(r["nivel"]),
+		String(r["titulo"]), int(sis.pvp["pontos"])])
+	_save()
+
+func _sair_arena() -> void:
+	sis.sair_pvp()
+	_tocar_sfx("portal")
+	_teleportar(Vector2(MapaScript.ARENA_PORTAL) + Vector2(-2.5, 0.5), 7)
+	_log("Saiu da arena.")
+	_save()
+
+func _checar_portal_especial(tile: Vector2i) -> bool:
+	# dungeon: entrada (cidade subterranea) / saida (arena sul)
+	if andar >= 8 and tile == MapaScript.dungeon_entrada(andar):
+		_iniciar_dungeon_andar(andar)
+		return true
+	if andar >= 8 and tile == MapaScript.dungeon_saida() \
+			and not sis.dungeon_atual.is_empty():
+		_sair_dungeon()
+		return true
+	if andar == 7 and tile == MapaScript.ARENA_PORTAL:
+		_entrar_arena()
+		return true
+	if andar == 7 and tile == MapaScript.arena_saida():
+		_sair_arena()
+		return true
+	return false
+
+func _checar_bau_dungeon() -> void:
+	if sis.dungeon_atual.is_empty() \
+			or String(sis.dungeon_atual.get("fase", "")) != "bau":
+		return
+	var centro: Vector2 = sis.dungeon_atual.get("centro", Vector2.ZERO)
+	if andar == int(sis.dungeon_atual.get("andar", -1)) \
+			and p_pos.distance_to(centro) < 1.6:
+		var r: Dictionary = sis.abrir_bau_dungeon()
+		if bool(r.get("ok", false)):
+			_tocar_sfx("bau")
+			_log("BAU DA DUNGEON: +%d ouro, +%d XP%s. Portal sul pra sair." % [
+				int(r["ouro"]), int(r["xp"]),
+				(", item: " + SistemasScript.nome_item(String(r["item"])))
+				if String(r["item"]) != "" else ""])
+			_save(); _refresh_hud(true)
+
+func _atualizar_boss_bar() -> void:
+	if not boss_bar:
+		return
+	var alvo: Dictionary = {}
+	var m_alvo: Dictionary = sis.monstro_por_uid(sis.alvo_uid)
+	if not m_alvo.is_empty() and String(m_alvo["estado"]) != "morto" \
+			and (bool(m_alvo.get("boss", false)) or bool(m_alvo.get("pvp", false))):
+		alvo = m_alvo
+	else:
+		for m in sis.monstros_ativos:
+			if (bool(m.get("boss", false)) or bool(m.get("pvp", false))) \
+					and bool(m.get("aggro", false)) \
+					and String(m["estado"]) != "morto" \
+					and int(m["andar"]) == andar \
+					and (m["pos"] as Vector2).distance_to(p_pos) < 20.0:
+				alvo = m
+				break
+	if alvo.is_empty():
+		boss_bar.visible = false
+	else:
+		boss_bar.visible = true
+		var fase_txt := ""
+		if bool(alvo.get("boss", false)):
+			fase_txt = " · FASE %d/3" % int(alvo.get("fase_boss", 1))
+		boss_bar_lbl.text = "%s%s · %d/%d" % [String(alvo["nome"]), fase_txt,
+			int(alvo["hp"]), int(alvo["hp_max"])]
+		boss_bar_fill.size.x = 436.0 * clampf(
+			float(int(alvo["hp"])) / float(maxi(1, int(alvo["hp_max"]))), 0.0, 1.0)
+	if lbl_objetivo:
+		var txt := ""
+		if not sis.dungeon_atual.is_empty():
+			var d := SistemasScript.dungeon_def(String(sis.dungeon_atual["id"]))
+			if String(sis.dungeon_atual.get("fase", "")) == "bau":
+				txt = "%s: abra o bau no centro!" % String(d["nome"])
+			elif String(sis.dungeon_atual.get("fase", "")) == "fim":
+				txt = "%s completa! Portal sul pra sair." % String(d["nome"])
+			else:
+				txt = "%s · onda %d/%d · vivos %d" % [String(d["nome"]),
+					int(sis.dungeon_atual.get("onda", 0)) + 1,
+					(d["ondas"] as Array).size() + 1,
+					int(sis.dungeon_atual.get("vivos", 0))]
+		elif not sis.pvp_atual.is_empty():
+			txt = "Duelo contra %s · %s · %d pontos" % [
+				String(sis.pvp_atual.get("nome", "")), sis.titulo_pvp(),
+				int(sis.pvp["pontos"])]
+		elif sis.montado:
+			txt = "%s · stamina %d%%" % [
+				String(SistemasScript.montaria_def(sis.montaria_ativa)["nome"]),
+				int(sis.montaria_stamina)]
+		lbl_objetivo.text = txt
+	if btn_montaria_hud:
+		btn_montaria_hud.text = "Desmontar" if sis.montado else \
+			("Montar: " + String(SistemasScript.montaria_def(sis.montaria_ativa)["nome"]).split(" ")[0]
+			if sis.montaria_ativa != "" else "Montaria (Menu)")
+
+func _desenhar_portal(c: Control, tile: Vector2i, cor: Color, rotulo: String) -> void:
+	var centro := _tela_pos(Vector2(tile) + Vector2(0.5, 0.5))
+	if centro.x < -80 or centro.y < -80 or centro.x > c.size.x + 80 \
+			or centro.y > c.size.y + 80:
+		return
+	var pulso := 0.8 + sin(Time.get_ticks_msec() / 260.0) * 0.2
+	c.draw_circle(centro + Vector2(0, 6), tile_px * 0.62, Color(cor, 0.28 * pulso))
+	c.draw_arc(centro + Vector2(0, 6), tile_px * 0.55, 0, TAU, 32,
+		Color(cor, 0.95), 4.0)
+	c.draw_arc(centro + Vector2(0, 6), tile_px * 0.36, 0, TAU, 28,
+		Color(1, 1, 1, 0.75), 2.5)
+	c.draw_string_outline(fonte, centro + Vector2(-70, -tile_px * 0.72),
+		rotulo, HORIZONTAL_ALIGNMENT_CENTER, 140.0, 14, 4, Color.BLACK)
+	c.draw_string(fonte, centro + Vector2(-70, -tile_px * 0.72), rotulo,
+		HORIZONTAL_ALIGNMENT_CENTER, 140.0, 14, Color(1, 0.95, 0.80))
+
+func _desenhar_portais_v18(c: Control) -> void:
+	if andar >= 8:
+		var id: String = sis.dungeon_do_andar(andar)
+		var nome := String(SistemasScript.dungeon_def(id)["nome"]) if id != "" else "Dungeon"
+		_desenhar_portal(c, MapaScript.dungeon_entrada(andar),
+			Color(0.65, 0.35, 1.0), "DUNGEON: " + nome)
+		if not sis.dungeon_atual.is_empty():
+			_desenhar_portal(c, MapaScript.dungeon_saida(),
+				Color(0.35, 0.85, 1.0), "SAIR")
+			if String(sis.dungeon_atual.get("fase", "")) in ["bau", "fim"]:
+				var centro: Vector2 = sis.dungeon_atual.get("centro", Vector2.ZERO)
+				var pos := _tela_pos(centro)
+				c.draw_circle(pos + Vector2(0, 10), 24, Color(0, 0, 0, 0.35))
+				if sprites_decor.has("bau"):
+					c.draw_texture_rect(sprites_decor["bau"],
+						Rect2(pos - Vector2(28, 28), Vector2(56, 56)), false)
+				else:
+					c.draw_rect(Rect2(pos - Vector2(22, 16), Vector2(44, 32)),
+						Color(0.55, 0.36, 0.16))
+				c.draw_string_outline(fonte, pos + Vector2(-50, -34), "BAU",
+					HORIZONTAL_ALIGNMENT_CENTER, 100.0, 16, 4, Color.BLACK)
+				c.draw_string(fonte, pos + Vector2(-50, -34), "BAU",
+					HORIZONTAL_ALIGNMENT_CENTER, 100.0, 16, Color(1, 0.88, 0.45))
+	if andar == 7:
+		_desenhar_portal(c, MapaScript.ARENA_PORTAL,
+			Color(1.0, 0.55, 0.25), "ARENA PvP")
+		_desenhar_portal(c, MapaScript.arena_saida(),
+			Color(0.35, 0.85, 1.0), "SAIR DA ARENA")
+
+func _desenhar_montaria(c: Control) -> void:
+	# montaria procedural pixel-ish sob o jogador: corpo, cabeca, pernas
+	# animadas, sela; cor/forma variam por montaria
+	var def := SistemasScript.montaria_def(sis.montaria_ativa)
+	if def.is_empty():
+		return
+	var cor: Color = def["cor"]
+	var centro := _tela_pos(p_pos)
+	var a := _anim_estado("jogador")
+	var fase: float = float(a.get("fase", 0.0))
+	var andando: bool = bool(a.get("andando", false))
+	var dir_x := 1.0 if facing.x >= 0.0 else -1.0
+	var w := tile_px * 1.55
+	var h := tile_px * 0.78
+	var base := centro + Vector2(0, tile_px * 0.34)
+	c.draw_circle(base + Vector2(0, 4), w * 0.42, Color(0, 0, 0, 0.32))
+	# pernas
+	for i in 4:
+		var lx := base.x + dir_x * (-w * 0.34 + float(i % 2) * w * 0.62)
+		var bal := sin(fase * 2.0 + float(i) * PI) * 5.0 if andando else 0.0
+		c.draw_line(Vector2(lx, base.y - h * 0.25),
+			Vector2(lx + bal, base.y + h * 0.28), cor.darkened(0.25), 6.0)
+	# corpo
+	c.draw_rect(Rect2(base - Vector2(w * 0.48, h * 0.62), Vector2(w * 0.96, h * 0.55)), cor)
+	c.draw_rect(Rect2(base - Vector2(w * 0.48, h * 0.62), Vector2(w * 0.96, h * 0.16)), cor.lightened(0.18))
+	# pescoco + cabeca na direcao
+	var cab := base + Vector2(dir_x * w * 0.58, -h * 0.72)
+	c.draw_line(base + Vector2(dir_x * w * 0.36, -h * 0.45), cab, cor, 13.0)
+	c.draw_rect(Rect2(cab - Vector2(11, 9), Vector2(24, 17)), cor.lightened(0.08))
+	c.draw_circle(cab + Vector2(dir_x * 5, -3), 2.6, Color(0.08, 0.06, 0.05))
+	# orelha/chifre/asa por tipo
+	match sis.montaria_ativa:
+		"dragao_filhote":
+			var asa := PackedVector2Array([base + Vector2(-4, -h * 0.6),
+				base + Vector2(-w * 0.55, -h * 1.35), base + Vector2(w * 0.12, -h * 0.85)])
+			c.draw_colored_polygon(asa, Color(cor, 0.75))
+			c.draw_line(cab + Vector2(-dir_x * 6, -8), cab + Vector2(-dir_x * 13, -19),
+				Color(0.95, 0.90, 0.75), 4.0)
+		"veado":
+			c.draw_line(cab + Vector2(0, -8), cab + Vector2(-dir_x * 8, -24),
+				Color(0.75, 0.62, 0.42), 3.5)
+			c.draw_line(cab + Vector2(0, -8), cab + Vector2(dir_x * 8, -24),
+				Color(0.75, 0.62, 0.42), 3.5)
+		"lobo_montaria", "urso":
+			c.draw_circle(cab + Vector2(-6, -10), 5.0, cor.darkened(0.12))
+			c.draw_circle(cab + Vector2(6, -10), 5.0, cor.darkened(0.12))
+		"lagarto":
+			for i in 5:
+				var sx := base.x - w * 0.36 + float(i) * w * 0.18
+				c.draw_colored_polygon(PackedVector2Array([
+					Vector2(sx - 6, base.y - h * 0.62),
+					Vector2(sx, base.y - h * 0.95),
+					Vector2(sx + 6, base.y - h * 0.62)]), Color(1, 0.55, 0.20))
+		_:
+			c.draw_line(cab + Vector2(-dir_x * 4, -8), cab + Vector2(-dir_x * 7, -18), cor.darkened(0.3), 4.0)
+	# rabo + sela
+	c.draw_line(base + Vector2(-dir_x * w * 0.48, -h * 0.5),
+		base + Vector2(-dir_x * w * 0.66, -h * 0.05 + sin(fase * 2.0) * 3.0),
+		cor.darkened(0.35), 5.0)
+	c.draw_rect(Rect2(base - Vector2(15, h * 0.78), Vector2(30, 12)),
+		Color(0.45, 0.24, 0.12))
+	c.draw_rect(Rect2(base - Vector2(15, h * 0.78), Vector2(30, 4)),
+		Color(0.85, 0.65, 0.30))
+
 
 # ---------- prova (screenshot/dump sob demanda, nao roda no jogo normal) ----------
 # godot --path . --rendering-driver opengl3 -- --prova=/tmp/x.png --prova-pos=512,528,7
@@ -5087,6 +5575,7 @@ func _prova_se_pedido() -> void:
 	var prova_inspecionar := false
 	var prova_chao := false
 	var prova_mochila := false
+	var prova_v18 := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--prova="):
 			prova_path = arg.trim_prefix("--prova=")
@@ -5114,6 +5603,8 @@ func _prova_se_pedido() -> void:
 			prova_chao = true
 		elif arg == "--prova-mochila":
 			prova_mochila = true
+		elif arg == "--prova-v18":
+			prova_v18 = true
 	if prova_path == "":
 		return
 	if pos_arg != "":
@@ -5166,6 +5657,27 @@ func _prova_se_pedido() -> void:
 		_abrir_container_inventario(0)
 		_container_guardar(0)
 		_container_guardar(0)
+	if prova_v18:
+		# montaria + boss com barra + dungeon (arena z8, onda ativa)
+		sis.jogador["ouro"] = 50000
+		sis.jogador["nivel"] = 30
+		sis.comprar_montaria("cavalo")
+		sis.montaria_ativa = "cavalo"; sis.montaria_stamina = 100.0
+		if not sis.montado: sis.alternar_montaria()
+		_iniciar_dungeon_andar(8)
+		var uid_boss: int = sis.spawn_monstro("rei_rato", p_pos + Vector2(4, -2), 8)
+		var mb: Dictionary = sis.monstro_por_uid(uid_boss)
+		mb["aggro"] = true; mb["dano"] = 0
+		sis.dungeon_atual["fase"] = "bau"
+		for m in sis.monstros_ativos:
+			m["dano"] = 0
+			if m.get("dungeon", false) and int(m["uid"]) != uid_boss:
+				m["estado"] = "morto"; m["aggro"] = false
+		sis.jogador["hp_max"] = 9999; sis.jogador["hp"] = 9999
+		if not sis.montado: sis.alternar_montaria()
+		sis.definir_alvo(uid_boss)
+		_atualizar_boss_bar()
+		_refresh_hud(true)
 	if prova_menu:
 		sis.jogador["ouro"] = 9000
 		sis.comprar_casa(); sis.fundar_guild(); sis.recrutar_companheiro("ivo")

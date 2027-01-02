@@ -162,6 +162,26 @@ const HUNTS := [
 const ENTRADAS := [[760, 330], [300, 760], [760, 760], [620, 430]]
 # pe de montanha com escada p/ colinas/telhados (z6) e cadeia ate z3
 const MONTANHAS_ESCADA := [[512, 168], [820, 612]]
+# v18 dungeon: arena reservada longe de cidade/hunt em cada z8..z15;
+# portal de entrada a leste da cidade subterranea do andar.
+const DUNGEON_CENTRO := Vector2i(120, 120)
+const DUNGEON_MEIA := 24
+# v18 arena PvP offline na superficie + portal a leste da Capital
+const ARENA_CENTRO := Vector2i(120, 920)
+const ARENA_MEIA := 24
+const ARENA_PORTAL := Vector2i(566, 512)
+
+static func dungeon_entrada(z: int) -> Vector2i:
+	for c in CIDADES_SUBTERRANEAS:
+		if int(c[3]) == z:
+			return Vector2i(int(c[1]) + int(c[4]) + 8, int(c[2]))
+	return Vector2i(-1, -1)
+
+static func dungeon_saida() -> Vector2i:
+	return DUNGEON_CENTRO + Vector2i(0, DUNGEON_MEIA - 4)
+
+static func arena_saida() -> Vector2i:
+	return ARENA_CENTRO + Vector2i(0, ARENA_MEIA - 4)
 
 var _pronto := false
 var _portais := {}  # Vector3i origem -> Vector3i pouso
@@ -413,6 +433,15 @@ func _torre_tile(x: int, y: int, z: int) -> int:
 
 # ---------- superficie z7 ----------
 func _superficie(x: int, y: int) -> int:
+	# v18 arena PvP: anel de muralha, chao de pavimento, pilares
+	if abs(x - ARENA_CENTRO.x) <= ARENA_MEIA and abs(y - ARENA_CENTRO.y) <= ARENA_MEIA:
+		if abs(x - ARENA_CENTRO.x) == ARENA_MEIA or abs(y - ARENA_CENTRO.y) == ARENA_MEIA:
+			return T_MURALHA
+		if (abs(x - ARENA_CENTRO.x) == 12 and abs(y - ARENA_CENTRO.y) == 12):
+			return T_PAREDE
+		return T_PAVIMENTO
+	if abs(x - ARENA_PORTAL.x) <= 2 and abs(y - ARENA_PORTAL.y) <= 2:
+		return T_PAVIMENTO
 	var cidade := _cidade_tile(x, y, 7)
 	if cidade >= 0:
 		return cidade
@@ -542,6 +571,16 @@ func _subsolo(x: int, y: int, z: int) -> int:
 		13: chao = T_CRISTAL_CHAO
 		14: chao = T_VULCANICO
 		15: chao = T_FUNDO
+	# v18 arena de dungeon do andar (reservada, sem hunt/cidade)
+	if abs(x - DUNGEON_CENTRO.x) <= DUNGEON_MEIA and abs(y - DUNGEON_CENTRO.y) <= DUNGEON_MEIA:
+		if abs(x - DUNGEON_CENTRO.x) == DUNGEON_MEIA or abs(y - DUNGEON_CENTRO.y) == DUNGEON_MEIA:
+			return T_MURALHA
+		if abs(x - DUNGEON_CENTRO.x) == 12 and abs(y - DUNGEON_CENTRO.y) == 12:
+			return T_PAREDE
+		return chao
+	var entrada_dg := dungeon_entrada(z)
+	if entrada_dg.x >= 0 and abs(x - entrada_dg.x) <= 2 and abs(y - entrada_dg.y) <= 2:
+		return T_PAVIMENTO
 	# cidade subterranea do andar tem prioridade sobre hunt/pilar/lava/
 	# cristal/rocha; o corredor dela (pavimento) vem logo depois.
 	var cidade_sub := _cidade_subterranea_tile(x, y, z)

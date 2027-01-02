@@ -26,3 +26,4 @@ bash godot/tools/build_ios.sh
 # v17.0.0 segurar inspeciona item + arrastar p/ chao dropa + loja NPC inspeciona
 
 # v17.1.0 mochila abre/equipa/dropa (container com conteudo)
+# v18.0.0 som/bosses/dungeons/montarias/PvP arena offline/polimento

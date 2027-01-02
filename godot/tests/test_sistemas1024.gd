@@ -15,7 +15,7 @@ func _init() -> void:
     var Sis = preload("res://sistemas1024.gd")
 
     # ---- catalogo: monstros definidos com o Felipe, por hunt/andar ----
-    check(Sis.MONSTROS.size() == 36, "36 monstros, veio %d" % Sis.MONSTROS.size())
+    check(Sis.MONSTROS.size() == 44, "44 monstros (36+8 bosses), veio %d" % Sis.MONSTROS.size())
     var esperados := {
         7: ["lobo", "aranha", "bandido", "escorpiao", "cobra", "mumia",
             "lobo_branco", "yeti", "bandido_gelo", "sapo_venenoso",

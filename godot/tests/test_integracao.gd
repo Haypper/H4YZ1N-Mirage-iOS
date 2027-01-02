@@ -30,8 +30,8 @@ func _init() -> void:
 		"28 sprites decor Blender, veio %d" % jogo.sprites_decor.size())
 	check(jogo.sprite_jogador != null, "sprite jogador capa azul")
 	# sistemas: hunts povoadas + NPCs nas cidades
-	check(jogo.sis.monstros_ativos.size() == 297,
-		"297 monstros nas hunts+arredores, veio %d" % jogo.sis.monstros_ativos.size())
+	check(jogo.sis.monstros_ativos.size() == 305,
+		"305 monstros hunts+arredores+bosses, veio %d" % jogo.sis.monstros_ativos.size())
 	# quest inicial: lobo perto dos portoes da Capital (nao a 100 tiles)
 	var lobos_perto := 0
 	for m in jogo.sis.monstros_ativos:
@@ -50,7 +50,7 @@ func _init() -> void:
 	for m in jogo.sis.monstros_ativos:
 		if bool(m["boss"]):
 			bosses += 1
-	check(bosses == 2, "2 bosses no fundo z15")
+	check(bosses == 10, "10 bosses (1/andar + fundo)")
 	# quest na Ancia Luma (Capital): aceitar q_capital
 	jogo.p_pos = Vector2(509.5, 509.5)
 	jogo.andar = 7

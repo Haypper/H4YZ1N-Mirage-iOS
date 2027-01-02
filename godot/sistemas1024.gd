@@ -140,6 +140,10 @@ const ITENS := {
     "coracao_lava": ["Coracao de Lava", 3200, 5, 1.2, "loot", 0, 0, 0, 0],
     "escama_anciao": ["Escama do Anciao", 8000, 5, 2.0, "quest", 0, 0, 0, 0],
     "fragmento_guardiao": ["Fragmento do Guardiao", 12000, 1, 1.0, "quest", 0, 0, 0, 0],
+    "trofeu_boss": ["Trofeu de Boss", 2500, 20, 1.5, "quest", 0, 0, 0, 0],
+    "medalha_arena": ["Medalha da Arena", 1000, 50, 0.3, "quest", 0, 0, 0, 0],
+    "racao_montaria": ["Racao de Montaria", 60, 50, 0.5, "comida", 0, 0, 0, 0],
+    "chave_dungeon": ["Chave de Dungeon", 400, 20, 0.2, "quest", 0, 0, 0, 0],
 }
 # container -> [slots, peso_max kg]
 const CONTAINERS := {"sacola": [8, 25.0], "mochila_grande": [24, 90.0]}
@@ -365,6 +369,15 @@ const MONSTROS := {
     "demonio_fogo": ["Demonio de Fogo", "lava", 14, 14, 4200, 58, 200, 34, 9500, 3.6, 12.0, 2.0, 1.9, 0.0, 11.0, "fogo", 220, 7.5, 55, "a8261e", 1.6, false],
     "elemental_maior": ["Elemental Maior", "lava", 14, 14, 5600, 64, 220, 42, 12000, 2.6, 11.0, 2.2, 2.4, 0.0, 0.0, "fogo", 260, 7.0, 50, "e04a12", 2.0, false],
     "dragao_lava": ["Dragao de Lava", "lava", 14, 14, 6500, 72, 250, 40, 16000, 3.3, 12.0, 2.3, 2.1, 0.0, 0.0, "sopro_fogo", 300, 7.5, 50, "c93a1a", 2.3, false],
+    # v18 bosses por andar (fases em _aplicar_dano_monstro)
+    "rei_rato": ["Rei Rato das Cavernas", "cavernas", 8, 8, 1800, 22, 62, 14, 3500, 3.8, 12.0, 2.0, 1.8, 0.0, 0.0, "veneno", 55, 4.0, 40, "6e6255", 1.9, true],
+    "rainha_aranha": ["Rainha Aranha", "cavernas", 9, 9, 2600, 30, 84, 18, 6000, 3.6, 13.0, 2.1, 1.8, 0.0, 0.0, "veneno", 90, 5.0, 45, "3a2456", 2.2, true],
+    "senhor_orc": ["Senhor da Guerra Orc", "masmorras", 10, 10, 4200, 42, 118, 26, 11000, 3.4, 13.0, 2.2, 1.9, 0.0, 0.0, "raio", 130, 7.0, 45, "3f6e2e", 2.3, true],
+    "minotauro_rei": ["Rei Minotauro", "masmorras", 11, 11, 5800, 52, 145, 32, 16000, 3.5, 13.0, 2.3, 2.0, 0.0, 0.0, "", 0, 0.0, 0, "7a4a28", 2.5, true],
+    "vampiro_lorde": ["Lorde Vampiro", "catacumbas", 12, 12, 7500, 60, 170, 36, 24000, 3.9, 14.0, 2.2, 1.8, 0.0, 0.0, "sombra", 210, 7.5, 55, "6e1428", 2.2, true],
+    "coracao_cristal": ["Coracao de Cristal Vivo", "cristal", 13, 13, 9800, 70, 200, 48, 34000, 2.8, 14.0, 2.4, 2.2, 0.0, 0.0, "cristal", 280, 8.0, 55, "5fc4d4", 2.7, true],
+    "senhor_lava": ["Senhor da Lava", "lava", 14, 14, 12500, 84, 250, 52, 48000, 3.4, 14.0, 2.5, 2.0, 0.0, 0.0, "sopro_fogo", 380, 8.5, 55, "b82e10", 2.8, true],
+    "lobo_alfa": ["Lobo Alfa da Capital", "floresta", 7, 7, 900, 18, 48, 10, 1800, 4.0, 12.0, 2.0, 1.7, 0.0, 0.0, "", 0, 0.0, 0, "5a5e66", 1.7, true],
     # fundo z15 — bosses
     "dragao_anciao": ["Dragao Anciao", "fundo", 15, 15, 12000, 90, 320, 55, 40000, 3.2, 14.0, 2.5, 2.0, 0.0, 0.0, "sopro_fogo", 420, 8.5, 55, "8a1e14", 2.8, true],
     "guardiao_miragem": ["Guardiao da Miragem", "fundo", 15, 15, 15000, 100, 360, 65, 60000, 3.5, 15.0, 2.4, 1.9, 0.0, 0.0, "cristal", 500, 9.0, 60, "2e6e8a", 2.6, true],
@@ -407,6 +420,14 @@ const LOOT := {
     "dragao_lava": [["escama_dragao", 90, 2, 4], ["coracao_lava", 45, 1, 1], ["moeda", 100, 2000, 5000], ["lamina_cristal", 4, 1, 1]],
     "dragao_anciao": [["escama_anciao", 100, 1, 3], ["escama_dragao", 100, 3, 6], ["moeda", 100, 8000, 16000], ["armadura_placas", 25, 1, 1]],
     "guardiao_miragem": [["fragmento_guardiao", 100, 1, 1], ["cristal_miragem", 100, 5, 10], ["moeda", 100, 12000, 24000], ["lamina_cristal", 40, 1, 1]],
+    "rei_rato": [["trofeu_boss", 100, 1, 1], ["moeda", 100, 800, 1800], ["chave_dungeon", 60, 1, 1]],
+    "rainha_aranha": [["trofeu_boss", 100, 1, 1], ["teia", 100, 5, 10], ["moeda", 100, 1400, 3000]],
+    "senhor_orc": [["trofeu_boss", 100, 1, 1], ["machado_guerra", 35, 1, 1], ["moeda", 100, 2500, 5000]],
+    "minotauro_rei": [["trofeu_boss", 100, 1, 1], ["chifre_minotauro", 100, 2, 4], ["moeda", 100, 4000, 8000]],
+    "vampiro_lorde": [["trofeu_boss", 100, 1, 1], ["presa_vampiro", 100, 3, 6], ["gema_sombria", 70, 1, 2], ["moeda", 100, 6000, 12000]],
+    "coracao_cristal": [["trofeu_boss", 100, 1, 1], ["cristal_miragem", 100, 4, 8], ["lamina_cristal", 30, 1, 1], ["moeda", 100, 9000, 18000]],
+    "senhor_lava": [["trofeu_boss", 100, 1, 1], ["coracao_lava", 100, 1, 2], ["moeda", 100, 12000, 24000]],
+    "lobo_alfa": [["trofeu_boss", 100, 1, 1], ["pele_lobo", 100, 5, 10], ["moeda", 100, 400, 1000]],
 }
 # hunt -> [nome, andar_min, andar_max, nivel_recomendado, descricao, [monstros]]
 const HUNTS := {
@@ -935,6 +956,37 @@ const COMPANHEIROS := {
     "sibila": ["Sibila Aprendiz", "mago", 100, 130, 46],
     "zefa": ["Zefa Curandeira", "druida", 120, 110, 20],
 }
+# v18 montarias: id -> [nome, preco, bonus_velocidade(0.3=+30%), nivel_min, cor_hex, descricao]
+const MONTARIAS := {
+    "cavalo": ["Cavalo da Capital", 800, 0.35, 1, "8a5a35", "Rapido e fiel nas estradas."],
+    "lobo_montaria": ["Lobo de Guerra", 2500, 0.45, 8, "6e7278", "Fareja hunt de longe."],
+    "veado": ["Veado da Floresta", 4000, 0.55, 12, "a87a4a", "Salta raizes sem perder passo."],
+    "urso": ["Urso da Neve", 7000, 0.50, 18, "e8ecec", "Lento pra cansar, impossivel de derrubar."],
+    "lagarto": ["Lagarto do Vulcao", 12000, 0.65, 25, "c94f26", "Anda sobre pedra quente rindo."],
+    "dragao_filhote": ["Dragao Filhote da Miragem", 30000, 0.85, 40, "2e6e8a", "O mais rapido do reino. Nao voa ainda."],
+}
+# v18 dungeons: id -> [nome, andar, nivel_rec, boss_id, [ondas[[monstro,qtd]...]], ouro, xp]
+# entrada perto da cidade subterranea do andar; arena reservada em (120,120)
+const DUNGEONS := {
+    "dg_cavernas": ["Toca do Rei Rato", 8, 6, "rei_rato", [[["rato", 4], ["morcego", 2]], [["esqueleto", 3], ["goblin_mineiro", 2]]], 600, 1200],
+    "dg_aranha": ["Teia da Rainha", 9, 12, "rainha_aranha", [[["aranha_caverna", 4]], [["esqueleto", 3], ["aranha_caverna", 3]]], 1100, 2400],
+    "dg_orc": ["Fortaleza Orc", 10, 20, "senhor_orc", [[["orc_guerreiro", 4]], [["orc_xama", 2], ["troll", 2]]], 2000, 4500],
+    "dg_minotauro": ["Labirinto do Rei", 11, 28, "minotauro_rei", [[["minotauro", 3]], [["cavaleiro_morto_vivo", 3], ["troll", 2]]], 3200, 7000],
+    "dg_vampiro": ["Cripta do Lorde", 12, 36, "vampiro_lorde", [[["zumbi", 4], ["fantasma", 2]], [["vampiro", 3], ["lich_menor", 1]]], 5000, 11000],
+    "dg_cristal": ["Coracao da Gruta", 13, 46, "coracao_cristal", [[["golem_cristal", 3]], [["elemental_gelo", 3], ["dragao_jovem", 1]]], 8000, 17000],
+    "dg_lava": ["Forja do Senhor da Lava", 14, 58, "senhor_lava", [[["demonio_fogo", 3]], [["elemental_maior", 2], ["dragao_lava", 1]]], 12000, 26000],
+    "dg_fundo": ["Trono da Miragem", 15, 72, "guardiao_miragem", [[["dragao_lava", 2], ["demonio_fogo", 3]], [["dragao_anciao", 1]]], 20000, 45000],
+}
+# v18 PvP offline (arena): rivais por faixa de ranking
+# [nome, vocacao, nivel_base, hp_mult, dano_min, dano_max, defesa, alcance, magia_tipo, magia_dano, cor]
+const RIVAIS_PVP := [
+    ["Rui Punho Leve", "cavaleiro", 5, 1.0, 8, 20, 4, 1.9, "", 0, "c9a86a"],
+    ["Nina Flecha Certa", "arqueiro", 12, 1.1, 14, 34, 6, 6.5, "", 0, "7ab86a"],
+    ["Caio Chama Curta", "mago", 20, 1.0, 10, 26, 8, 6.0, "fogo", 70, "e07a3a"],
+    ["Marta Escudo Vivo", "cavaleiro", 30, 1.6, 24, 58, 18, 1.9, "", 0, "8a9ab8"],
+    ["Sibila Sombra", "mago", 42, 1.2, 20, 48, 14, 6.5, "sombra", 150, "7a5aa8"],
+    ["Ivo Lenda da Arena", "cavaleiro", 60, 2.0, 40, 95, 30, 2.0, "raio", 180, "d9b84a"],
+]
 const GUILD_NOME := "Guilda da Miragem"
 const CASA_PRECO := 5000
 const MOVEIS_CASA := {"cama": ["Cama", 400], "mesa": ["Mesa de Carvalho", 250],
@@ -984,6 +1036,16 @@ var _dist_acumulada := 0.0
 var _tempo := 0.0
 var _cd_ferramenta := 0.0
 var _livros_lidos: Array = []  # ids de livro ja lidos (xp so na 1a leitura)
+# v18 montaria/dungeon/pvp/boss
+var montarias_possuidas: Array = []
+var montaria_ativa := ""
+var montado := false
+var montaria_stamina := 100.0
+var dungeon_atual := {}  # {id, onda, uids:[], fase: onda|boss|bau|fim}
+var dungeons_feitas: Array = []
+var pvp := {"pontos": 0, "vitorias": 0, "derrotas": 0, "sequencia": 0}
+var pvp_atual := {}  # {uid, nome, rival_idx}
+var bosses_derrotados: Array = []
 
 func _init() -> void:
     rng.seed = 2027
@@ -1410,13 +1472,23 @@ func _treinar(nome: String, qtd: int) -> void:
     ganhar_skill_xp(SKILLS.find(nome), qtd)
 
 func registrar_movimento(distancia: float) -> void:
+    if montado:
+        montaria_stamina = clampf(montaria_stamina - absf(distancia) * 0.55, 0.0, 100.0)
     _dist_acumulada += absf(distancia)
     while _dist_acumulada >= 20.0:
         _dist_acumulada -= 20.0
         _treinar("Velocidade", 1)
 
 func velocidade_jogador() -> float:
-    return 9.0 + float(nivel_skill("Velocidade") - 1) * 0.15
+    var base := 9.0 + float(nivel_skill("Velocidade") - 1) * 0.15
+    if montado and MONTARIAS.has(montaria_ativa) and montaria_stamina > 0.0:
+        base *= 1.0 + float(MONTARIAS[montaria_ativa][2])
+    return base
+
+func bonus_montaria() -> float:
+    if montado and MONTARIAS.has(montaria_ativa):
+        return float(MONTARIAS[montaria_ativa][2])
+    return 0.0
 
 func _recalcular_maximos() -> void:
     var n := int(jogador["nivel"])
@@ -1817,6 +1889,12 @@ func usar_item(id: String) -> Dictionary:
         if equipar(id):
             return {"ok": true, "equipado": id, "msg": "Equipou " + nome + "."}
         return {"ok": false, "motivo": "nao_equipou", "msg": "Nao deu pra equipar."}
+    if id == "racao_montaria":
+        if montaria_ativa == "":
+            return {"ok": false, "motivo": "sem_montaria", "msg": "Sem montaria ativa pra alimentar."}
+        mochila_remover(id, 1)
+        montaria_stamina = 100.0
+        return {"ok": true, "msg": "Montaria alimentada: stamina cheia."}
     if tipo == "consumivel" or tipo == "comida" or tipo == "bebida":
         var cura := int(d["cura"])
         var mana := int(d["mana"])
@@ -2117,7 +2195,9 @@ func spawn_monstro(monstro_id: String, pos: Vector2, andar: int) -> int:
         "aggro": false, "ajuda_chamada": false, "cd_ataque": 0.0,
         "cd_magia": rng.randf_range(1.0, 3.0), "cd_patrulha": rng.randf_range(0.0, 3.0),
         "destino": pos, "respawn": 0.0, "boss": bool(d["boss"]),
-        "cor": d["cor"], "escala": float(d["escala"]), "xp": int(d["xp"])})
+        "cor": d["cor"], "escala": float(d["escala"]), "xp": int(d["xp"]),
+        "fase_boss": 1, "dungeon": "", "pvp": false, "sem_respawn": false,
+        "aggro_avisado": false})
     return uid
 
 ## Povoa uma hunt em anel ao redor do centro (main valida tile andavel
@@ -2208,7 +2288,8 @@ func _aplicar_dano_monstro(m: Dictionary, bruto: int, tipo: String,
     var d := monstro_def(String(m["id"]))
     var reducao := 0
     if tipo == "fisico":
-        reducao = int(round(float(int(d["defesa"])) * rng.randf_range(0.5, 1.0)))
+        var def_base := int(m.get("pvp_defesa", int(d["defesa"]))) if bool(m.get("pvp", false)) else int(d["defesa"])
+        reducao = int(round(float(def_base) * rng.randf_range(0.5, 1.0)))
     var dano := maxi(0, bruto - reducao)
     m["hp"] = maxi(0, int(m["hp"]) - dano)
     m["aggro"] = true
@@ -2217,6 +2298,27 @@ func _aplicar_dano_monstro(m: Dictionary, bruto: int, tipo: String,
         "id": String(m["id"]), "dano": dano, "hp": int(m["hp"]),
         "dano_tipo": tipo})
     _chamar_ajuda(m, eventos)
+    # v18 fase de boss: 50% enfurece+invoca, 25% especial
+    if bool(m.get("boss", false)) and int(m["hp"]) > 0:
+        var frac_b := float(int(m["hp"])) / float(maxi(1, int(m["hp_max"])))
+        var fase_alvo := 3 if frac_b <= 0.25 else (2 if frac_b <= 0.5 else 1)
+        if fase_alvo > int(m.get("fase_boss", 1)):
+            m["fase_boss"] = fase_alvo
+            eventos.append({"tipo": "boss_fase", "uid": int(m["uid"]),
+                "id": String(m["id"]), "nome": String(m["nome"]),
+                "fase": fase_alvo, "pos": m["pos"], "andar": int(m["andar"])})
+            if fase_alvo == 2:
+                var d_b := monstro_def(String(m["id"]))
+                var lacaios: Array = HUNTS.get(String(d_b["hunt"]), ["", 7, 7, 1, "", []])[5]
+                for li in mini(2, lacaios.size()):
+                    var uid_l := spawn_monstro(String(lacaios[li]),
+                        (m["pos"] as Vector2) + Vector2(2.5 if li == 0 else -2.5, 1.5),
+                        int(m["andar"]))
+                    var lac := monstro_por_uid(uid_l)
+                    if not lac.is_empty():
+                        lac["aggro"] = true
+                        lac["dungeon"] = String(m.get("dungeon", ""))
+                        lac["sem_respawn"] = true
     if int(m["hp"]) <= 0 and String(m["estado"]) != "morto":
         _matar_monstro(m, eventos)
     return dano
@@ -2243,7 +2345,15 @@ func _chamar_ajuda(m: Dictionary, eventos: Array) -> void:
 func _matar_monstro(m: Dictionary, eventos: Array) -> void:
     m["estado"] = "morto"
     m["aggro"] = false
-    m["respawn"] = RESPAWN_BOSS if bool(m["boss"]) else RESPAWN_PADRAO
+    m["respawn"] = 999999.0 if bool(m.get("sem_respawn", false)) else (RESPAWN_BOSS if bool(m["boss"]) else RESPAWN_PADRAO)
+    if bool(m.get("boss", false)) and not bosses_derrotados.has(String(m["id"])):
+        bosses_derrotados.append(String(m["id"]))
+    if bool(m.get("boss", false)):
+        eventos.append({"tipo": "boss_morreu", "uid": int(m["uid"]),
+            "id": String(m["id"]), "nome": String(m["nome"]),
+            "pos": m["pos"], "andar": int(m["andar"])})
+    if bool(m.get("pvp", false)):
+        _pvp_vitoria(m, eventos)
     jogador["kills"] = int(jogador["kills"]) + 1
     var xp := int(m["xp"])
     ganhar_xp_jogador(xp)
@@ -2288,6 +2398,8 @@ func _atacar_alvo(eventos: Array) -> Dictionary:
     var rolagem := rolar_dano_jogador()
     var tipo := "magia" if _skill_da_arma() == "Magia" else "fisico"
     var dano := _aplicar_dano_monstro(m, int(rolagem["dano"]), tipo, eventos)
+    if bool(rolagem["critico"]):
+        eventos.append({"tipo": "critico", "uid": int(m["uid"]), "dano": dano})
     return {"ok": true, "dano": dano, "critico": bool(rolagem["critico"]),
         "uid": int(m["uid"])}
 
@@ -2365,8 +2477,14 @@ func _ferir_jogador(bruto: int, fonte_id: String, tipo: String,
     if tipo == "veneno" and dano > 0:
         _efeitos.append({"tipo": "veneno", "dano_tick": maxi(1, dano / 4),
             "restante": 6.0, "tick_cd": 2.0, "fonte": fonte_id})
+    if montado and dano > 0 and rng.randf() < 0.18:
+        montado = false
+        eventos.append({"tipo": "desmontou", "motivo": "dano"})
     if int(jogador["hp"]) <= 0:
-        _morrer_jogador(eventos)
+        if not pvp_atual.is_empty():
+            _pvp_derrota(eventos)
+        else:
+            _morrer_jogador(eventos)
     return dano
 
 func _morrer_jogador(eventos: Array) -> void:
@@ -2454,6 +2572,14 @@ func atualizar(delta: float) -> Array:
                 and (git["pos"] as Vector2).distance_to(jogador["pos"]) > 1.8:
             git["armado"] = true
         gi -= 1
+    # v18 stamina da montaria: galopar cansa, parado recupera
+    if montado:
+        if montaria_stamina <= 0.0:
+            montado = false
+            eventos.append({"tipo": "desmontou", "motivo": "cansada"})
+    else:
+        montaria_stamina = clampf(montaria_stamina + delta * 4.0, 0.0, 100.0)
+    _tick_dungeon(eventos)
     # monstros
     for m in monstros_ativos:
         _tick_monstro(m, delta, eventos)
@@ -2464,6 +2590,24 @@ func atualizar(delta: float) -> Array:
 
 func _tick_monstro(m: Dictionary, delta: float, eventos: Array) -> void:
     var d := monstro_def(String(m["id"]))
+    if bool(m.get("pvp", false)):
+        var pd: Array = m.get("pvp_dano", [8, 20])
+        d["dano_min"] = int(pd[0]); d["dano_max"] = int(pd[1])
+        d["alcance"] = float(m.get("pvp_alcance", 1.9))
+        d["magia_tipo"] = String(m.get("pvp_magia", ""))
+        d["magia_dano"] = int(m.get("pvp_magia_dano", 0))
+        d["magia_alcance"] = 7.0; d["magia_chance"] = 45
+        d["velocidade"] = 3.9; d["visao"] = 30.0; d["foge_abaixo"] = 0.0
+        if bool(m.get("pvp_pocao", false)) and String(m["estado"]) != "morto" \
+                and float(int(m["hp"])) < float(int(m["hp_max"])) * 0.35:
+            m["pvp_pocao"] = false
+            m["hp"] = mini(int(m["hp_max"]), int(m["hp"]) + int(float(int(m["hp_max"])) * 0.35))
+            eventos.append({"tipo": "pvp_pocao", "uid": int(m["uid"]),
+                "nome": String(m["nome"])})
+    if bool(m.get("boss", false)) and int(m.get("fase_boss", 1)) >= 2:
+        d["velocidade"] = float(d["velocidade"]) * (1.25 if int(m["fase_boss"]) == 2 else 1.45)
+        d["dano_max"] = int(round(float(int(d["dano_max"])) * (1.2 if int(m["fase_boss"]) == 2 else 1.4)))
+        d["cadencia"] = float(d["cadencia"]) * 0.8
     if String(m["estado"]) == "morto":
         m["respawn"] = float(m["respawn"]) - delta
         if float(m["respawn"]) <= 0.0:
@@ -2472,6 +2616,8 @@ func _tick_monstro(m: Dictionary, delta: float, eventos: Array) -> void:
             m["estado"] = "ocioso"
             m["aggro"] = false
             m["ajuda_chamada"] = false
+            m["fase_boss"] = 1
+            m["aggro_avisado"] = false
             eventos.append({"tipo": "monstro_respawn", "uid": int(m["uid"]),
                 "id": String(m["id"])})
         return
@@ -2485,8 +2631,14 @@ func _tick_monstro(m: Dictionary, delta: float, eventos: Array) -> void:
         if not bool(m["aggro"]):
             m["aggro"] = true
             _chamar_ajuda(m, eventos)
+            if bool(m.get("boss", false)) and not bool(m.get("aggro_avisado", false)):
+                m["aggro_avisado"] = true
+                eventos.append({"tipo": "boss_aggro", "uid": int(m["uid"]),
+                    "id": String(m["id"]), "nome": String(m["nome"]),
+                    "pos": m["pos"], "andar": int(m["andar"])})
     # leash: longe demais de casa, volta e cura (nao persegue o mapa todo)
-    if pos.distance_to(m["casa"]) > 45.0:
+    # dungeon/pvp: arena fechada, sem leash
+    if String(m.get("dungeon", "")) == "" and not bool(m.get("pvp", false)) and pos.distance_to(m["casa"]) > 45.0:
         m["aggro"] = false
         m["estado"] = "voltando"
     if String(m["estado"]) == "voltando":
@@ -2661,6 +2813,11 @@ func serializar() -> Dictionary:
         "vocacao": vocacao, "casa": casa.duplicate(true),
         "guild": guild.duplicate(true), "party": party.duplicate(),
         "itens_chao": _itens_chao_serializar(),
+        "montarias_possuidas": montarias_possuidas.duplicate(),
+        "montaria_ativa": montaria_ativa, "montado": montado,
+        "montaria_stamina": montaria_stamina,
+        "dungeons_feitas": dungeons_feitas.duplicate(),
+        "pvp": pvp.duplicate(), "bosses_derrotados": bosses_derrotados.duplicate(),
     }
 
 func _itens_chao_serializar() -> Array:
@@ -2742,6 +2899,22 @@ func desserializar(dados: Dictionary) -> bool:
                     item_chao["conteudo"] = (it["conteudo"] as Array) \
                         .duplicate(true)
                 itens_chao.append(item_chao)
+    if dados.get("montarias_possuidas") is Array:
+        montarias_possuidas = (dados["montarias_possuidas"] as Array).filter(func(x): return MONTARIAS.has(String(x)))
+    montaria_ativa = String(dados.get("montaria_ativa", ""))
+    if not montarias_possuidas.has(montaria_ativa):
+        montaria_ativa = String(montarias_possuidas[0]) if not montarias_possuidas.is_empty() else ""
+    montado = bool(dados.get("montado", false)) and montaria_ativa != ""
+    montaria_stamina = clampf(float(dados.get("montaria_stamina", 100.0)), 0.0, 100.0)
+    if dados.get("dungeons_feitas") is Array:
+        dungeons_feitas = (dados["dungeons_feitas"] as Array).duplicate()
+    if dados.get("pvp") is Dictionary:
+        for k in pvp.keys():
+            pvp[k] = int((dados["pvp"] as Dictionary).get(k, pvp[k]))
+    if dados.get("bosses_derrotados") is Array:
+        bosses_derrotados = (dados["bosses_derrotados"] as Array).duplicate()
+    dungeon_atual = {}
+    pvp_atual = {}
     jogador["vocacao"] = vocacao
     _recalcular_maximos()
     return true
@@ -2893,3 +3066,254 @@ func dano_party() -> int:
         if COMPANHEIROS.has(String(id)):
             total += int(COMPANHEIROS[String(id)][4])
     return total
+
+
+# ---------------- v18: montarias / dungeons / PvP arena ----------------
+static func montaria_def(id: String) -> Dictionary:
+    if not MONTARIAS.has(id):
+        return {}
+    var r: Array = MONTARIAS[id]
+    return {"id": id, "nome": String(r[0]), "preco": int(r[1]),
+        "bonus": float(r[2]), "nivel_min": int(r[3]),
+        "cor": Color.html(String(r[4])), "descricao": String(r[5])}
+
+func comprar_montaria(id: String) -> Dictionary:
+    var d := montaria_def(id)
+    if d.is_empty():
+        return {"ok": false, "motivo": "montaria_invalida"}
+    if montarias_possuidas.has(id):
+        montaria_ativa = id
+        return {"ok": true, "ja_tinha": true, "nome": String(d["nome"])}
+    if int(jogador["nivel"]) < int(d["nivel_min"]):
+        return {"ok": false, "motivo": "nivel_baixo", "nivel_min": int(d["nivel_min"])}
+    if int(jogador["ouro"]) < int(d["preco"]):
+        return {"ok": false, "motivo": "sem_ouro", "preco": int(d["preco"])}
+    _mudar_ouro(-int(d["preco"]))
+    montarias_possuidas.append(id)
+    montaria_ativa = id
+    montaria_stamina = 100.0
+    return {"ok": true, "nome": String(d["nome"]), "preco": int(d["preco"])}
+
+func selecionar_montaria(id: String) -> Dictionary:
+    if not montarias_possuidas.has(id):
+        return {"ok": false, "motivo": "nao_possui"}
+    montaria_ativa = id
+    return {"ok": true, "nome": String(montaria_def(id)["nome"])}
+
+func alternar_montaria() -> Dictionary:
+    if montaria_ativa == "":
+        return {"ok": false, "motivo": "sem_montaria",
+            "msg": "Sem montaria. Compre no Menu > Montarias."}
+    if montado:
+        montado = false
+        return {"ok": true, "montado": false, "nome": String(montaria_def(montaria_ativa)["nome"])}
+    if montaria_stamina <= 5.0:
+        return {"ok": false, "motivo": "cansada",
+            "msg": "Montaria cansada: espere ou use Racao de Montaria."}
+    montado = true
+    return {"ok": true, "montado": true, "nome": String(montaria_def(montaria_ativa)["nome"]),
+        "bonus": bonus_montaria()}
+
+static func dungeon_def(id: String) -> Dictionary:
+    if not DUNGEONS.has(id):
+        return {}
+    var r: Array = DUNGEONS[id]
+    return {"id": id, "nome": String(r[0]), "andar": int(r[1]),
+        "nivel_rec": int(r[2]), "boss": String(r[3]),
+        "ondas": (r[4] as Array).duplicate(true), "ouro": int(r[5]), "xp": int(r[6])}
+
+func dungeon_do_andar(andar: int) -> String:
+    for id in DUNGEONS.keys():
+        if int(DUNGEONS[id][1]) == andar:
+            return String(id)
+    return ""
+
+## Comeca dungeon na arena (centro dado pelo main/mapa). Ondas -> boss -> bau.
+func iniciar_dungeon(id: String, centro: Vector2) -> Dictionary:
+    var d := dungeon_def(id)
+    if d.is_empty():
+        return {"ok": false, "motivo": "dungeon_invalida"}
+    if not dungeon_atual.is_empty():
+        return {"ok": false, "motivo": "ja_em_dungeon"}
+    dungeon_atual = {"id": id, "onda": -1, "uids": [], "fase": "onda",
+        "centro": centro, "andar": int(d["andar"])}
+    montado = false
+    var eventos: Array = []
+    _dungeon_proxima_onda(eventos)
+    return {"ok": true, "nome": String(d["nome"]), "eventos": eventos,
+        "nivel_rec": int(d["nivel_rec"])}
+
+func _dungeon_spawn(monstro_id: String, centro: Vector2, andar: int, boss := false) -> int:
+    var ang := rng.randf_range(0.0, TAU)
+    var dist := 3.0 if boss else rng.randf_range(5.0, 10.0)
+    var pos := centro + Vector2(cos(ang), sin(ang)) * dist
+    var uid := spawn_monstro(monstro_id, pos, andar)
+    var m := monstro_por_uid(uid)
+    if not m.is_empty():
+        m["dungeon"] = String(dungeon_atual.get("id", ""))
+        m["sem_respawn"] = true
+        m["aggro"] = true
+        m["casa"] = centro
+    return uid
+
+func _dungeon_proxima_onda(eventos: Array) -> void:
+    var d := dungeon_def(String(dungeon_atual["id"]))
+    var onda := int(dungeon_atual["onda"]) + 1
+    dungeon_atual["onda"] = onda
+    dungeon_atual["uids"] = []
+    var centro: Vector2 = dungeon_atual["centro"]
+    var andar := int(dungeon_atual["andar"])
+    if onda < (d["ondas"] as Array).size():
+        dungeon_atual["fase"] = "onda"
+        for grupo in d["ondas"][onda]:
+            for i in int(grupo[1]):
+                (dungeon_atual["uids"] as Array).append(
+                    _dungeon_spawn(String(grupo[0]), centro, andar))
+        eventos.append({"tipo": "dungeon_onda", "id": String(d["id"]),
+            "nome": String(d["nome"]), "onda": onda + 1,
+            "total_ondas": (d["ondas"] as Array).size() + 1})
+    elif onda == (d["ondas"] as Array).size():
+        dungeon_atual["fase"] = "boss"
+        (dungeon_atual["uids"] as Array).append(
+            _dungeon_spawn(String(d["boss"]), centro, andar, true))
+        eventos.append({"tipo": "dungeon_boss", "id": String(d["id"]),
+            "nome": String(d["nome"]), "boss": String(d["boss"])})
+    else:
+        dungeon_atual["fase"] = "bau"
+        eventos.append({"tipo": "dungeon_bau", "id": String(d["id"]),
+            "nome": String(d["nome"])})
+
+func _tick_dungeon(eventos: Array) -> void:
+    if dungeon_atual.is_empty() or String(dungeon_atual.get("fase", "")) in ["bau", "fim"]:
+        return
+    var vivos := 0
+    for uid in dungeon_atual.get("uids", []):
+        var m := monstro_por_uid(int(uid))
+        if not m.is_empty() and String(m["estado"]) != "morto":
+            vivos += 1
+    # lacaios invocados pelo boss tambem contam
+    for m in monstros_ativos:
+        if String(m.get("dungeon", "")) == String(dungeon_atual["id"]) \
+                and String(m["estado"]) != "morto" \
+                and not (dungeon_atual["uids"] as Array).has(int(m["uid"])):
+            vivos += 1
+    dungeon_atual["vivos"] = vivos
+    if vivos <= 0:
+        _dungeon_proxima_onda(eventos)
+
+## Abre o bau final: ouro/xp/item. Main chama ao encostar no bau.
+func abrir_bau_dungeon() -> Dictionary:
+    if dungeon_atual.is_empty() or String(dungeon_atual.get("fase", "")) != "bau":
+        return {"ok": false, "motivo": "sem_bau"}
+    var d := dungeon_def(String(dungeon_atual["id"]))
+    var primeira := not dungeons_feitas.has(String(d["id"]))
+    var ouro := int(d["ouro"]) if primeira else int(d["ouro"]) / 3
+    var xp := int(d["xp"]) if primeira else int(d["xp"]) / 3
+    _mudar_ouro(ouro)
+    ganhar_xp_jogador(xp)
+    var item := _item_gerado_andar("armas", int(d["andar"]))
+    var entrou := mochila_adicionar_parcial(item, 1)
+    mochila_adicionar_parcial("chave_dungeon", 1)
+    if primeira:
+        dungeons_feitas.append(String(d["id"]))
+    dungeon_atual["fase"] = "fim"
+    return {"ok": true, "nome": String(d["nome"]), "ouro": ouro, "xp": xp,
+        "item": item if entrou > 0 else "", "primeira": primeira}
+
+func sair_dungeon() -> void:
+    # limpa monstros da dungeon vivos (desistiu/saiu pelo portal)
+    for m in monstros_ativos:
+        if String(m.get("dungeon", "")) == String(dungeon_atual.get("id", "x")) \
+                and String(m["estado"]) != "morto":
+            m["estado"] = "morto"
+            m["respawn"] = 999999.0
+            m["aggro"] = false
+    dungeon_atual = {}
+
+func titulo_pvp() -> String:
+    var pts := int(pvp["pontos"])
+    if pts >= 500: return "Lenda da Arena"
+    if pts >= 300: return "Campeao da Miragem"
+    if pts >= 180: return "Gladiador"
+    if pts >= 90: return "Duelista"
+    if pts >= 35: return "Lutador"
+    return "Novato da Arena"
+
+func rival_pvp_atual() -> Dictionary:
+    var idx := clampi(int(pvp["pontos"]) / 60, 0, RIVAIS_PVP.size() - 1)
+    var r: Array = RIVAIS_PVP[idx]
+    return {"idx": idx, "nome": String(r[0]), "vocacao": String(r[1]),
+        "nivel": int(r[2])}
+
+## PvP offline: rival NPC com stats de jogador (vocacao/magia/pocao).
+## Usa instancia de monstro p/ reusar combate/alvo/HUD, flag pvp.
+func iniciar_pvp(centro: Vector2, andar: int) -> Dictionary:
+    if not pvp_atual.is_empty():
+        return {"ok": false, "motivo": "ja_em_duelo"}
+    var info := rival_pvp_atual()
+    var r: Array = RIVAIS_PVP[int(info["idx"])]
+    # base: bandido (humano) reescrito com stats do rival
+    var uid := spawn_monstro("bandido", centro + Vector2(4, 0), andar)
+    var m := monstro_por_uid(uid)
+    var nivel_r := maxi(int(r[2]), int(jogador["nivel"]) - 2)
+    m["nome"] = String(r[0]) + " (Lv." + str(nivel_r) + ")"
+    m["hp_max"] = int(round(float(150 + (nivel_r - 1) * 15) * float(r[3])))
+    m["hp"] = int(m["hp_max"])
+    m["xp"] = 200 + nivel_r * 60
+    m["pvp"] = true
+    m["sem_respawn"] = true
+    m["aggro"] = true
+    m["casa"] = centro
+    m["escala"] = 1.05
+    m["cor"] = Color.html(String(r[10]))
+    m["pvp_dano"] = [int(r[4]), int(r[5])]
+    m["pvp_defesa"] = int(r[6])
+    m["pvp_alcance"] = float(r[7])
+    m["pvp_magia"] = String(r[8])
+    m["pvp_magia_dano"] = int(r[9])
+    m["pvp_pocao"] = true
+    montado = false
+    pvp_atual = {"uid": uid, "nome": String(r[0]), "rival_idx": int(info["idx"])}
+    return {"ok": true, "uid": uid, "nome": String(r[0]),
+        "vocacao": String(r[1]), "nivel": nivel_r, "titulo": titulo_pvp()}
+
+func _pvp_vitoria(m: Dictionary, eventos: Array) -> void:
+    var ganho := 18 + int(pvp_atual.get("rival_idx", 0)) * 6 + int(pvp["sequencia"]) * 2
+    pvp["pontos"] = int(pvp["pontos"]) + ganho
+    pvp["vitorias"] = int(pvp["vitorias"]) + 1
+    pvp["sequencia"] = int(pvp["sequencia"]) + 1
+    var ouro := 150 + int(pvp["pontos"])
+    _mudar_ouro(ouro)
+    mochila_adicionar_parcial("medalha_arena", 1)
+    eventos.append({"tipo": "pvp_vitoria", "nome": String(pvp_atual.get("nome", "")),
+        "pontos": ganho, "total_pontos": int(pvp["pontos"]), "ouro": ouro,
+        "titulo": titulo_pvp(), "sequencia": int(pvp["sequencia"])})
+    pvp_atual = {}
+
+func _pvp_derrota(eventos: Array) -> void:
+    var perda := mini(12, int(pvp["pontos"]))
+    pvp["pontos"] = maxi(0, int(pvp["pontos"]) - perda)
+    pvp["derrotas"] = int(pvp["derrotas"]) + 1
+    pvp["sequencia"] = 0
+    # arena: sem penalidade de morte, volta com vida cheia (main teleporta)
+    jogador["hp"] = int(jogador["hp_max"])
+    jogador["mp"] = int(jogador["mp_max"])
+    _efeitos.clear()
+    for m in monstros_ativos:
+        m["aggro"] = false
+        if bool(m.get("pvp", false)):
+            m["estado"] = "morto"
+            m["respawn"] = 999999.0
+    alvo_uid = -1
+    eventos.append({"tipo": "pvp_derrota", "nome": String(pvp_atual.get("nome", "")),
+        "pontos": -perda, "total_pontos": int(pvp["pontos"]),
+        "titulo": titulo_pvp()})
+    pvp_atual = {}
+
+func sair_pvp() -> void:
+    for m in monstros_ativos:
+        if bool(m.get("pvp", false)) and String(m["estado"]) != "morto":
+            m["estado"] = "morto"
+            m["respawn"] = 999999.0
+            m["aggro"] = false
+    pvp_atual = {}
