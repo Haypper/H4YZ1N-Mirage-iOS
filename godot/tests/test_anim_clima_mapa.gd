@@ -30,6 +30,11 @@ func _init() -> void:
 	check(float(aj["fase"]) > fase0 + 5.0,
 		"fase do passo avancou: %f" % float(aj["fase"]))
 	check((aj["dir"] as Vector2).y > 0.9, "direcao sul")
+	# v13.1: 2.4 tiles = fase 2.4*PI (1 frame a cada 0.5 tile, sem piscar)
+	check(absf(float(aj["fase"]) - fase0 - 2.4 * PI) < 0.05,
+		"passo sincronizado com distancia: %f" % float(aj["fase"]))
+	check(int(float(aj["fase"]) / (PI * 0.5)) % 4 == 0,
+		"frame do passo coerente")
 	jogo._atualizar_anim("jogador", jogo.p_pos + Vector2(0, 2.4), 0.016)
 	check(not bool(jogo._anim_estado("jogador")["andando"]),
 		"parado = idle (sem deslizar)")

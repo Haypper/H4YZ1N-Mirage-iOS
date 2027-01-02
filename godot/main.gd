@@ -464,7 +464,7 @@ func _sprite_do_monstro(m: Dictionary) -> Texture2D:
 	var id := String(m["id"])
 	# frame a frame: alterna A/B pelo passo da animacao do monstro
 	var a := _anim_estado("mon_%d" % int(m.get("uid", 0)))
-	if bool(a.get("andando", false)) and int(float(a.get("fase", 0.0)) * 1.6) % 2 == 1 \
+	if bool(a.get("andando", false)) and int(float(a.get("fase", 0.0)) / (PI * 0.5)) % 2 == 1 \
 			and sprites_monstro_b.has(id):
 		return sprites_monstro_b[id]
 	if sprites_monstro.has(id):
@@ -1682,10 +1682,12 @@ func _desenhar_clima(c: Control) -> void:
 
 # ---------- animacao (v10.4): andar/ataque/dano/morte/idle ----------
 # Felipe: "personagem se movimenta e nao fica andando todo duro".
-# O sprite e fatiado em cabeca/tronco/pernas: pernas alternam o passo,
-# tronco balanca pros lados, cabeca acompanha; direcao vira o sprite
-# (esquerda espelha, cima escurece como costas). Ataque = investida,
-# dano = flash vermelho + recuo, idle = respiracao, morte = cai e some.
+# v13.1: sprite desenhado INTEIRO (fatiar cabeca/tronco/pernas cortava
+# o corpo andando — video do Felipe). Andar = frames reais do jogador /
+# A-B dos monstros + balanco suave do corpo todo; NPC sem frames ganha
+# o mesmo balanco. Direcao vira o sprite (esquerda espelha, cima
+# escurece como costas). Ataque = investida, dano = flash + recuo,
+# idle = respiracao, morte = cai e some.
 func _anim_estado(chave: String) -> Dictionary:
 	if not anim.has(chave):
 		anim[chave] = {"pos_ant": Vector2(-999, -999), "fase": 0.0,
@@ -1706,8 +1708,10 @@ func _atualizar_anim(chave: String, pos: Vector2, delta: float) -> void:
 	a["andando"] = dist > 0.004
 	if a["andando"]:
 		a["dir"] = desloc.normalized()
-		# fase do passo proporcional a distancia (passo nao desliza)
-		a["fase"] = float(a["fase"]) + dist * 5.2
+		# v13.1: fase sincronizada com a distancia — 1 ciclo (2 passos)
+		# a cada 2 tiles, 1 frame a cada 0.5 tile. Antes (dist*5.2 +
+		# frame fase*1.6) o frame trocava ~38x/s e cortava/piscava.
+		a["fase"] = float(a["fase"]) + dist * PI
 	a["ataque_t"] = maxf(0.0, float(a["ataque_t"]) - delta)
 	a["dano_t"] = maxf(0.0, float(a["dano_t"]) - delta)
 
@@ -1723,12 +1727,12 @@ func _desenhar_personagem(c: Control, pos: Vector2, tex: Texture2D, nome: String
 	var dir: Vector2 = a.get("dir", Vector2(0, 1))
 	var tempo := Time.get_ticks_msec() / 1000.0
 	# sombra encolhe quando o corpo sobe no passo
-	var sobe := absf(sin(fase)) * 6.5 if andando else 0.0
+	var sobe := absf(sin(fase)) * 2.5 if andando else 0.0
 	c.draw_circle(centro + Vector2(0, h * 0.34), w * (0.34 - sobe * 0.008),
 		Color(0, 0, 0, 0.30))
 	# idle: respiracao (escala vertical suave); andar: balanco lateral
 	var respiro := 1.0 + sin(tempo * 2.2 + float(chave.hash() % 7)) * 0.015
-	var balanco := sin(fase) * 4.2 if andando else 0.0
+	var balanco := sin(fase) * 1.4 if andando else 0.0
 	# ataque: investida na direcao que encara; dano: recuo + flash
 	var investida := Vector2.ZERO
 	var at: float = float(a.get("ataque_t", 0.0))
@@ -1739,35 +1743,18 @@ func _desenhar_personagem(c: Control, pos: Vector2, tex: Texture2D, nome: String
 		investida -= dir * (dt_ / 0.30) * tile_px * 0.16
 		tint = tint.lerp(Color(1.6, 0.35, 0.30), clampf(dt_ / 0.30, 0.0, 1.0))
 	# costas (andando pra cima): sprite mais escuro, sem rosto
-	if dir.y < -0.55:
+	# (jogador tem frames por direcao: sem escurecer nem espelhar)
+	if dir.y < -0.55 and chave != "jogador":
 		tint = tint.darkened(0.22)
 	var base := centro + investida + Vector2(balanco, -sobe)
-	var topo_y := base.y - h * 0.72 * respiro
-	var esq := base.x - w * 0.5
-	var tw := float(tex.get_width()); var th := float(tex.get_height())
-	var espelha := dir.x < -0.35
-	# fatias: cabeca 0-38%, tronco 38-72%, pernas 72-100% (2 metades)
-	var passo := sin(fase) if andando else 0.0
-	var fatias := [
-		# [y0, y1, x0, x1, desloc_x, desloc_y] pernas alternam o passo,
-		# bracos balancam opostos as pernas, tronco/cabeca acompanham
-		[0.72, 1.0, 0.0, 0.5, -maxf(0.0, passo) * 3.0, -maxf(0.0, passo) * 9.0],
-		[0.72, 1.0, 0.5, 1.0, maxf(0.0, -passo) * 3.0, -maxf(0.0, -passo) * 9.0],
-		[0.38, 0.74, 0.0, 0.24, 0.0, passo * 6.0 - sobe * 0.4],
-		[0.38, 0.74, 0.24, 0.76, passo * 2.6, -sobe * 0.4],
-		[0.38, 0.74, 0.76, 1.0, 0.0, -passo * 6.0 - sobe * 0.4],
-		[0.0, 0.40, 0.0, 1.0, passo * 3.8, -sobe * 0.7],
-	]
-	for f in fatias:
-		var sy0: float = f[0]; var sy1: float = f[1]
-		var sx0: float = f[2]; var sx1: float = f[3]
-		if espelha:
-			var tmp := sx0; sx0 = 1.0 - sx1; sx1 = 1.0 - tmp
-		var src := Rect2(sx0 * tw, sy0 * th, (sx1 - sx0) * tw, (sy1 - sy0) * th)
-		var dst := Rect2(esq + f[2] * w + float(f[4]),
-			topo_y + sy0 * h * respiro + float(f[5]),
-			(f[3] - f[2]) * w, (sy1 - sy0) * h * respiro + 1.0)
-		c.draw_texture_rect_region(tex, dst, src, tint)
+	var espelha := dir.x < -0.35 and chave != "jogador"
+	# corpo inteiro: leve inclinacao do passo girando pelos pes, sem cortar
+	var inclinacao := sin(fase) * 0.035 if andando else 0.0
+	c.draw_set_transform(base, inclinacao,
+		Vector2(-1.0 if espelha else 1.0, 1.0))
+	c.draw_texture_rect(tex, Rect2(-w * 0.5, -h * 0.72 * respiro,
+		w, h * respiro), false, tint)
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var topo := centro - Vector2(80.0, h * 0.72 + 8.0)
 	c.draw_string_outline(fonte, topo, nome, HORIZONTAL_ALIGNMENT_CENTER,
 		160.0, 15, 4, Color.BLACK)
@@ -3132,7 +3119,7 @@ func _frame_jogador() -> Texture2D:
 		dirn = "right" if facing.x > 0.0 else "left"
 	elif facing.y < 0.0:
 		dirn = "up"
-	var fr := int(float(a.get("fase", 0.0)) * 1.6) % 4
+	var fr := int(float(a.get("fase", 0.0)) / (PI * 0.5)) % 4
 	return frames_jogador.get("%s_%d" % [dirn, fr], sprite_jogador)
 
 func _iniciar_audio() -> void:

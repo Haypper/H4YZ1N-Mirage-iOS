@@ -12,3 +12,5 @@ bash godot/tools/build_ios.sh
 # v11.0.0 vocacoes/loja/quests/casa/guild/party/audio/sprites
 # v12.0.0 Blender: todos sprites/modelos (jogador/NPCs/36 monstros/icones/tiles/decor/casa/fonte/interior)
 # v13.0.0 pixel-art personagens/NPCs estilo classico + 12 cidades + 30 NPCs trade/quest
+
+# v13.1.0 animacao andar sem cortar: sprite inteiro + passo sincronizado
