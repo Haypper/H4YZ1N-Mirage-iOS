@@ -4,6 +4,7 @@
 # (workflow novo exportou antes), nao refaz.
 $ErrorActionPreference = "Stop"
 Write-Host "build-web: inicio (export Web Godot)"
+trap { Write-Host "::error::build-web falhou: $($_.Exception.Message)"; exit 1 }
 $raiz = Split-Path -Parent $PSScriptRoot
 $jogo = Join-Path $PSScriptRoot "H4MiragemXbox\jogo"
 if (Test-Path (Join-Path $jogo "index.wasm")) {
@@ -29,10 +30,14 @@ if (-not $godot) { $godot = Get-ChildItem (Join-Path $tmp "godot-editor") -Filte
 if (-not $godot) { throw "executavel do Godot nao encontrado" }
 New-Item -ItemType Directory -Force $jogo | Out-Null
 # Importacao inicial dos assets (pode sair != 0 sem ser fatal)
-& $godot.FullName --headless --path (Join-Path $raiz "godot") --import
+& $godot.FullName --headless --path (Join-Path $raiz "godot") --import 2>&1 | Select-Object -Last 5 | Write-Host
 $saida = Join-Path $jogo "index.html"
-& $godot.FullName --headless --path (Join-Path $raiz "godot") --export-release "Web Xbox" $saida
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$logExport = & $godot.FullName --headless --path (Join-Path $raiz "godot") --export-release "Web Xbox" $saida 2>&1
+$logExport | Select-Object -Last 30 | Write-Host
+if ($LASTEXITCODE -ne 0) {
+    $logExport | Select-Object -Last 10 | ForEach-Object { Write-Host "::error::godot export: $_" }
+    exit $LASTEXITCODE
+}
 foreach ($ext in @("index.html", "index.js", "index.wasm", "index.pck")) {
     if (-not (Test-Path (Join-Path $jogo $ext))) { throw "export Web sem $ext" }
 }
