@@ -8,7 +8,7 @@ extends RefCounted
 ## inteiro custa 0 bytes no IPA e nao ha pack pra falhar no carregamento.
 ##
 ## Andares: z0 topo de torre/pico · z1-z2 torres · z3 picos · z4 montanha
-## z5 colinas altas · z6 telhados/muralhas/colinas · z7 SUPERFICIE (12 cidades)
+## z5 colinas altas · z6 telhados/muralhas/colinas · z7 SUPERFICIE (18 cidades)
 ## z8-z9 cavernas · z10-z11 masmorras · z12 catacumbas · z13 gruta de cristal
 ## z14 lava · z15 fundo (boss).
 ##
@@ -100,6 +100,12 @@ const CIDADES := [
 	["Porto da Costa", 880, 512, 30],
 	["Vila do Campo", 512, 760, 30],
 	["Cidade das Minas", 180, 560, 30],
+	["Vila do Norte", 350, 180, 28],
+	["Cidade da Praia", 150, 360, 28],
+	["Vila da Serra", 650, 180, 28],
+	["Cidade do Lago", 620, 880, 28],
+	["Cidade das Dunas", 150, 760, 28],
+	["Porto do Sul", 880, 700, 28],
 ]
 
 # nome, x, y, z, raio, criaturas (nomes casam com o loot de sistemas2048.gd)
@@ -120,6 +126,13 @@ const HUNTS := [
 	["Gruta de Cristal", 640, 640, 13, 34, ["Fantasma", "Aranha"]],
 	["Rio de Lava", 700, 500, 14, 34, ["Escorpiao", "Orc"]],
 	["Fundo da Miragem", 640, 512, 15, 40, ["Dragao da Miragem", "Fantasma"]],
+	["Arredores da Capital", 512, 578, 7, 30, ["Lobo", "Aranha"]],
+	["Mata do Norte", 350, 250, 7, 36, ["Lobo", "Aranha"]],
+	["Costa dos Bandidos", 215, 360, 7, 36, ["Bandido", "Aranha"]],
+	["Serra Gelada", 650, 255, 7, 36, ["Esqueleto", "Lobo"]],
+	["Margem do Lago", 620, 810, 7, 36, ["Lobo", "Aranha"]],
+	["Dunas do Oeste", 225, 760, 7, 36, ["Escorpiao", "Orc"]],
+	["Costa do Sul", 820, 655, 7, 36, ["Orc", "Aranha"]],
 ]
 
 # entradas de hunt na superficie: x, y (buraco/escada p/ z8)

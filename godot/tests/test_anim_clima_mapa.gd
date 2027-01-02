@@ -107,9 +107,10 @@ func _init() -> void:
 		"minimapa clicavel")
 	jogo._abrir_mapa_grande()
 	check(jogo.mapa_aberto and jogo.mapa_overlay.visible, "mapa abriu")
-	check(jogo.MAPA_SPANS[jogo.mapa_span] >= 1024,
-		"abre no continente completo 1024")
-	check(jogo.mapa_centro == Vector2(512, 512), "centro do continente")
+	check(jogo.MAPA_SPANS[jogo.mapa_span] < 1024,
+		"abre zoomado no jogador (arrastavel)")
+	check(jogo.mapa_centro.distance_to(jogo.p_pos) < 1.0,
+		"centro no jogador")
 	check(jogo.mapa_tex != null, "textura do mapa completo assada")
 	jogo._zoom_mapa_grande(-1)
 	check(jogo.MAPA_SPANS[jogo.mapa_span] < 1024, "zoom aproxima")

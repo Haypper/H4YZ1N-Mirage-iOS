@@ -8,7 +8,7 @@ extends Node3D
 ## Integracao (setor INTEGRACAO+BUILD): ouro/XP/HP/MP/nivel sao do
 ## sis.jogador (main so le p/ HUD, nunca soma de novo); monstros sao
 ## autoritativos no sistemas (main so desenha sis.monstros_ativos);
-## NPCs vem de sis.npcs_da_cidade() nas 12 cidades; hunts do mapa1024
+## NPCs vem de sis.npcs_da_cidade() nas 18 cidades; hunts do mapa1024
 ## povoadas via sis.spawn_monstro() com os ids da hunt do sistemas.
 ##
 ## BUG v9.2.0 (chao branco/casas flutuando): o chao era um ArrayMesh 3D SEM
@@ -32,7 +32,9 @@ const TILE_TEX := 32
 # hunt do mapa1024 (mesma ordem de MapaScript.HUNTS) -> hunt do sistemas1024
 const HUNT_SIS := ["floresta", "floresta", "floresta", "deserto", "pantano",
 	"vulcao", "neve", "cavernas", "cavernas", "cavernas", "masmorras",
-	"masmorras", "catacumbas", "cristal", "lava", "fundo"]
+	"masmorras", "catacumbas", "cristal", "lava", "fundo",
+	"floresta", "floresta", "floresta", "neve", "floresta", "deserto",
+	"floresta"]
 # escurece tile do visual p/ bioma vizinho nao ficar igual (floresta/masmorra...)
 const TILE_TINT := {2: 0.80, 6: 0.92, 9: 0.76, 18: 0.85, 19: 0.68, 25: 0.92}
 # monstros com sprite exato no visual (sem tint); resto ganha tint da cor dele
@@ -136,7 +138,15 @@ var mapa_overlay: Control
 var mapa_tex: Texture2D
 var mapa_centro := Vector2.ZERO  # centro (tiles) do mapa grande assado
 const MAPA_SPANS := [140, 220, 340, 520, 1024]  # ultimo = continente inteiro
-var mapa_span := 4  # abre no mapa COMPLETO (pedido do Felipe)
+var mapa_span := 2  # abre zoomado no jogador: da pra ARRASTAR (pan) e marcar
+var mapa_andar := 7  # andar mostrado no mapa grande (botoes z-/z+)
+var marcadores: Array = []  # [{x,y,z,nome}] marcadores do jogador (salvos)
+var mapa_arrastando := false
+var mapa_drag_ini := Vector2.ZERO
+var mapa_centro_ini := Vector2.ZERO
+var mapa_moveu := 0.0
+var mapa_bake_centro := Vector2(-9999, -9999)
+var lbl_mapa_titulo: Label
 var mapa_tex_completo: Texture2D  # cache do continente assado (1x)
 var prova_path := ""
 # v10.4: animacao de andar/ataque/dano/morte/idle + climas por bioma/hora
@@ -692,8 +702,21 @@ func _build_world() -> void:
 	_povoar_hunts()
 	_povoar_arredores_capital()
 
+func _sprite_do_npc(npc_id: String) -> Texture2D:
+	if sprites_npc.has(npc_id):
+		return sprites_npc[npc_id]
+	# NPC novo sem sprite proprio: arquétipo da profissao (pixel-art igual)
+	var prof := String(SistemasScript.npc_def(npc_id).get("profissao", ""))
+	var arq := {"Ferreiro": "ferreiro_capital", "Ferreira": "ferreira_vulcao",
+		"Mercador": "comerciante_capital", "Mercadora": "mercadora_rio",
+		"Cacador": "guia_floresta", "Cacadora": "cacadora_neve",
+		"Guia": "guia_floresta", "Prefeita": "ancia_luma",
+		"Capita do Porto": "capitao_costa", "Capitao do Porto": "capitao_costa",
+		"Pescadora": "pescador_porto", "Alquimista": "alquimista_pantano"}
+	return sprites_npc.get(String(arq.get(prof, "")), sprite_npc)
+
 func _colocar_npcs() -> void:
-	# NPCs de trade/quest do sistemas1024, nas 12 cidades do mapa.
+	# NPCs de trade/quest do sistemas1024, nas 18 cidades do mapa.
 	var offsets := [Vector2(-3, -5), Vector2(6, -7), Vector2(8, 6),
 		Vector2(-8, 6), Vector2(0, -10), Vector2(10, -2), Vector2(-10, -3),
 		Vector2(3, 9)]
@@ -965,8 +988,7 @@ func _desenhar_mundo(c: Control) -> void:
 		match String(item["tipo"]):
 			"npc":
 				var n: Dictionary = item["d"]
-				var tex_npc: Texture2D = sprites_npc.get(
-					String(n["id"]), sprite_npc)
+				var tex_npc: Texture2D = _sprite_do_npc(String(n["id"]))
 				_desenhar_personagem(c, n["pos"], tex_npc,
 					String(n["nome"]), Color(1.0, 0.85, 0.4), -1.0,
 					1.0, Color.WHITE, false, String(item.get("chave", "")))
@@ -1899,15 +1921,33 @@ func _desenhar_minimapa(c: Control) -> void:
 		c.draw_texture_rect(minimap_tex, Rect2(0, 0, w, h), false)
 	var span := _minimap_span()
 	var quest_npcs := _npcs_quest()
-	# hunts do andar (ponto vermelho) e cidades (ponto dourado + nome)
+	# hunts do andar: AREA vermelha + nome + criaturas + pontos de respawn
 	for hunt in MapaScript.HUNTS:
 		if int(hunt[3]) != andar:
 			continue
 		var hp := Vector2((float(hunt[1]) - p_pos.x) / span.x + 0.5,
 			(float(hunt[2]) - p_pos.y) / span.y + 0.5) * Vector2(w, h)
+		var raio_px := float(hunt[4]) / span.x * w
+		if hp.x < -raio_px or hp.y < -raio_px or hp.x > w + raio_px \
+				or hp.y > h + raio_px:
+			continue
+		c.draw_circle(hp, raio_px, Color(0.9, 0.15, 0.12, 0.20))
+		c.draw_arc(hp, raio_px, 0, TAU, 40, Color(0.95, 0.30, 0.25, 0.9), 1.6)
+		for rp in _pontos_respawn(hunt):
+			var pp := Vector2((rp.x - p_pos.x) / span.x + 0.5,
+				(rp.y - p_pos.y) / span.y + 0.5) * Vector2(w, h)
+			if pp.x >= 0 and pp.y >= 0 and pp.x < w and pp.y < h:
+				c.draw_circle(pp, 2.6, Color(1, 0.35, 0.25))
+				c.draw_arc(pp, 2.6, 0, TAU, 10, Color.WHITE, 0.9)
 		if hp.x >= 0 and hp.y >= 0 and hp.x < w and hp.y < h:
 			c.draw_circle(hp, 4.0, Color(0.9, 0.15, 0.12))
 			c.draw_arc(hp, 4.0, 0, TAU, 16, Color.WHITE, 1.2)
+			var rot := "%s: %s" % [String(hunt[0]),
+				", ".join(PackedStringArray(hunt[5]))]
+			c.draw_string_outline(fonte, hp + Vector2(-70, -raio_px - 3), rot,
+				HORIZONTAL_ALIGNMENT_CENTER, 140.0, 11, 3, Color.BLACK)
+			c.draw_string(fonte, hp + Vector2(-70, -raio_px - 3), rot,
+				HORIZONTAL_ALIGNMENT_CENTER, 140.0, 11, Color(1, 0.82, 0.72))
 	for cidade in MapaScript.CIDADES:
 		if andar != 7:
 			break
@@ -1937,6 +1977,14 @@ func _desenhar_minimapa(c: Control) -> void:
 				HORIZONTAL_ALIGNMENT_CENTER, 16.0, 16, 4, Color.BLACK)
 			c.draw_string(fonte, mp2 + Vector2(-8, -6), marca,
 				HORIZONTAL_ALIGNMENT_CENTER, 16.0, 16, Color(1.0, 0.85, 0.15))
+	# marcadores do jogador (alfinete ciano) neste andar
+	for mk in marcadores:
+		if int(mk["z"]) != andar:
+			continue
+		var mp3 := Vector2((float(mk["x"]) - p_pos.x) / span.x + 0.5,
+			(float(mk["y"]) - p_pos.y) / span.y + 0.5) * Vector2(w, h)
+		if mp3.x >= 0 and mp3.y >= 0 and mp3.x < w and mp3.y < h:
+			_desenhar_alfinete(c, mp3, 7.0)
 	# jogador no centro (seta branca com contorno + ponto vermelho)
 	var centro := Vector2(w * 0.5, h * 0.5)
 	c.draw_circle(centro, 5.0, Color(1, 0.25, 0.2))
@@ -1953,14 +2001,141 @@ func _zoom_minimapa(delta_zoom: int) -> void:
 		minimap.queue_redraw()
 
 func _abrir_mapa_grande() -> void:
-	# toque no minimapa a direita abre o MAPA COMPLETO do continente
+	# toque no minimapa abre o mapa no jogador, zoom que da pra arrastar
 	mapa_aberto = true
+	mapa_andar = andar
 	mapa_centro = Vector2(512, 512) if MAPA_SPANS[mapa_span] >= 1024 else p_pos
 	_assar_mapa_grande()
+	_atualizar_titulo_mapa()
 	if mapa_overlay:
 		mapa_overlay.visible = true
 	if mapa_grande:
 		mapa_grande.queue_redraw()
+
+func _atualizar_titulo_mapa() -> void:
+	if lbl_mapa_titulo:
+		lbl_mapa_titulo.text = "MAPA — andar z%d · arraste p/ mover · toque = marcador · toque no marcador apaga" % mapa_andar
+
+func _mudar_andar_mapa(dz: int) -> void:
+	mapa_andar = clampi(mapa_andar + dz, 0, 15)
+	_assar_mapa_grande()
+	_atualizar_titulo_mapa()
+	if mapa_grande:
+		mapa_grande.queue_redraw()
+
+func _pontos_respawn(hunt: Array) -> Array:
+	# pontos fixos onde os animais da hunt nascem/renascem (anel na area)
+	var out: Array = []
+	var centro := Vector2(float(hunt[1]), float(hunt[2]))
+	out.append(centro)
+	for i in 8:
+		var ang := TAU * float(i) / 8.0
+		out.append(centro + Vector2(cos(ang), sin(ang)) * float(hunt[4]) * 0.55)
+	return out
+
+func _vivos_na_hunt(hunt: Array) -> int:
+	var n := 0
+	var centro := Vector2(float(hunt[1]), float(hunt[2]))
+	for m in sis.monstros_ativos:
+		if int(m["andar"]) == int(hunt[3]) and String(m["estado"]) != "morto" \
+				and (m["pos"] as Vector2).distance_to(centro) <= float(hunt[4]):
+			n += 1
+	return n
+
+func _desenhar_alfinete(c: Control, pos: Vector2, r: float) -> void:
+	c.draw_circle(pos + Vector2(0, -r), r * 0.72, Color(0.15, 0.85, 0.95))
+	c.draw_arc(pos + Vector2(0, -r), r * 0.72, 0, TAU, 20, Color.WHITE, 1.6)
+	c.draw_colored_polygon(PackedVector2Array([pos + Vector2(-r * 0.45, -r * 0.45),
+		pos + Vector2(r * 0.45, -r * 0.45), pos]), Color(0.15, 0.85, 0.95))
+	c.draw_circle(pos + Vector2(0, -r), r * 0.30, Color.WHITE)
+
+func _mapa_tile_de_tela(c: Control, tela_pos: Vector2) -> Vector2:
+	var span_x: float = MAPA_SPANS[mapa_span]
+	var span_y := span_x * 0.62
+	return mapa_centro + Vector2((tela_pos.x / c.size.x - 0.5) * span_x,
+		(tela_pos.y / c.size.y - 0.5) * span_y)
+
+func _mapa_input(ev: InputEvent) -> void:
+	# arrastar move o mapa (pan); toque curto cria/apaga marcador; roda = zoom
+	if not mapa_grande:
+		return
+	var c := mapa_grande
+	if ev is InputEventMouseButton:
+		var mb := ev as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
+			_zoom_mapa_grande(-1); return
+		if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
+			_zoom_mapa_grande(1); return
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mb.pressed:
+			_mapa_comecar_arrasto(mb.position)
+		else:
+			_mapa_soltar(mb.position)
+	elif ev is InputEventMouseMotion and mapa_arrastando:
+		_mapa_arrastar((ev as InputEventMouseMotion).position)
+	elif ev is InputEventScreenTouch:
+		var st := ev as InputEventScreenTouch
+		if st.pressed:
+			_mapa_comecar_arrasto(st.position)
+		else:
+			_mapa_soltar(st.position)
+	elif ev is InputEventScreenDrag and mapa_arrastando:
+		_mapa_arrastar((ev as InputEventScreenDrag).position)
+
+func _mapa_comecar_arrasto(pos: Vector2) -> void:
+	mapa_arrastando = true
+	mapa_drag_ini = pos
+	mapa_centro_ini = mapa_centro
+	mapa_moveu = 0.0
+
+func _mapa_arrastar(pos: Vector2) -> void:
+	if not mapa_grande:
+		return
+	var delta := pos - mapa_drag_ini
+	mapa_moveu = maxf(mapa_moveu, delta.length())
+	var span_x: float = MAPA_SPANS[mapa_span]
+	var span_y := span_x * 0.62
+	mapa_centro = mapa_centro_ini - Vector2(
+		delta.x / mapa_grande.size.x * span_x,
+		delta.y / mapa_grande.size.y * span_y)
+	mapa_centro.x = clampf(mapa_centro.x, 0.0, 1024.0)
+	mapa_centro.y = clampf(mapa_centro.y, 0.0, 1024.0)
+	if mapa_centro.distance_to(mapa_bake_centro) > span_x * 0.22:
+		_assar_mapa_grande()
+	mapa_grande.queue_redraw()
+
+func _mapa_soltar(pos: Vector2) -> void:
+	var foi_toque := mapa_arrastando and mapa_moveu < 14.0
+	mapa_arrastando = false
+	_assar_mapa_grande()
+	if foi_toque:
+		_alternar_marcador(_mapa_tile_de_tela(mapa_grande, pos))
+	if mapa_grande:
+		mapa_grande.queue_redraw()
+
+func _alternar_marcador(tile: Vector2) -> void:
+	# toque perto de marcador existente apaga; senao cria (max 20, salvo)
+	for i in marcadores.size():
+		var mk: Dictionary = marcadores[i]
+		if int(mk["z"]) == mapa_andar and Vector2(float(mk["x"]),
+				float(mk["y"])).distance_to(tile) < 14.0:
+			marcadores.remove_at(i)
+			_log("Marcador removido.")
+			_save()
+			return
+	if marcadores.size() >= 20:
+		marcadores.pop_front()
+	var nome := "Marcador %d" % (marcadores.size() + 1)
+	var cidade: String = mapa.cidade_mais_perto(int(tile.x), int(tile.y)) \
+		if mapa_andar == 7 else ""
+	if cidade != "":
+		nome = cidade
+	marcadores.append({"x": int(round(tile.x)), "y": int(round(tile.y)),
+		"z": mapa_andar, "nome": nome})
+	_log("Marcador: %s (%d, %d, z%d)" % [nome, int(tile.x), int(tile.y),
+		mapa_andar])
+	_save()
 
 func _fechar_mapa_grande() -> void:
 	mapa_aberto = false
@@ -1969,7 +2144,9 @@ func _fechar_mapa_grande() -> void:
 
 func _zoom_mapa_grande(delta_zoom: int) -> void:
 	mapa_span = clampi(mapa_span + delta_zoom, 0, MAPA_SPANS.size() - 1)
-	mapa_centro = Vector2(512, 512) if MAPA_SPANS[mapa_span] >= 1024 else p_pos
+	if MAPA_SPANS[mapa_span] >= 1024:
+		mapa_centro = Vector2(512, 512)
+	# zoom mantem o centro atual (nao teleporta pro jogador)
 	_assar_mapa_grande()
 	if mapa_grande:
 		mapa_grande.queue_redraw()
@@ -1977,14 +2154,15 @@ func _zoom_mapa_grande(delta_zoom: int) -> void:
 func _assar_mapa_grande() -> void:
 	var span_x: int = MAPA_SPANS[mapa_span]
 	var span_y := int(round(span_x * 0.62))
-	if span_x >= 1024 and andar == 7:
+	mapa_bake_centro = mapa_centro
+	if span_x >= 1024 and mapa_andar == 7:
 		# continente inteiro: assa 1x e guarda (1024x635 tiles)
 		if mapa_tex_completo == null:
 			mapa_tex_completo = _assar_mapa(512, 512, 1024, 635, 1, 7)
 		mapa_tex = mapa_tex_completo
 		return
 	mapa_tex = _assar_mapa(int(floor(mapa_centro.x)), int(floor(mapa_centro.y)),
-		span_x, span_y, 4, andar)
+		span_x, span_y, 4, mapa_andar)
 
 func _desenhar_mapa_grande(c: Control) -> void:
 	# mapa grande da regiao: tiles detalhados + casinhas (telhado real do
@@ -2001,7 +2179,7 @@ func _desenhar_mapa_grande(c: Control) -> void:
 	var quest_npcs := _npcs_quest()
 	# hunts/spawns do andar: circulo da area + nome + criaturas
 	for hunt in MapaScript.HUNTS:
-		if int(hunt[3]) != andar:
+		if int(hunt[3]) != mapa_andar:
 			continue
 		var hp: Vector2 = conv.call(Vector2(float(hunt[1]), float(hunt[2])))
 		var raio_px := float(hunt[4]) / span_x * w
@@ -2011,14 +2189,25 @@ func _desenhar_mapa_grande(c: Control) -> void:
 		c.draw_circle(hp, raio_px, Color(0.9, 0.15, 0.12, 0.16))
 		c.draw_arc(hp, raio_px, 0, TAU, 48, Color(0.95, 0.30, 0.25, 0.85), 2.0)
 		c.draw_circle(hp, 5.0, Color(0.9, 0.15, 0.12))
-		var rotulo := String(hunt[0]) if span_x >= 1024 else "%s (%s)" % [
-			String(hunt[0]), ", ".join(PackedStringArray(hunt[5]))]
-		c.draw_string_outline(fonte, hp + Vector2(-110, -raio_px - 6), rotulo,
-			HORIZONTAL_ALIGNMENT_CENTER, 220.0, 14, 4, Color.BLACK)
-		c.draw_string(fonte, hp + Vector2(-110, -raio_px - 6), rotulo,
-			HORIZONTAL_ALIGNMENT_CENTER, 220.0, 14, Color(1, 0.80, 0.72))
+		# pontos de respawn dos animais (onde nascem/renascem)
+		for rp in _pontos_respawn(hunt):
+			var pp: Vector2 = conv.call(rp)
+			if pp.x >= 0 and pp.y >= 0 and pp.x < w and pp.y < h:
+				c.draw_circle(pp, 4.0, Color(1, 0.35, 0.25))
+				c.draw_arc(pp, 4.0, 0, TAU, 12, Color.WHITE, 1.2)
+		var rotulo := String(hunt[0])
+		var rotulo2 := "respawn: %s · vivos %d" % [
+			", ".join(PackedStringArray(hunt[5])), _vivos_na_hunt(hunt)]
+		c.draw_string_outline(fonte, hp + Vector2(-170, -raio_px - 22), rotulo,
+			HORIZONTAL_ALIGNMENT_CENTER, 340.0, 15, 4, Color.BLACK)
+		c.draw_string(fonte, hp + Vector2(-170, -raio_px - 22), rotulo,
+			HORIZONTAL_ALIGNMENT_CENTER, 340.0, 15, Color(1, 0.80, 0.72))
+		c.draw_string_outline(fonte, hp + Vector2(-170, -raio_px - 6), rotulo2,
+			HORIZONTAL_ALIGNMENT_CENTER, 340.0, 13, 4, Color.BLACK)
+		c.draw_string(fonte, hp + Vector2(-170, -raio_px - 6), rotulo2,
+			HORIZONTAL_ALIGNMENT_CENTER, 340.0, 13, Color(1, 0.92, 0.82))
 	# entradas de caverna (superficie)
-	if andar == 7:
+	if mapa_andar == 7:
 		for entrada in MapaScript.ENTRADAS:
 			var ep: Vector2 = conv.call(
 				Vector2(float(entrada[0]), float(entrada[1])))
@@ -2033,7 +2222,7 @@ func _desenhar_mapa_grande(c: Control) -> void:
 					HORIZONTAL_ALIGNMENT_CENTER, 100.0, 12,
 					Color(0.85, 0.90, 1.0))
 	# cidades com nome
-	if andar == 7:
+	if mapa_andar == 7:
 		for cidade in MapaScript.CIDADES:
 			var cp: Vector2 = conv.call(
 				Vector2(float(cidade[1]), float(cidade[2])))
@@ -2048,7 +2237,7 @@ func _desenhar_mapa_grande(c: Control) -> void:
 				HORIZONTAL_ALIGNMENT_CENTER, 180.0, 17, Color(1, 0.92, 0.60))
 	# NPCs com nome (+ !/? de quest)
 	for n in npcs:
-		if int(n["andar"]) != andar:
+		if int(n["andar"]) != mapa_andar:
 			continue
 		var np: Vector2 = conv.call(n["pos"])
 		if np.x < 0 or np.y < 0 or np.x >= w or np.y >= h:
@@ -2056,15 +2245,31 @@ func _desenhar_mapa_grande(c: Control) -> void:
 		c.draw_circle(np, 4.5, Color(1.0, 0.85, 0.25))
 		c.draw_arc(np, 4.5, 0, TAU, 14, Color(0.25, 0.18, 0.05), 1.2)
 		var marca := String(quest_npcs.get(String(n["id"]), ""))
-		if span_x >= 1024 and marca == "":
-			continue  # continente inteiro: so quest marcada, sem poluicao
+		if span_x > 220 and marca == "":
+			continue  # zoom longe: so quest marcada, nome so de perto
 		var nome := String(n["nome"]) + (" " + marca if marca != "" else "")
 		c.draw_string_outline(fonte, np + Vector2(-60, -9), nome,
 			HORIZONTAL_ALIGNMENT_CENTER, 120.0, 13, 4, Color.BLACK)
 		c.draw_string(fonte, np + Vector2(-60, -9), nome,
 			HORIZONTAL_ALIGNMENT_CENTER, 120.0, 13,
 			Color(1.0, 0.88, 0.35) if marca != "" else Color(1, 0.97, 0.85))
-	# jogador
+	# marcadores do jogador neste andar (alfinete + nome/coords)
+	for mk in marcadores:
+		if int(mk["z"]) != mapa_andar:
+			continue
+		var mp4: Vector2 = conv.call(Vector2(float(mk["x"]), float(mk["y"])))
+		if mp4.x < -60 or mp4.y < -60 or mp4.x > w + 60 or mp4.y > h + 60:
+			continue
+		_desenhar_alfinete(c, mp4, 13.0)
+		var rot_mk := "%s (%d,%d)" % [String(mk["nome"]), int(mk["x"]),
+			int(mk["y"])]
+		c.draw_string_outline(fonte, mp4 + Vector2(-80, 24), rot_mk,
+			HORIZONTAL_ALIGNMENT_CENTER, 160.0, 14, 4, Color.BLACK)
+		c.draw_string(fonte, mp4 + Vector2(-80, 24), rot_mk,
+			HORIZONTAL_ALIGNMENT_CENTER, 160.0, 14, Color(0.65, 0.95, 1.0))
+	# jogador (so se estiver neste andar)
+	if andar != mapa_andar:
+		return
 	var jp: Vector2 = conv.call(p_pos)
 	c.draw_circle(jp, 7.0, Color(1, 0.25, 0.2))
 	c.draw_arc(jp, 10.0, 0, TAU, 24, Color.WHITE, 2.5)
@@ -2378,21 +2583,25 @@ func _build_mapa_grande(layer: CanvasLayer) -> void:
 	fundo.color = Color(0.02, 0.02, 0.05, 0.88)
 	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mapa_overlay.add_child(fundo)
-	var titulo := _label(mapa_overlay, "MAPA COMPLETO — H4 MIRAGEM · + aproxima · X fecha",
+	var titulo := _label(mapa_overlay, "MAPA — arraste p/ mover · toque = marcador",
 		Vector2(24, 10), 20, Color(1, 0.88, 0.55))
 	titulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl_mapa_titulo = titulo
 	mapa_grande = MapaGrande.new(); mapa_grande.jogo = self
+	mapa_grande.mouse_filter = Control.MOUSE_FILTER_STOP
+	mapa_grande.gui_input.connect(_mapa_input)
 	mapa_overlay.add_child(mapa_grande)
 	_anchor(mapa_grande, 0, 0, 1, 1, 24, 44, -24, -64)
 	var legenda := _label(mapa_overlay,
-		"Vermelho: hunt/spawn (area + criaturas)   Dourado: cidade/NPC   ! quest disponivel   ? quest ativa   Quadrado: caverna   Vermelho/branco: voce",
+		"Arrastar: mover mapa · Toque: marcador (toque de novo apaga) · Vermelho: hunt + respawn dos animais · Dourado: cidade/NPC · ! quest · z-/z+: andar",
 		Vector2(24, 0), 15, Color(0.95, 0.92, 0.82))
 	legenda.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	legenda.offset_left = 24; legenda.offset_top = -52
 	legenda.offset_right = 1100; legenda.offset_bottom = -24
 	legenda.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for zb in [["X", Vector2(-64, 8)], ["+", Vector2(-124, 8)],
-			["-", Vector2(-184, 8)]]:
+			["-", Vector2(-184, 8)], ["z+", Vector2(-244, 8)],
+			["z-", Vector2(-304, 8)]]:
 		var btn := Button.new()
 		btn.text = String(zb[0])
 		btn.size = Vector2(52, 40)
@@ -2408,8 +2617,12 @@ func _build_mapa_grande(layer: CanvasLayer) -> void:
 			btn.pressed.connect(func() -> void: _fechar_mapa_grande())
 		elif String(zb[0]) == "+":
 			btn.pressed.connect(func() -> void: _zoom_mapa_grande(-1))
-		else:
+		elif String(zb[0]) == "-":
 			btn.pressed.connect(func() -> void: _zoom_mapa_grande(1))
+		elif String(zb[0]) == "z+":
+			btn.pressed.connect(func() -> void: _mudar_andar_mapa(1))
+		else:
+			btn.pressed.connect(func() -> void: _mudar_andar_mapa(-1))
 
 func _round(parent: Control, texto: String, ax: float, ay: float,
 		ol: float, ot: float, orr: float, ob: float, raio: int, cor: Color, fonte_tam: int) -> Panel:
@@ -3066,7 +3279,8 @@ func _save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"sis": sis.serializar(),
-			"x": p_pos.x, "y": p_pos.y, "andar": andar}))
+			"x": p_pos.x, "y": p_pos.y, "andar": andar,
+			"marcadores": marcadores}))
 
 func _load_save() -> void:
 	p_pos = Vector2(MapaScript.SPAWN.x + 0.5, MapaScript.SPAWN.z + 0.5)
@@ -3095,6 +3309,8 @@ func _load_save() -> void:
 						String(slot["id"]), int(slot.get("qtd", 1)))
 		sis.mochila_adicionar_parcial("pocao_vida",
 			maxi(0, int(data.get("potions", 0))))
+	if data.get("marcadores") is Array:
+		marcadores = data["marcadores"]
 	andar = clampi(int(data.get("andar", 7)), 0, 15)
 	var sx := float(data.get("x", p_pos.x))
 	var sy := float(data.get("y", p_pos.y))

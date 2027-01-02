@@ -30,8 +30,8 @@ func _init() -> void:
 		"28 sprites decor Blender, veio %d" % jogo.sprites_decor.size())
 	check(jogo.sprite_jogador != null, "sprite jogador capa azul")
 	# sistemas: hunts povoadas + NPCs nas cidades
-	check(jogo.sis.monstros_ativos.size() == 199,
-		"199 monstros nas hunts+arredores, veio %d" % jogo.sis.monstros_ativos.size())
+	check(jogo.sis.monstros_ativos.size() == 297,
+		"297 monstros nas hunts+arredores, veio %d" % jogo.sis.monstros_ativos.size())
 	# quest inicial: lobo perto dos portoes da Capital (nao a 100 tiles)
 	var lobos_perto := 0
 	for m in jogo.sis.monstros_ativos:

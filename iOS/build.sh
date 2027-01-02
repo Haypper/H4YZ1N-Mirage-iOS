@@ -14,3 +14,5 @@ bash godot/tools/build_ios.sh
 # v13.0.0 pixel-art personagens/NPCs estilo classico + 12 cidades + 30 NPCs trade/quest
 
 # v13.1.0 animacao andar sem cortar: sprite inteiro + passo sincronizado
+
+# v14.0.0 18 cidades NPCs/quests + mapa arrastavel/marcador/hunts-respawn
