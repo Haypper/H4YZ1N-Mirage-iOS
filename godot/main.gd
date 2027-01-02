@@ -109,7 +109,8 @@ var grade_tile := Vector2i(-99, -99)
 var joy := Vector2.ZERO; var joy_id := -1; var joy_origin := Vector2.ZERO
 var joy_knob: Panel
 var chat_log: Array[String] = ["H4: H4 Miragem - mapa 1024x1024, 16 andares.",
-	"H4: Capital Miragem - fale com a Ancia Luma (E), cace fora da praca."]
+	"H4: Capital Miragem - fale com a Ancia Luma (E), cace fora da praca.",
+	"H4: Segure um item p/ inspecionar; arraste p/ o chao p/ dropar."]
 var lbl_hp: Label; var lbl_mp: Label; var lbl_top: Label; var lbl_mission: Label
 var lbl_nivel: Label
 var lbl_chat: Label; var lbl_inv: Label; var lbl_skills: Label; var lbl_equip: Label
@@ -228,6 +229,19 @@ var joy_base: Panel
 const JOY_CENTRO := Vector2(94, -106)  # hud coords, ancora canto inf. esq.
 var joy_centro_atual := JOY_CENTRO
 var icones_itens = null  # v16: modelo unico por item (icones_itens.gd)
+# v17: segurar inspeciona (descricao), segurar+arrastar p/ chao dropa;
+# na loja do NPC segurar o item inspeciona sem comprar.
+const HOLD_ITEM_MS := 350
+const DRAG_ITEM_PX := 18.0
+var insp_overlay: Control
+var insp_icon: TextureRect
+var insp_titulo: Label
+var insp_texto: Label
+var insp_rodape: Label
+var drag_ghost: Panel
+var drag_ghost_icon: TextureRect
+var drag_ghost_lbl: Label
+var hold_item := {}  # {origem,chave,item_id,qtd,inicio_ms,pos_ini,estado}
 
 func _ready() -> void:
 	rng.seed = 1337
@@ -1158,6 +1172,11 @@ func _desenhar_mundo(c: Control) -> void:
 				and (corpo["pos"] as Vector2).distance_to(p_pos) < 30.0:
 			fila.append({"y": (corpo["pos"] as Vector2).y,
 				"tipo": "corpo", "d": corpo})
+	for git in sis.itens_chao:
+		if int(git["andar"]) == andar \
+				and (git["pos"] as Vector2).distance_to(p_pos) < 30.0:
+			fila.append({"y": (git["pos"] as Vector2).y - 0.01,
+				"tipo": "chao", "d": git})
 	for m in sis.monstros_ativos:
 		if String(m["estado"]) != "morto" and int(m["andar"]) == andar \
 				and (m["pos"] as Vector2).distance_to(p_pos) < 30.0:
@@ -1191,6 +1210,27 @@ func _desenhar_mundo(c: Control) -> void:
 				c.draw_string(fonte, centro_corpo + Vector2(-30, -20),
 					"loot", HORIZONTAL_ALIGNMENT_CENTER, 60.0, 13,
 					Color(1.0, 0.9, 0.55))
+			"chao":
+				var git: Dictionary = item["d"]
+				var centro_git := _tela_pos(git["pos"])
+				c.draw_circle(centro_git + Vector2(0, 10), 15.0,
+					Color(0, 0, 0, 0.35))
+				c.draw_arc(centro_git + Vector2(0, 8), 17.0, 0, TAU, 24,
+					Color(1.0, 0.85, 0.4, 0.55), 2.0)
+				var tex_git := _icon_item(String(git["id"]))
+				if tex_git:
+					c.draw_texture_rect(tex_git,
+						Rect2(centro_git - Vector2(17, 20), Vector2(34, 34)),
+						false)
+				var rot_git := _nome_curto(String(git["id"]))
+				if int(git["qtd"]) > 1:
+					rot_git += " x%d" % int(git["qtd"])
+				c.draw_string_outline(fonte, centro_git + Vector2(-45, 30),
+					rot_git, HORIZONTAL_ALIGNMENT_CENTER, 90.0, 13, 4,
+					Color.BLACK)
+				c.draw_string(fonte, centro_git + Vector2(-45, 30), rot_git,
+					HORIZONTAL_ALIGNMENT_CENTER, 90.0, 13,
+					Color(1.0, 0.92, 0.65))
 			"monstro":
 				var m: Dictionary = item["d"]
 				var tint := Color.WHITE  # v11: os 36 monstros tem sprite proprio
@@ -2965,6 +3005,11 @@ func _build_hud() -> void:
 			Vector2(14 + (i % 4) * 74, 246 + (i / 4) * 64), 60)
 		slot["rotulo"] = slots_eq[i][1]
 		equip_slots[slots_eq[i][0]] = slot
+		var slot_id := String(slots_eq[i][0])
+		(slot["btn"] as Button).name = "SlotEquip_" + slot_id
+		(slot["btn"] as Button).gui_input.connect(
+			func(ev: InputEvent) -> void:
+				_item_gui_input(ev, "equip", slot_id))
 	# inventario em grade 5x3 (tocar: equipavel equipa, usavel usa)
 	_cabecalho(dir, "Inventario", 376)
 	inv_slots.clear()
@@ -2972,8 +3017,10 @@ func _build_hud() -> void:
 		var slot2 := _slot(dir, Vector2(14 + (i % 5) * 59, 402 + (i / 5) * 53), 48)
 		inv_slots.append(slot2)
 		var idx := i
-		(slot2["btn"] as Button).pressed.connect(func() -> void:
-			_usar_slot_inventario(idx))
+		(slot2["btn"] as Button).name = "SlotInv_%d" % idx
+		(slot2["btn"] as Button).gui_input.connect(
+			func(ev: InputEvent) -> void:
+				_item_gui_input(ev, "inventario", idx))
 	lbl_inv = _label(dir, "", Vector2(14, 558), 12, Color(0.9, 0.88, 0.8))
 	# skills com barras de progresso (7 linhas de 16px: termina em ~710)
 	_cabecalho(dir, "Skills", 576)
@@ -3077,6 +3124,7 @@ func _build_hud() -> void:
 	hud.add_child(btn_pause_hud)
 	_anchor(btn_pause_hud, 0, 0, 0, 0, 12, 340, 262, 384)
 	_build_pause()
+	_build_inspecao()
 	_refresh_hud(true)
 
 func _build_mapa_grande(_layer: CanvasLayer) -> void:
@@ -3291,6 +3339,7 @@ Criaturas eliminadas: %d" % [
 func _process(delta: float) -> void:
 	if not pronto or pausado:
 		return  # v16 pause: mundo/IA/clima/animacao parados de verdade
+	_checar_hold_item()
 	swing_t = maxf(0.0, swing_t - delta)
 	acao_cd = maxf(0.0, acao_cd - delta)
 	hud_t = maxf(0.0, hud_t - delta)
@@ -3305,6 +3354,7 @@ func _process(delta: float) -> void:
 		mag_analog = 0.45 + 0.55 * joy.length()  # empurrar pouco = andar devagar
 	if mapa_aberto or (loja_overlay and loja_overlay.visible) \
 			or (menu_overlay and menu_overlay.visible) \
+			or (insp_overlay and insp_overlay.visible) \
 			or (vocacao_overlay and vocacao_overlay.visible):
 		dir = Vector2.ZERO  # janela aberta: jogador parado
 	if dir.length() > 0.01:
@@ -3324,6 +3374,7 @@ func _process(delta: float) -> void:
 	sis.definir_posicao_jogador(p_pos, andar)
 	_processar_eventos(sis.atualizar(delta))
 	_pegar_loot_perto()
+	_pegar_itens_chao_perto()
 	_atualizar_npcs(delta)
 	_atualizar_party(delta)
 	_atualizar_musica()
@@ -3690,6 +3741,277 @@ func _curar_magia() -> void:
 	if cura > 0:
 		_mostrar_cura(cura)
 
+# ---------- v17: segurar inspeciona / arrastar dropa ----------
+func _build_inspecao() -> void:
+	var camada := CanvasLayer.new(); camada.layer = 50; add_child(camada)
+	insp_overlay = Control.new()
+	insp_overlay.name = "InspecaoItem"
+	insp_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	insp_overlay.visible = false
+	camada.add_child(insp_overlay)
+	var fundo := ColorRect.new()
+	fundo.color = Color(0.02, 0.02, 0.05, 0.45)
+	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fundo.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed:
+			_fechar_inspecao())
+	insp_overlay.add_child(fundo)
+	var painel := Panel.new()
+	painel.add_theme_stylebox_override("panel",
+		_estilo(Color(0.12, 0.09, 0.06, 0.98), Color(0.85, 0.65, 0.30), 10, 3))
+	insp_overlay.add_child(painel)
+	_anchor(painel, 0.5, 0.5, 0.5, 0.5, -290, -240, 290, 240)
+	insp_icon = TextureRect.new()
+	insp_icon.position = Vector2(24, 24); insp_icon.size = Vector2(96, 96)
+	insp_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	insp_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	insp_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	insp_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	painel.add_child(insp_icon)
+	insp_titulo = _label(painel, "", Vector2(136, 30), 26, Color(1, 0.88, 0.55))
+	insp_titulo.size = Vector2(390, 76)
+	insp_titulo.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	insp_texto = _label(painel, "", Vector2(28, 140), 18,
+		Color(0.96, 0.93, 0.85))
+	insp_texto.size = Vector2(524, 268)
+	insp_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	insp_rodape = _label(painel, "", Vector2(28, 420), 15,
+		Color(0.85, 0.80, 0.65))
+	insp_rodape.size = Vector2(524, 44)
+	insp_rodape.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var btn_x := Button.new()
+	btn_x.name = "BtnFecharInspecao"; btn_x.text = "X"
+	btn_x.position = Vector2(516, 14); btn_x.size = Vector2(50, 50)
+	btn_x.focus_mode = Control.FOCUS_NONE
+	btn_x.add_theme_font_size_override("font_size", 24)
+	btn_x.add_theme_stylebox_override("normal",
+		_estilo(Color(0.22, 0.15, 0.08, 0.98), Color(0.85, 0.65, 0.30), 8))
+	btn_x.pressed.connect(func() -> void: _fechar_inspecao())
+	painel.add_child(btn_x)
+	# fantasma do arrastar (segue o dedo, camada no topo)
+	var camada_drag := CanvasLayer.new(); camada_drag.layer = 60
+	add_child(camada_drag)
+	drag_ghost = Panel.new()
+	drag_ghost.name = "DragItemGhost"
+	drag_ghost.size = Vector2(72, 72)
+	drag_ghost.visible = false
+	drag_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drag_ghost.add_theme_stylebox_override("panel",
+		_estilo(Color(0.16, 0.12, 0.08, 0.88), Color(1.0, 0.85, 0.4), 8, 3))
+	camada_drag.add_child(drag_ghost)
+	drag_ghost_icon = TextureRect.new()
+	drag_ghost_icon.position = Vector2(6, 2); drag_ghost_icon.size = Vector2(60, 48)
+	drag_ghost_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	drag_ghost_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	drag_ghost_icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	drag_ghost_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	drag_ghost.add_child(drag_ghost_icon)
+	drag_ghost_lbl = _label(drag_ghost, "", Vector2(-34, 52), 14,
+		Color(1, 0.92, 0.65))
+	drag_ghost_lbl.size = Vector2(140, 20)
+	drag_ghost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	drag_ghost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _abrir_inspecao(item_id: String, contexto: String, extra := "") -> void:
+	if item_id == "" or not insp_overlay:
+		return
+	insp_icon.texture = _icon_item(item_id)
+	insp_titulo.text = SistemasScript.nome_item(item_id)
+	var texto := SistemasScript.descricao_item(item_id)
+	if extra != "":
+		texto += "\n" + extra
+	insp_texto.text = texto
+	insp_rodape.text = {
+		"inventario": "Toque usa/equipa · segure e arraste p/ o chao p/ dropar a pilha · X fecha",
+		"equip": "Equipado · segure e arraste p/ o chao p/ dropar · X fecha",
+		"loja": "Item do NPC: segurar so inspeciona, nao compra · X fecha",
+		"chao": "Item no chao: encoste (depois de afastar) ou toque nele p/ pegar · X fecha",
+	}.get(contexto, "X fecha")
+	insp_overlay.visible = true
+
+func _fechar_inspecao() -> void:
+	if insp_overlay:
+		insp_overlay.visible = false
+
+func _item_do_hold(origem: String, chave: Variant) -> Dictionary:
+	# {item_id, qtd} atuais da superficie tocada ("" = vazio)
+	if origem == "inventario":
+		var idx := int(chave)
+		if idx < 0 or idx >= inv_slots.size():
+			return {}
+		var id := String(inv_slots[idx].get("item", ""))
+		if id == "":
+			return {}
+		var qtd := 1
+		if idx < sis.mochila.size() \
+				and String(sis.mochila[idx].get("id", "")) == id:
+			qtd = int(sis.mochila[idx].get("qtd", 1))
+		return {"item_id": id, "qtd": qtd}
+	if origem == "equip":
+		var id2 := String(equip_slots.get(String(chave), {}).get("item", ""))
+		return {"item_id": id2, "qtd": 1} if id2 != "" else {}
+	if origem == "loja":
+		return {"item_id": String(chave), "qtd": 1}
+	return {}
+
+func _item_gui_input(ev: InputEvent, origem: String, chave: Variant) -> void:
+	# toque rapido: inventario usa/equipa, equip/loja inspeciona.
+	# segurar 350ms: inspeciona a descricao. segurar+arrastar (fora da
+	# loja): fantasma segue o dedo e soltar no chao dropa.
+	if ev is InputEventMouseButton:
+		var mb := ev as InputEventMouseButton
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if mb.pressed:
+			var atual := _item_do_hold(origem, chave)
+			if atual.is_empty():
+				hold_item = {}
+				return
+			hold_item = {"origem": origem, "chave": chave,
+				"item_id": String(atual["item_id"]),
+				"qtd": int(atual["qtd"]),
+				"inicio_ms": Time.get_ticks_msec(),
+				"pos_ini": mb.global_position, "estado": "aguardando"}
+		else:
+			if hold_item.is_empty():
+				return
+			var estado := String(hold_item.get("estado", ""))
+			var h := hold_item
+			hold_item = {}
+			if estado == "arrastando":
+				_soltar_drag_item(h, mb.global_position)
+			elif estado == "inspecionando":
+				pass  # descricao fica aberta ate X / toque fora
+			elif origem == "inventario":
+				_usar_slot_inventario(int(h["chave"]))
+			else:
+				_inspecionar_hold(h)
+	elif ev is InputEventMouseMotion and not hold_item.is_empty():
+		var mm := ev as InputEventMouseMotion
+		if String(hold_item["origem"]) == "loja":
+			# arrastar na loja = rolar a lista, cancela a inspecao
+			if mm.global_position.distance_to(hold_item["pos_ini"]) > 12.0:
+				hold_item = {}
+			return
+		if String(hold_item["estado"]) != "arrastando" \
+				and mm.global_position.distance_to(hold_item["pos_ini"]) \
+					> DRAG_ITEM_PX:
+			hold_item["estado"] = "arrastando"
+			_fechar_inspecao()
+			_mostrar_ghost(hold_item, mm.global_position)
+		elif String(hold_item["estado"]) == "arrastando":
+			_mover_ghost(mm.global_position)
+
+func _inspecionar_hold(h: Dictionary) -> void:
+	var item_id := String(h["item_id"])
+	var extra := ""
+	if String(h["origem"]) == "loja" and loja_npc != "":
+		extra = "Neste NPC: compra por %d ouro" % \
+			sis.preco_compra_npc(loja_npc, item_id)
+		var venda: int = sis.preco_venda_npc(loja_npc, item_id)
+		extra += " · ele paga %d pelo seu" % venda if venda > 0 \
+			else " · ele nao compra esse tipo"
+		extra += " · voce tem %d" % sis.mochila_contar(item_id)
+	elif String(h["origem"]) == "inventario" and int(h["qtd"]) > 1:
+		extra = "Na mochila: x%d (arrastar dropa a pilha toda)" % int(h["qtd"])
+	_abrir_inspecao(item_id, String(h["origem"]), extra)
+
+func _checar_hold_item() -> void:
+	if hold_item.is_empty() or String(hold_item["estado"]) != "aguardando":
+		return
+	if Time.get_ticks_msec() - int(hold_item["inicio_ms"]) >= HOLD_ITEM_MS:
+		hold_item["estado"] = "inspecionando"
+		_inspecionar_hold(hold_item)
+
+func _mostrar_ghost(h: Dictionary, pos: Vector2) -> void:
+	if not drag_ghost:
+		return
+	drag_ghost_icon.texture = _icon_item(String(h["item_id"]))
+	drag_ghost.visible = true
+	_mover_ghost(pos)
+
+func _mover_ghost(pos: Vector2) -> void:
+	if not drag_ghost or not drag_ghost.visible:
+		return
+	drag_ghost.position = pos - Vector2(36, 36)
+	drag_ghost_lbl.text = "Soltar aqui cancela" if _sobre_hud(pos) \
+		else "Soltar: dropar no chao"
+
+func _tile_drop(pos_tela: Vector2) -> Vector2i:
+	# tile sob o dedo, limitado a 3 tiles do jogador e andavel
+	var vp := get_viewport().get_visible_rect().size
+	var alvo := cam + (pos_tela - vp * 0.5) / tile_px
+	var delta := alvo - p_pos
+	if delta.length() > 3.0:
+		alvo = p_pos + delta.normalized() * 3.0
+	var base := Vector2i(int(floor(alvo.x)), int(floor(alvo.y)))
+	for raio in [0, 1, 2]:
+		for dy in range(-raio, raio + 1):
+			for dx in range(-raio, raio + 1):
+				var t := base + Vector2i(dx, dy)
+				if mapa.andavel(t.x, t.y, andar):
+					return t
+	return Vector2i(int(floor(p_pos.x)), int(floor(p_pos.y)))
+
+func _soltar_drag_item(h: Dictionary, pos: Vector2) -> void:
+	if drag_ghost:
+		drag_ghost.visible = false
+	if _sobre_hud(pos):
+		_log("Drop cancelado (soltou sobre o painel).")
+		return
+	var tile := _tile_drop(pos)
+	var origem_drop := "mochila" if String(h["origem"]) == "inventario" \
+		else String(h["chave"])  # slot equipado
+	var r: Dictionary = sis.dropar_item(String(h["item_id"]),
+		int(h["qtd"]), Vector2(tile) + Vector2(0.5, 0.5), andar, origem_drop)
+	if bool(r.get("ok", false)):
+		_tocar_sfx("loot")
+		_log("Dropou %s x%d no chao. Afaste e encoste p/ pegar de volta, ou toque nele." % [
+			SistemasScript.nome_item(String(h["item_id"])), int(r["qtd"])])
+		inv_assinatura = ""
+		_refresh_hud(true)
+		_save()
+		if tela:
+			tela.queue_redraw()
+	else:
+		_log("Nao deu pra dropar (%s)." % String(r.get("motivo", "?")))
+
+func _pegar_itens_chao_perto() -> void:
+	var i: int = sis.itens_chao.size() - 1
+	while i >= 0:
+		var it: Dictionary = sis.itens_chao[i]
+		if int(it["andar"]) == andar and bool(it.get("armado", false)) \
+				and (it["pos"] as Vector2).distance_to(p_pos) < 0.95:
+			_pegar_item_chao_idx(i)
+		i -= 1
+
+func _pegar_item_chao_idx(idx: int) -> bool:
+	var r: Dictionary = sis.pegar_item_chao(idx)
+	if bool(r.get("ok", false)):
+		_tocar_sfx("loot")
+		_log("Pegou %s x%d do chao." % [
+			SistemasScript.nome_item(String(r["id"])), int(r["entrou"])])
+		inv_assinatura = ""
+		_refresh_hud(true)
+		_save()
+		return true
+	if acao_cd <= 0.0:
+		acao_cd = 2.0
+		_log("Mochila cheia/pesada: item ficou no chao.")
+	return false
+
+func _tocar_item_chao(tile_toque: Vector2) -> bool:
+	# toque num item dropado perto do jogador pega ele na hora
+	for i in sis.itens_chao.size():
+		var it: Dictionary = sis.itens_chao[i]
+		if int(it["andar"]) == andar \
+				and (it["pos"] as Vector2).distance_to(tile_toque) < 0.9 \
+				and (it["pos"] as Vector2).distance_to(p_pos) <= 2.8:
+			it["armado"] = true
+			return _pegar_item_chao_idx(i)
+	return false
+
+
 func _usar_slot_inventario(idx: int) -> void:
 	if idx < 0 or idx >= inv_slots.size():
 		return
@@ -3810,6 +4132,7 @@ func _sobre_hud(pos: Vector2) -> bool:
 
 func _janela_aberta() -> bool:
 	return pausado or mapa_aberto \
+			or (insp_overlay and insp_overlay.visible) \
 		or (loja_overlay and loja_overlay.visible) \
 		or (menu_overlay and menu_overlay.visible) \
 		or (vocacao_overlay and vocacao_overlay.visible)
@@ -3879,6 +4202,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				pass  # painel direito/botoes/chat: o controle recebe
 			else:
 				var tile_toque := cam + (t.position - vp * 0.5) / tile_px
+				var pegou_chao := _tocar_item_chao(tile_toque)
 				var alvo_toque := {}
 				var bd := 1.6
 				for m in sis.monstros_ativos:
@@ -3888,7 +4212,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					var d: float = (m["pos"] as Vector2).distance_to(tile_toque)
 					if d < bd:
 						bd = d; alvo_toque = m
-				if not alvo_toque.is_empty():
+				if pegou_chao:
+					pass
+				elif not alvo_toque.is_empty():
 					sis.definir_alvo(int(alvo_toque["uid"]))
 					_log("Alvo: %s (HP %d/%d)" % [String(alvo_toque["nome"]),
 						int(alvo_toque["hp"]), int(alvo_toque["hp_max"])])
@@ -4189,27 +4515,40 @@ func _atualizar_loja() -> void:
 	for filho in loja_lista.get_children():
 		filho.queue_free()
 	var def: Dictionary = SistemasScript.npc_def(loja_npc)
-	loja_titulo.text = "%s — %s · %d ouro · peso %.1f/%.0f kg" % [
+	loja_titulo.text = "%s — %s · %d ouro · peso %.1f/%.0f kg · segure um item p/ inspecionar" % [
 		String(def.get("nome", "Loja")), String(def.get("profissao", "")),
 		int(sis.jogador["ouro"]), sis.peso_total(), sis.peso_maximo()]
 	for item in sis.catalogo_npc(loja_npc):
 		var linha := HBoxContainer.new()
 		linha.add_theme_constant_override("separation", 8)
 		loja_lista.add_child(linha)
+		var item_id := String(item["id"])
+		# v17: area do item (icone+nome) — segurar inspeciona a descricao
+		# sem comprar; arrastar rola a lista e cancela a inspecao.
+		var area := Panel.new()
+		area.name = "ItemLoja_" + item_id
+		area.custom_minimum_size = Vector2(412, 52)
+		area.mouse_filter = Control.MOUSE_FILTER_STOP
+		area.add_theme_stylebox_override("panel",
+			_estilo(Color(0.16, 0.12, 0.08, 0.95), Color(0.55, 0.42, 0.24), 6))
+		area.gui_input.connect(func(ev: InputEvent) -> void:
+			_item_gui_input(ev, "loja", item_id))
+		linha.add_child(area)
 		var ic := TextureRect.new()
-		ic.texture = _icon_item(String(item["id"]))
-		ic.custom_minimum_size = Vector2(44, 44)
+		ic.texture = _icon_item(item_id)
+		ic.position = Vector2(4, 4); ic.size = Vector2(44, 44)
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		linha.add_child(ic)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		area.add_child(ic)
 		var rotulo := Label.new()
 		rotulo.text = "%s\n%d ouro · %.1f kg · voce tem %d" % [
 			String(item["nome"]), int(item["preco"]), float(item["peso"]),
 			int(item["tenho"])]
-		rotulo.custom_minimum_size = Vector2(360, 48)
+		rotulo.position = Vector2(56, 2); rotulo.size = Vector2(350, 48)
 		rotulo.add_theme_font_size_override("font_size", 16)
-		linha.add_child(rotulo)
-		var item_id := String(item["id"])
+		rotulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		area.add_child(rotulo)
 		var bc := Button.new(); bc.text = "Comprar x%d" % loja_qtd
 		bc.custom_minimum_size = Vector2(140, 48)
 		bc.pressed.connect(func() -> void:
@@ -4471,6 +4810,8 @@ func _prova_se_pedido() -> void:
 	var prova_vocacao := false
 	var prova_menu := false
 	var prova_pause := false
+	var prova_inspecionar := false
+	var prova_chao := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--prova="):
 			prova_path = arg.trim_prefix("--prova=")
@@ -4492,6 +4833,10 @@ func _prova_se_pedido() -> void:
 			prova_menu = true
 		elif arg == "--prova-pause":
 			prova_pause = true
+		elif arg == "--prova-inspecionar":
+			prova_inspecionar = true
+		elif arg == "--prova-chao":
+			prova_chao = true
 	if prova_path == "":
 		return
 	if pos_arg != "":
@@ -4522,6 +4867,16 @@ func _prova_se_pedido() -> void:
 		_abrir_vocacao()
 	if prova_pause:
 		_abrir_pause()
+	if prova_chao:
+		sis.mochila_adicionar_parcial("cat_arma_400", 1)
+		sis.dropar_item("cat_arma_400", 1, p_pos + Vector2(1.5, 0.5), andar)
+		sis.dropar_item("pocao_vida", 2, p_pos + Vector2(-1.5, 0.5), andar)
+		_refresh_hud(true)
+	if prova_inspecionar:
+		sis.mochila_adicionar_parcial("cat_arma_400", 1)
+		sis.dropar_item("pele_lobo", 1, p_pos + Vector2(1.5, 0.5), andar)
+		_abrir_inspecao("cat_arma_400", "inventario", "Na mochila: x1")
+		_refresh_hud(true)
 	if prova_menu:
 		sis.jogador["ouro"] = 9000
 		sis.comprar_casa(); sis.fundar_guild(); sis.recrutar_companheiro("ivo")

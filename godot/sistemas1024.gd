@@ -972,6 +972,7 @@ var guild := {"nome": "", "nivel": 0, "contribuicao": 0}
 var party: Array = []         # ids de COMPANHEIROS (NPCs offline)
 var monstros_ativos: Array = []
 var corpos: Array = []        # [{pos:Vector2, andar, itens:[[id,qtd]], expira}]
+var itens_chao: Array = []    # v17 drop: [{id,qtd,pos, andar,expira,armado}]
 var alvo_uid := -1
 var _proximo_uid := 1
 var _cd_ataque := 0.0
@@ -1103,6 +1104,108 @@ static func item_def(id: String) -> Dictionary:
 static func nome_item(id: String) -> String:
     var r := _item_raw(id)
     return String(r[0]) if not r.is_empty() else id
+
+## v17: nome amigavel do tipo p/ inspecao (segurar o item).
+static func tipo_item_nome(tipo: String) -> String:
+    match tipo:
+        "moeda": return "Moeda"
+        "consumivel": return "Consumivel"
+        "comida": return "Comida"
+        "bebida": return "Bebida"
+        "arma_espada": return "Arma de espada"
+        "arma_machado": return "Arma de machado"
+        "arma_clava": return "Arma de clava"
+        "arma_distancia": return "Arma de distancia"
+        "arma_magia": return "Arma de magia"
+        "municao": return "Municao"
+        "armadura": return "Armadura"
+        "escudo": return "Escudo"
+        "livro_magia": return "Livro de magia (equipa no escudo)"
+        "capacete": return "Capacete"
+        "calca": return "Calca"
+        "bota": return "Bota"
+        "anel": return "Anel"
+        "container": return "Container"
+        "loot": return "Produto de criatura / loot"
+        "quest": return "Item de quest"
+        "ferramenta": return "Ferramenta"
+        "chave": return "Chave"
+        "decoracao": return "Decoracao de casa"
+        "addon": return "Addon (visual)"
+        "imbuement": return "Imbuement"
+        "livro": return "Livro"
+        "papel": return "Papel / pergaminho"
+    return tipo.capitalize()
+
+## v17: descricao completa do item p/ janela de inspecao (segurar).
+## Tudo sai dos dados reais do item; nada de texto generico sem numero.
+static func descricao_item(id: String) -> String:
+    var d := item_def(id)
+    if d.is_empty():
+        return "Item desconhecido."
+    var tipo := String(d["tipo"])
+    var linhas: Array[String] = []
+    var cab := tipo_item_nome(tipo)
+    if String(d["categoria"]) != "":
+        cab += " · " + String(d["categoria"]).replace("_", " ")
+    if int(d["tier"]) > 0:
+        cab += " · tier %d/9" % int(d["tier"])
+    linhas.append(cab)
+    if int(d["ataque"]) > 0:
+        linhas.append("Ataque: %d" % int(d["ataque"]))
+    if int(d["defesa"]) > 0:
+        linhas.append("Defesa: %d" % int(d["defesa"]))
+    if int(d["cura"]) > 0:
+        linhas.append("Cura: %d de vida" % int(d["cura"]))
+    elif tipo == "comida":
+        linhas.append("Cura: %d de vida" % (60 if id == "carne_assada" else 25))
+    if int(d["mana"]) > 0:
+        linhas.append("Mana: +%d" % int(d["mana"]))
+    if tipo == "imbuement":
+        linhas.append("Buff: +%d de ataque por %.0f s" % [
+            int(d["buff_ataque"]), float(d["duracao"])])
+    if int(d["xp"]) > 0:
+        linhas.append("XP ao ler: %d" % int(d["xp"]))
+    if CONTAINERS.has(id):
+        linhas.append("Guarda %d slots · ate %.0f kg dentro" % [
+            int(CONTAINERS[id][0]), float(CONTAINERS[id][1])])
+    linhas.append("Peso: %.2f kg" % float(d["peso"]))
+    if int(d["empilha"]) > 1:
+        linhas.append("Empilha ate %d no mesmo slot" % int(d["empilha"]))
+    linhas.append("Preco base: %d ouro · venda base: %d ouro" % [
+        int(d["preco"]), preco_venda(id)])
+    match tipo:
+        "consumivel", "comida", "bebida":
+            linhas.append("Uso: toque no item na mochila p/ usar/comer/beber.")
+        "loot":
+            linhas.append("Uso: venda num comerciante ou guarde p/ quest.")
+        "quest":
+            linhas.append("Uso: item de quest — guarde e entregue ao NPC.")
+        "ferramenta":
+            linhas.append("Uso: toque p/ coletar material (descanso de 5 s).")
+        "chave":
+            linhas.append("Uso: toque p/ abrir um bau esquecido (ouro + item).")
+        "decoracao":
+            linhas.append("Uso: toque tendo casa propria p/ decorar.")
+        "addon":
+            linhas.append("Uso: toque p/ vestir o visual (troca o atual).")
+        "imbuement":
+            linhas.append("Uso: toque p/ imbuir a arma pelo tempo do buff.")
+        "livro":
+            linhas.append("Uso: toque p/ ler (XP so na primeira leitura).")
+        "papel":
+            linhas.append("Uso: toque p/ ler (consome e da XP).")
+        "municao":
+            linhas.append("Uso: municao de arma de distancia.")
+        "moeda":
+            linhas.append("Uso: vira ouro direto ao pegar.")
+        _:
+            if tipo.begins_with("arma") or tipo in ["armadura", "escudo",
+                    "livro_magia", "capacete", "calca", "bota", "anel",
+                    "container"]:
+                linhas.append("Uso: toque na mochila p/ equipar.")
+    linhas.append("Segure e arraste p/ o chao p/ dropar.")
+    return "\n".join(linhas)
 
 static func monstro_def(id: String) -> Dictionary:
     id = String(ALIAS_MONSTRO.get(id, id))
@@ -1821,6 +1924,50 @@ func pegar_loot_corpo(idx: int) -> Array:
         corpos.remove_at(idx)
     return resto
 
+# ---------------- v17: dropar / pegar do chao ----------------
+## Solta item da mochila (origem="mochila") ou equipado (origem=slot,
+## ex "arma") no chao. Fica em itens_chao, visivel e salvo. NAO volta
+## sozinho: so pega de novo depois de se afastar (armado) e encostar,
+## ou tocando nele de perto. Expira em 30 min de jogo.
+func dropar_item(id: String, qtd: int, pos: Vector2, andar: int,
+        origem := "mochila") -> Dictionary:
+    if not item_existe(id) or qtd <= 0:
+        return {"ok": false, "motivo": "item_invalido"}
+    if origem == "mochila":
+        if mochila_contar(id) < qtd or not mochila_remover(id, qtd):
+            return {"ok": false, "motivo": "sem_item"}
+    else:
+        if String(equipamento.get(origem, "")) != id:
+            return {"ok": false, "motivo": "nao_equipado"}
+        equipamento[origem] = ""
+        qtd = 1
+    for it in itens_chao:
+        if String(it["id"]) == id and int(it["andar"]) == andar \
+                and (it["pos"] as Vector2).distance_to(pos) < 0.6:
+            it["qtd"] = int(it["qtd"]) + qtd
+            it["expira"] = 1800.0
+            it["armado"] = false
+            return {"ok": true, "id": id, "qtd": qtd, "pos": it["pos"]}
+    itens_chao.append({"id": id, "qtd": qtd, "pos": pos, "andar": andar,
+        "expira": 1800.0, "armado": false})
+    while itens_chao.size() > 300:
+        itens_chao.remove_at(0)
+    return {"ok": true, "id": id, "qtd": qtd, "pos": pos}
+
+## Pega o item do chao idx (peso/slots mandam). Devolve quanto entrou.
+func pegar_item_chao(idx: int) -> Dictionary:
+    if idx < 0 or idx >= itens_chao.size():
+        return {"ok": false, "motivo": "sem_item", "entrou": 0}
+    var it: Dictionary = itens_chao[idx]
+    var entrou := mochila_adicionar_parcial(String(it["id"]), int(it["qtd"]))
+    if entrou <= 0:
+        return {"ok": false, "motivo": "sem_espaco_ou_peso", "entrou": 0,
+            "id": String(it["id"])}
+    it["qtd"] = int(it["qtd"]) - entrou
+    if int(it["qtd"]) <= 0:
+        itens_chao.remove_at(idx)
+    return {"ok": true, "id": String(it["id"]), "entrou": entrou}
+
 # ---------------- spawn / instancias ----------------
 func spawn_monstro(monstro_id: String, pos: Vector2, andar: int) -> int:
     var d := monstro_def(monstro_id)
@@ -2159,6 +2306,19 @@ func atualizar(delta: float) -> Array:
         if float(corpos[c]["expira"]) <= 0.0:
             corpos.remove_at(c)
         c -= 1
+    # v17: itens dropados expiram e "armam" p/ pegar so depois que o
+    # jogador se afasta (senao dropava e pegava de volta no mesmo passo)
+    var gi := itens_chao.size() - 1
+    while gi >= 0:
+        var git: Dictionary = itens_chao[gi]
+        git["expira"] = float(git.get("expira", 1800.0)) - delta
+        if float(git["expira"]) <= 0.0:
+            itens_chao.remove_at(gi)
+        elif not bool(git.get("armado", false)) \
+                and int(git["andar"]) == int(jogador["andar"]) \
+                and (git["pos"] as Vector2).distance_to(jogador["pos"]) > 1.8:
+            git["armado"] = true
+        gi -= 1
     # monstros
     for m in monstros_ativos:
         _tick_monstro(m, delta, eventos)
@@ -2364,7 +2524,16 @@ func serializar() -> Dictionary:
         "quests_feitas": quests_feitas.duplicate(),
         "vocacao": vocacao, "casa": casa.duplicate(true),
         "guild": guild.duplicate(true), "party": party.duplicate(),
+        "itens_chao": _itens_chao_serializar(),
     }
+
+func _itens_chao_serializar() -> Array:
+    var saida: Array = []
+    for it in itens_chao:
+        saida.append({"id": String(it["id"]), "qtd": int(it["qtd"]),
+            "x": (it["pos"] as Vector2).x, "y": (it["pos"] as Vector2).y,
+            "andar": int(it["andar"]), "expira": float(it.get("expira", 1800.0))})
+    return saida
 
 func desserializar(dados: Dictionary) -> bool:
     if dados.is_empty():
@@ -2416,6 +2585,18 @@ func desserializar(dados: Dictionary) -> bool:
         guild = (dados["guild"] as Dictionary).duplicate(true)
     if dados.get("party") is Array:
         party = (dados["party"] as Array).duplicate()
+    itens_chao = []
+    if dados.get("itens_chao") is Array:
+        for it in dados["itens_chao"]:
+            if it is Dictionary and item_existe(String(it.get("id", ""))) \
+                    and int(it.get("qtd", 0)) > 0:
+                itens_chao.append({"id": String(it["id"]),
+                    "qtd": int(it["qtd"]),
+                    "pos": Vector2(float(it.get("x", 512.5)),
+                        float(it.get("y", 528.5))),
+                    "andar": clampi(int(it.get("andar", 7)), 0, 15),
+                    "expira": float(it.get("expira", 1800.0)),
+                    "armado": true})
     jogador["vocacao"] = vocacao
     _recalcular_maximos()
     return true
