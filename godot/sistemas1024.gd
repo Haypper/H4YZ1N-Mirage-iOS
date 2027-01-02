@@ -963,6 +963,7 @@ var capacidade := CAPACIDADE_SLOTS
 var equipamento := {"arma": "espada_curta", "armadura": "tunica",
     "escudo": "escudo_madeira", "mochila": "", "capacete": "",
     "calca": "", "bota": "", "anel": ""}
+var equipamento_conteudo: Array = []  # v17.1: conteudo da mochila equipada
 var skill_xp: Array = [0, 0, 0, 0, 0, 0, 0]
 var quests_estado := {}       # id -> {estado, progresso}
 var quests_feitas: Array = [] # ids entregues (compat sistemas2048)
@@ -1203,7 +1204,7 @@ static func descricao_item(id: String) -> String:
             if tipo.begins_with("arma") or tipo in ["armadura", "escudo",
                     "livro_magia", "capacete", "calca", "bota", "anel",
                     "container"]:
-                linhas.append("Uso: toque na mochila p/ equipar.")
+                linhas.append("Uso: toque p/ abrir · botao Equipar veste · arrastar ou botao Dropar joga no chao.")
     linhas.append("Segure e arraste p/ o chao p/ dropar.")
     return "\n".join(linhas)
 
@@ -1480,6 +1481,7 @@ func peso_total() -> float:
         var id := String(equipamento[slot])
         if item_existe(id):
             total += float(item_def(id)["peso"])
+    total += _peso_slots(equipamento_conteudo)
     return total
 
 func _contar_slots(slots: Array, id: String) -> int:
@@ -1492,7 +1494,8 @@ func _contar_slots(slots: Array, id: String) -> int:
     return t
 
 func mochila_contar(id: String) -> int:
-    return _contar_slots(mochila, id)
+    return _contar_slots(mochila, id) \
+        + _contar_slots(equipamento_conteudo, id)
 
 ## Adiciona respeitando empilhamento, slots e peso. Devolve quanto coube.
 func mochila_adicionar_parcial(id: String, qtd: int) -> int:
@@ -1573,7 +1576,10 @@ func _remover_slots(slots: Array, id: String, qtd: int) -> int:
 func mochila_remover(id: String, qtd: int) -> bool:
     if qtd <= 0 or mochila_contar(id) < qtd:
         return false
-    return _remover_slots(mochila, id, qtd) == qtd
+    var tirado := _remover_slots(mochila, id, qtd)
+    if tirado < qtd:
+        tirado += _remover_slots(equipamento_conteudo, id, qtd - tirado)
+    return tirado == qtd
 
 ## Indice do slot de um container na mochila (-1 se nao tem).
 ## Use isto em vez de guardar indice: remover item desloca os slots.
@@ -1634,6 +1640,85 @@ func retirar_da_sacola(slot_sacola: int, id: String, qtd: int) -> bool:
     conteudo.append({"id": id, "qtd": qtd})
     return false
 
+## v17.1: extrai o slot inteiro (com conteudo) da mochila. Era o bug:
+## _remover_slots pula slot com "conteudo", entao container nunca
+## equipava nem dropava (mochila_remover devolvia false).
+func extrair_slot_mochila(id: String) -> Dictionary:
+    for i in mochila.size():
+        if String(mochila[i].get("id", "")) == id:
+            var slot: Dictionary = mochila[i]
+            mochila.remove_at(i)
+            return slot
+    return {}
+
+## Devolve slot inteiro p/ mochila sem perder conteudo (desequipar/trocar).
+func devolver_slot_mochila(slot: Dictionary) -> void:
+    if not slot.is_empty():
+        mochila.append(slot)
+
+## Guarda item do topo da mochila dentro de um conteudo (container
+## aberto, esteja ele na mochila ou equipado). excluir_idx = slot do
+## proprio container na mochila (nao guardar ele dentro dele mesmo).
+func guardar_em_conteudo(conteudo: Array, container_id: String,
+        id: String, qtd: int, excluir_idx := -1) -> bool:
+    if not CONTAINERS.has(container_id) or not item_existe(id) or qtd <= 0:
+        return false
+    if String(item_def(id)["tipo"]) == "container":
+        return false  # container dentro de container nao
+    var limites: Array = CONTAINERS[container_id]
+    if _peso_slots(conteudo) + float(item_def(id)["peso"]) * qtd \
+            > float(limites[1]):
+        return false
+    var livre := 0
+    for sl in conteudo:
+        if String(sl.get("id", "")) == id:
+            livre += int(item_def(id)["empilha"]) - int(sl["qtd"])
+    livre += (int(limites[0]) - conteudo.size()) \
+        * int(item_def(id)["empilha"])
+    if livre < qtd:
+        return false
+    # tira so do topo da mochila (nao de dentro de outro container)
+    var restante := qtd
+    var i := mochila.size() - 1
+    while i >= 0 and restante > 0:
+        if i != excluir_idx and not mochila[i].has("conteudo") \
+                and String(mochila[i].get("id", "")) == id:
+            var tira := mini(restante, int(mochila[i]["qtd"]))
+            mochila[i]["qtd"] = int(mochila[i]["qtd"]) - tira
+            restante -= tira
+            if int(mochila[i]["qtd"]) <= 0:
+                mochila.remove_at(i)
+        i -= 1
+    if restante > 0:
+        mochila_adicionar_parcial(id, qtd - restante)  # devolve o que tirou
+        return false
+    restante = qtd
+    for sl in conteudo:
+        if restante <= 0:
+            break
+        if String(sl.get("id", "")) == id:
+            var cabe := mini(restante,
+                int(item_def(id)["empilha"]) - int(sl["qtd"]))
+            sl["qtd"] = int(sl["qtd"]) + cabe
+            restante -= cabe
+    while restante > 0:
+        var n := mini(restante, int(item_def(id)["empilha"]))
+        conteudo.append({"id": id, "qtd": n})
+        restante -= n
+    return true
+
+## Retira item de um conteudo aberto p/ topo da mochila.
+func retirar_de_conteudo(conteudo: Array, id: String, qtd: int) -> bool:
+    if _contar_slots(conteudo, id) < qtd:
+        return false
+    var removido := _remover_slots(conteudo, id, qtd)
+    if removido <= 0:
+        return false
+    if mochila_adicionar(id, removido):
+        return true
+    conteudo.append({"id": id, "qtd": removido})  # nao coube: devolve
+    return false
+
 func resumo_mochila() -> String:
     if mochila.is_empty():
         return "Mochila vazia"
@@ -1677,8 +1762,8 @@ func _slot_do_item(id: String) -> String:
         return "escudo"
     if tipo in ["capacete", "calca", "bota", "anel"]:
         return tipo
-    if tipo == "container" and id == "mochila_grande":
-        return "mochila"
+    if tipo == "container":
+        return "mochila"  # sacola e mochila grande equipam no slot mochila
     return ""
 
 func equipar(id: String) -> bool:
@@ -1686,11 +1771,33 @@ func equipar(id: String) -> bool:
     if slot == "" or mochila_contar(id) < 1:
         return false
     var antigo := String(equipamento.get(slot, ""))
+    if slot == "mochila":
+        # container: extrai slot inteiro (com conteudo), nao mochila_remover
+        var extraido := extrair_slot_mochila(id)
+        if extraido.is_empty():
+            return false
+        if antigo != "" and item_existe(antigo):
+            devolver_slot_mochila({"id": antigo, "qtd": 1,
+                "conteudo": equipamento_conteudo})
+        equipamento[slot] = id
+        equipamento_conteudo = extraido.get("conteudo", [])
+        return true
     if not mochila_remover(id, 1):
         return false
     equipamento[slot] = id
     if antigo != "" and item_existe(antigo):
         mochila_adicionar_parcial(antigo, 1)
+    return true
+
+## Desequipa a mochila/sacola equipada de volta p/ grade (com conteudo).
+func desequipar_mochila() -> bool:
+    var atual := String(equipamento.get("mochila", ""))
+    if atual == "":
+        return false
+    equipamento["mochila"] = ""
+    devolver_slot_mochila({"id": atual, "qtd": 1,
+        "conteudo": equipamento_conteudo})
+    equipamento_conteudo = []
     return true
 
 func _item_gerado_andar(categoria: String, andar: int) -> String:
@@ -1933,23 +2040,41 @@ func dropar_item(id: String, qtd: int, pos: Vector2, andar: int,
         origem := "mochila") -> Dictionary:
     if not item_existe(id) or qtd <= 0:
         return {"ok": false, "motivo": "item_invalido"}
+    var conteudo_drop: Array = []
+    var tem_conteudo := false
     if origem == "mochila":
-        if mochila_contar(id) < qtd or not mochila_remover(id, qtd):
+        if String(item_def(id)["tipo"]) == "container":
+            var extraido := extrair_slot_mochila(id)
+            if extraido.is_empty():
+                return {"ok": false, "motivo": "sem_item"}
+            conteudo_drop = extraido.get("conteudo", [])
+            tem_conteudo = true
+            qtd = 1
+        elif mochila_contar(id) < qtd or not mochila_remover(id, qtd):
             return {"ok": false, "motivo": "sem_item"}
     else:
-        if String(equipamento.get(origem, "")) != id:
+        var slot_eq := "mochila" if origem == "mochila_eq" else origem
+        if String(equipamento.get(slot_eq, "")) != id:
             return {"ok": false, "motivo": "nao_equipado"}
-        equipamento[origem] = ""
+        equipamento[slot_eq] = ""
         qtd = 1
+        if origem == "mochila_eq" or String(item_def(id)["tipo"]) == "container":
+            conteudo_drop = equipamento_conteudo
+            equipamento_conteudo = []
+            tem_conteudo = true
     for it in itens_chao:
-        if String(it["id"]) == id and int(it["andar"]) == andar \
+        if not tem_conteudo and not it.has("conteudo") \
+                and String(it["id"]) == id and int(it["andar"]) == andar \
                 and (it["pos"] as Vector2).distance_to(pos) < 0.6:
             it["qtd"] = int(it["qtd"]) + qtd
             it["expira"] = 1800.0
             it["armado"] = false
             return {"ok": true, "id": id, "qtd": qtd, "pos": it["pos"]}
-    itens_chao.append({"id": id, "qtd": qtd, "pos": pos, "andar": andar,
-        "expira": 1800.0, "armado": false})
+    var novo_chao := {"id": id, "qtd": qtd, "pos": pos, "andar": andar,
+        "expira": 1800.0, "armado": false}
+    if tem_conteudo:
+        novo_chao["conteudo"] = conteudo_drop
+    itens_chao.append(novo_chao)
     while itens_chao.size() > 300:
         itens_chao.remove_at(0)
     return {"ok": true, "id": id, "qtd": qtd, "pos": pos}
@@ -1959,6 +2084,16 @@ func pegar_item_chao(idx: int) -> Dictionary:
     if idx < 0 or idx >= itens_chao.size():
         return {"ok": false, "motivo": "sem_item", "entrou": 0}
     var it: Dictionary = itens_chao[idx]
+    if it.has("conteudo"):
+        if mochila.size() >= slots_maximos() \
+                or peso_total() + float(item_def(String(it["id"]))["peso"]) \
+                    + _peso_slots(it["conteudo"]) > peso_maximo() + 0.001:
+            return {"ok": false, "motivo": "sem_espaco_ou_peso",
+                "entrou": 0, "id": String(it["id"])}
+        devolver_slot_mochila({"id": String(it["id"]), "qtd": 1,
+            "conteudo": it["conteudo"]})
+        itens_chao.remove_at(idx)
+        return {"ok": true, "id": String(it["id"]), "entrou": 1}
     var entrou := mochila_adicionar_parcial(String(it["id"]), int(it["qtd"]))
     if entrou <= 0:
         return {"ok": false, "motivo": "sem_espaco_ou_peso", "entrou": 0,
@@ -2519,6 +2654,7 @@ func serializar() -> Dictionary:
         "livros_lidos": _livros_lidos.duplicate(),
         "mochila": mochila.duplicate(true),
         "equipamento": equipamento.duplicate(),
+        "equipamento_conteudo": equipamento_conteudo.duplicate(true),
         "skill_xp": skill_xp.duplicate(),
         "quests_estado": quests_estado.duplicate(true),
         "quests_feitas": quests_feitas.duplicate(),
@@ -2530,9 +2666,12 @@ func serializar() -> Dictionary:
 func _itens_chao_serializar() -> Array:
     var saida: Array = []
     for it in itens_chao:
-        saida.append({"id": String(it["id"]), "qtd": int(it["qtd"]),
+        var linha := {"id": String(it["id"]), "qtd": int(it["qtd"]),
             "x": (it["pos"] as Vector2).x, "y": (it["pos"] as Vector2).y,
-            "andar": int(it["andar"]), "expira": float(it.get("expira", 1800.0))})
+            "andar": int(it["andar"]), "expira": float(it.get("expira", 1800.0))}
+        if it.has("conteudo"):
+            linha["conteudo"] = (it["conteudo"] as Array).duplicate(true)
+        saida.append(linha)
     return saida
 
 func desserializar(dados: Dictionary) -> bool:
@@ -2563,6 +2702,8 @@ func desserializar(dados: Dictionary) -> bool:
         for slot in (dados["equipamento"] as Dictionary).keys():
             if equipamento.has(String(slot)):
                 equipamento[String(slot)] = String(dados["equipamento"][slot])
+    equipamento_conteudo = (dados["equipamento_conteudo"] as Array) \
+        .duplicate(true) if dados.get("equipamento_conteudo") is Array else []
     jogador["addon"] = String(dados.get("addon", j.get("addon", "")))
     var imb_salvo: Variant = dados.get("imbuement", j.get("imbuement", {}))
     jogador["imbuement"] = (imb_salvo as Dictionary).duplicate() \
@@ -2590,13 +2731,17 @@ func desserializar(dados: Dictionary) -> bool:
         for it in dados["itens_chao"]:
             if it is Dictionary and item_existe(String(it.get("id", ""))) \
                     and int(it.get("qtd", 0)) > 0:
-                itens_chao.append({"id": String(it["id"]),
+                var item_chao := {"id": String(it["id"]),
                     "qtd": int(it["qtd"]),
                     "pos": Vector2(float(it.get("x", 512.5)),
                         float(it.get("y", 528.5))),
                     "andar": clampi(int(it.get("andar", 7)), 0, 15),
                     "expira": float(it.get("expira", 1800.0)),
-                    "armado": true})
+                    "armado": true}
+                if it.get("conteudo") is Array:
+                    item_chao["conteudo"] = (it["conteudo"] as Array) \
+                        .duplicate(true)
+                itens_chao.append(item_chao)
     jogador["vocacao"] = vocacao
     _recalcular_maximos()
     return true

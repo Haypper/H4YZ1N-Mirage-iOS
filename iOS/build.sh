@@ -24,3 +24,5 @@ bash godot/tools/build_ios.sh
 # v16.0.0 modelos unicos por item + pause/config qualidade/HUD + analogico corrigido
 
 # v17.0.0 segurar inspeciona item + arrastar p/ chao dropa + loja NPC inspeciona
+
+# v17.1.0 mochila abre/equipa/dropa (container com conteudo)

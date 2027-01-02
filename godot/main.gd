@@ -242,6 +242,14 @@ var drag_ghost: Panel
 var drag_ghost_icon: TextureRect
 var drag_ghost_lbl: Label
 var hold_item := {}  # {origem,chave,item_id,qtd,inicio_ms,pos_ini,estado}
+# v17.1: janela da mochila/sacola (abrir, guardar, retirar, equipar, dropar)
+var cont_overlay: Control
+var cont_titulo: Label
+var cont_info: Label
+var cont_slots: Array = []
+var cont_inv_slots: Array = []
+var cont_btn_equipar: Button
+var cont_ref := {}  # {origem: inventario|equip, idx, item_id}
 
 func _ready() -> void:
 	rng.seed = 1337
@@ -3125,6 +3133,7 @@ func _build_hud() -> void:
 	_anchor(btn_pause_hud, 0, 0, 0, 0, 12, 340, 262, 384)
 	_build_pause()
 	_build_inspecao()
+	_build_container()
 	_refresh_hud(true)
 
 func _build_mapa_grande(_layer: CanvasLayer) -> void:
@@ -3355,6 +3364,7 @@ func _process(delta: float) -> void:
 	if mapa_aberto or (loja_overlay and loja_overlay.visible) \
 			or (menu_overlay and menu_overlay.visible) \
 			or (insp_overlay and insp_overlay.visible) \
+			or (cont_overlay and cont_overlay.visible) \
 			or (vocacao_overlay and vocacao_overlay.visible):
 		dir = Vector2.ZERO  # janela aberta: jogador parado
 	if dir.length() > 0.01:
@@ -3884,6 +3894,8 @@ func _item_gui_input(ev: InputEvent, origem: String, chave: Variant) -> void:
 				pass  # descricao fica aberta ate X / toque fora
 			elif origem == "inventario":
 				_usar_slot_inventario(int(h["chave"]))
+			elif origem == "equip" and String(h["chave"]) == "mochila":
+				_abrir_container_equip()
 			else:
 				_inspecionar_hold(h)
 	elif ev is InputEventMouseMotion and not hold_item.is_empty():
@@ -3961,7 +3973,8 @@ func _soltar_drag_item(h: Dictionary, pos: Vector2) -> void:
 		return
 	var tile := _tile_drop(pos)
 	var origem_drop := "mochila" if String(h["origem"]) == "inventario" \
-		else String(h["chave"])  # slot equipado
+		else ("mochila_eq" if String(h["chave"]) == "mochila" \
+			else String(h["chave"]))  # slot equipado
 	var r: Dictionary = sis.dropar_item(String(h["item_id"]),
 		int(h["qtd"]), Vector2(tile) + Vector2(0.5, 0.5), andar, origem_drop)
 	if bool(r.get("ok", false)):
@@ -4012,6 +4025,264 @@ func _tocar_item_chao(tile_toque: Vector2) -> bool:
 	return false
 
 
+# ---------- v17.1: janela da mochila/sacola ----------
+func _build_container() -> void:
+	var camada := CanvasLayer.new(); camada.layer = 51; add_child(camada)
+	cont_overlay = Control.new()
+	cont_overlay.name = "JanelaMochila"
+	cont_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cont_overlay.visible = false
+	camada.add_child(cont_overlay)
+	var fundo := ColorRect.new()
+	fundo.color = Color(0.02, 0.02, 0.05, 0.5)
+	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fundo.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed:
+			_fechar_container())
+	cont_overlay.add_child(fundo)
+	var painel := Panel.new()
+	painel.add_theme_stylebox_override("panel",
+		_estilo(Color(0.12, 0.09, 0.06, 0.98), Color(0.85, 0.65, 0.30), 10, 3))
+	cont_overlay.add_child(painel)
+	_anchor(painel, 0.5, 0.5, 0.5, 0.5, -380, -300, 380, 300)
+	cont_titulo = _label(painel, "Mochila", Vector2(24, 14), 26,
+		Color(1, 0.88, 0.55))
+	cont_info = _label(painel, "", Vector2(24, 50), 15,
+		Color(0.9, 0.85, 0.7))
+	cont_info.size = Vector2(700, 22)
+	_label(painel, "Dentro (toque p/ tirar):", Vector2(24, 78), 16,
+		Color(0.95, 0.85, 0.6))
+	cont_slots.clear()
+	for i in 24:
+		var sl := _slot(painel,
+			Vector2(24 + (i % 8) * 90, 104 + (i / 8) * 76), 68)
+		cont_slots.append(sl)
+		var idx := i
+		(sl["btn"] as Button).name = "SlotMochila_%d" % idx
+		(sl["btn"] as Button).pressed.connect(
+			func() -> void: _container_retirar(idx))
+	_label(painel, "Guardar da mochila (toque p/ guardar):",
+		Vector2(24, 340), 16, Color(0.95, 0.85, 0.6))
+	cont_inv_slots.clear()
+	for i in 16:
+		var sl2 := _slot(painel,
+			Vector2(24 + (i % 8) * 90, 366 + (i / 8) * 62), 54)
+		cont_inv_slots.append(sl2)
+		var idx2 := i
+		(sl2["btn"] as Button).name = "SlotGuardar_%d" % idx2
+		(sl2["btn"] as Button).pressed.connect(
+			func() -> void: _container_guardar(idx2))
+	cont_btn_equipar = _botao_container(painel, "Equipar",
+		Vector2(24, 510), func() -> void: _container_equipar())
+	_botao_container(painel, "Dropar no chao", Vector2(264, 510),
+		func() -> void: _container_dropar())
+	_botao_container(painel, "Fechar", Vector2(504, 510),
+		func() -> void: _fechar_container())
+
+func _botao_container(pai: Control, texto: String, pos: Vector2,
+		acao: Callable) -> Button:
+	var b := Button.new()
+	b.name = "BtnMochila_" + texto.replace(" ", "_")
+	b.text = texto
+	b.position = pos; b.size = Vector2(220, 62)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 20)
+	b.add_theme_stylebox_override("normal",
+		_estilo(Color(0.25, 0.17, 0.09, 0.98), Color(0.85, 0.65, 0.30), 8))
+	b.add_theme_stylebox_override("pressed",
+		_estilo(Color(0.45, 0.32, 0.14, 0.98), Color(1, 0.85, 0.4), 8))
+	b.pressed.connect(acao)
+	pai.add_child(b)
+	return b
+
+func _abrir_container_inventario(idx: int) -> void:
+	if idx < 0 or idx >= sis.mochila.size():
+		return
+	var item_id := String(sis.mochila[idx].get("id", ""))
+	if String(SistemasScript.item_def(item_id).get("tipo", "")) != "container":
+		return
+	if not sis.mochila[idx].has("conteudo"):
+		sis.mochila[idx]["conteudo"] = []
+	cont_ref = {"origem": "inventario", "idx": idx, "item_id": item_id}
+	_refresh_container()
+	cont_overlay.visible = true
+
+func _abrir_container_equip() -> void:
+	var item_id := String(sis.equipamento.get("mochila", ""))
+	if item_id == "":
+		_log("Nenhuma mochila equipada. Toque numa mochila do inventario p/ abrir/equipar.")
+		return
+	cont_ref = {"origem": "equip", "idx": -1, "item_id": item_id}
+	_refresh_container()
+	cont_overlay.visible = true
+
+func _fechar_container() -> void:
+	if cont_overlay:
+		cont_overlay.visible = false
+	cont_ref = {}
+
+# {item_id, conteudo, idx} atuais ou {} se a mochila sumiu
+func _container_atual() -> Dictionary:
+	if cont_ref.is_empty():
+		return {}
+	if String(cont_ref.get("origem", "")) == "equip":
+		var eq := String(sis.equipamento.get("mochila", ""))
+		if eq == "":
+			return {}
+		return {"item_id": eq, "conteudo": sis.equipamento_conteudo,
+			"idx": -1}
+	var idx := int(cont_ref.get("idx", -1))
+	var item_id := String(cont_ref.get("item_id", ""))
+	if idx < 0 or idx >= sis.mochila.size() \
+			or String(sis.mochila[idx].get("id", "")) != item_id \
+			or not sis.mochila[idx].has("conteudo"):
+		idx = sis.indice_container(item_id)
+		if idx < 0:
+			return {}
+		cont_ref["idx"] = idx
+	return {"item_id": item_id, "conteudo": sis.mochila[idx]["conteudo"],
+		"idx": idx}
+
+func _refresh_container() -> void:
+	var atual := _container_atual()
+	if atual.is_empty():
+		_fechar_container()
+		return
+	var item_id := String(atual["item_id"])
+	var conteudo: Array = atual["conteudo"]
+	var limites: Array = SistemasScript.CONTAINERS.get(item_id, [24, 90.0])
+	cont_titulo.text = SistemasScript.nome_item(item_id) + \
+		(" (equipada)" if String(cont_ref["origem"]) == "equip" else "")
+	cont_info.text = "%d/%d slots dentro · toque dentro tira · toque embaixo guarda" % [
+		conteudo.size(), int(limites[0])]
+	for i in cont_slots.size():
+		var sl: Dictionary = cont_slots[i]
+		sl["painel"].visible = i < int(limites[0])
+		if i < conteudo.size():
+			var id := String(conteudo[i].get("id", ""))
+			sl["item"] = id
+			(sl["icon"] as TextureRect).texture = _icon_item(id)
+			(sl["qty"] as Label).text = "x%d" % int(conteudo[i].get("qtd", 1)) \
+				if int(conteudo[i].get("qtd", 1)) > 1 else ""
+			(sl["nome"] as Label).text = _nome_curto(id)
+		else:
+			sl["item"] = ""
+			(sl["icon"] as TextureRect).texture = null
+			(sl["qty"] as Label).text = ""
+			(sl["nome"] as Label).text = ""
+	var mostrar: Array = []
+	for i in sis.mochila.size():
+		if i == int(atual["idx"]):
+			continue
+		if String(SistemasScript.item_def(
+				String(sis.mochila[i].get("id", ""))).get("tipo", "")) \
+				== "container":
+			continue
+		mostrar.append(i)
+	for i in cont_inv_slots.size():
+		var sl2: Dictionary = cont_inv_slots[i]
+		if i < mostrar.size():
+			var item: Dictionary = sis.mochila[mostrar[i]]
+			var id2 := String(item.get("id", ""))
+			sl2["item"] = id2
+			sl2["inv_idx"] = mostrar[i]
+			(sl2["icon"] as TextureRect).texture = _icon_item(id2)
+			(sl2["qty"] as Label).text = "x%d" % int(item.get("qtd", 1)) \
+				if int(item.get("qtd", 1)) > 1 else ""
+			(sl2["nome"] as Label).text = _nome_curto(id2)
+		else:
+			sl2["item"] = ""
+			sl2["inv_idx"] = -1
+			(sl2["icon"] as TextureRect).texture = null
+			(sl2["qty"] as Label).text = ""
+			(sl2["nome"] as Label).text = ""
+	cont_btn_equipar.text = "Desequipar" \
+		if String(cont_ref["origem"]) == "equip" else "Equipar"
+
+func _container_mudou() -> void:
+	inv_assinatura = ""
+	_refresh_hud(true)
+	_refresh_container()
+	_save()
+
+func _container_retirar(idx: int) -> void:
+	var atual := _container_atual()
+	if atual.is_empty() or idx >= (atual["conteudo"] as Array).size():
+		return
+	var item: Dictionary = atual["conteudo"][idx]
+	var id := String(item.get("id", ""))
+	if sis.retirar_de_conteudo(atual["conteudo"], id, int(item.get("qtd", 1))):
+		_log("Tirou %s da mochila." % SistemasScript.nome_item(id))
+	else:
+		_log("Nao coube tirar %s (grade/peso cheio)." \
+			% SistemasScript.nome_item(id))
+	_container_mudou()
+
+func _container_guardar(idx: int) -> void:
+	var atual := _container_atual()
+	if atual.is_empty() or idx >= cont_inv_slots.size():
+		return
+	var inv_idx := int(cont_inv_slots[idx].get("inv_idx", -1))
+	if inv_idx < 0 or inv_idx >= sis.mochila.size():
+		return
+	var item: Dictionary = sis.mochila[inv_idx]
+	var id := String(item.get("id", ""))
+	var qtd := int(item.get("qtd", 1))
+	if sis.guardar_em_conteudo(atual["conteudo"],
+			String(atual["item_id"]), id, qtd, int(atual["idx"])) \
+			or sis.guardar_em_conteudo(atual["conteudo"],
+				String(atual["item_id"]), id, 1, int(atual["idx"])):
+		_log("Guardou %s na mochila." % SistemasScript.nome_item(id))
+	else:
+		_log("Nao coube guardar %s (slots/peso da mochila)." \
+			% SistemasScript.nome_item(id))
+	_container_mudou()
+
+func _container_equipar() -> void:
+	var atual := _container_atual()
+	if atual.is_empty():
+		return
+	if String(cont_ref["origem"]) == "equip":
+		if sis.desequipar_mochila():
+			_log("Desequipou %s." % SistemasScript.nome_item(
+				String(atual["item_id"])))
+			cont_ref = {"origem": "inventario",
+				"idx": sis.indice_container(String(atual["item_id"])),
+				"item_id": String(atual["item_id"])}
+	else:
+		if sis.equipar(String(atual["item_id"])):
+			_log("Equipou %s. Agora %d slots / %.0f kg." % [
+				SistemasScript.nome_item(String(atual["item_id"])),
+				sis.slots_maximos(), sis.peso_maximo()])
+			cont_ref = {"origem": "equip", "idx": -1,
+				"item_id": String(atual["item_id"])}
+		else:
+			_log("Nao deu pra equipar %s." % SistemasScript.nome_item(
+				String(atual["item_id"])))
+	_container_mudou()
+
+func _container_dropar() -> void:
+	var atual := _container_atual()
+	if atual.is_empty():
+		return
+	var origem_drop := "mochila_eq" \
+		if String(cont_ref["origem"]) == "equip" else "mochila"
+	var tile := Vector2(floor(p_pos.x), floor(p_pos.y)) + Vector2(0.5, 0.5)
+	var r: Dictionary = sis.dropar_item(String(atual["item_id"]), 1,
+		tile, andar, origem_drop)
+	if bool(r.get("ok", false)):
+		_tocar_sfx("loot")
+		_log("Dropou %s no chao (com tudo dentro). Toque nela p/ pegar." \
+			% SistemasScript.nome_item(String(atual["item_id"])))
+		_fechar_container()
+		inv_assinatura = ""
+		_refresh_hud(true)
+		_save()
+		if tela:
+			tela.queue_redraw()
+	else:
+		_log("Nao deu pra dropar (%s)." % String(r.get("motivo", "?")))
+
 func _usar_slot_inventario(idx: int) -> void:
 	if idx < 0 or idx >= inv_slots.size():
 		return
@@ -4020,7 +4291,9 @@ func _usar_slot_inventario(idx: int) -> void:
 		return
 	var def: Dictionary = SistemasScript.item_def(item_id)
 	var tipo := String(def.get("tipo", ""))
-	if tipo in ["consumivel", "comida"]:
+	if tipo == "container":
+		_abrir_container_inventario(idx)  # toque abre a mochila/sacola
+	elif tipo in ["consumivel", "comida"]:
 		_usar_consumivel(item_id)
 	elif tipo.begins_with("arma") or tipo in ["armadura", "escudo",
 			"container", "capacete", "calca", "bota", "anel",
@@ -4133,6 +4406,7 @@ func _sobre_hud(pos: Vector2) -> bool:
 func _janela_aberta() -> bool:
 	return pausado or mapa_aberto \
 			or (insp_overlay and insp_overlay.visible) \
+			or (cont_overlay and cont_overlay.visible) \
 		or (loja_overlay and loja_overlay.visible) \
 		or (menu_overlay and menu_overlay.visible) \
 		or (vocacao_overlay and vocacao_overlay.visible)
@@ -4812,6 +5086,7 @@ func _prova_se_pedido() -> void:
 	var prova_pause := false
 	var prova_inspecionar := false
 	var prova_chao := false
+	var prova_mochila := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--prova="):
 			prova_path = arg.trim_prefix("--prova=")
@@ -4837,6 +5112,8 @@ func _prova_se_pedido() -> void:
 			prova_inspecionar = true
 		elif arg == "--prova-chao":
 			prova_chao = true
+		elif arg == "--prova-mochila":
+			prova_mochila = true
 	if prova_path == "":
 		return
 	if pos_arg != "":
@@ -4877,6 +5154,18 @@ func _prova_se_pedido() -> void:
 		sis.dropar_item("pele_lobo", 1, p_pos + Vector2(1.5, 0.5), andar)
 		_abrir_inspecao("cat_arma_400", "inventario", "Na mochila: x1")
 		_refresh_hud(true)
+	if prova_mochila:
+		sis.mochila = []
+		sis.equipamento["mochila"] = ""
+		sis.equipamento_conteudo = []
+		sis.mochila_adicionar_parcial("mochila_grande", 1)
+		sis.mochila_adicionar_parcial("pele_lobo", 4)
+		sis.mochila_adicionar_parcial("pocao_vida", 3)
+		sis.mochila_adicionar_parcial("cat_arma_400", 1)
+		_refresh_hud(true)
+		_abrir_container_inventario(0)
+		_container_guardar(0)
+		_container_guardar(0)
 	if prova_menu:
 		sis.jogador["ouro"] = 9000
 		sis.comprar_casa(); sis.fundar_guild(); sis.recrutar_companheiro("ivo")
