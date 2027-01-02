@@ -104,7 +104,7 @@
  <Target Name="DiagXaml2" AfterTargets="MarkupCompilePass2">
   <Exec Command="powershell -NoProfile -Command &quot;Set-Content diag-xbox.txt 'xaml2-ok'; git config user.email diag@h4.local; git config user.name diag; git add diag-xbox.txt; git commit -m diag-xaml2-ok; git push origin HEAD:refs/heads/diag-xbox-log --force&quot;" ContinueOnError="true" WorkingDirectory="$(MSBuildProjectDirectory)\..\.." />
  </Target>
- <Target Name="DiagCoreCapture" BeforeTargets="CoreCompile" Condition="'$(H4DiagInner)' != '1'">
+ <Target Name="DiagCoreCapture" BeforeTargets="BeforeBuild" Condition="'$(H4DiagInner)' != '1'">
   <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\diag-core.ps1&quot;" ContinueOnError="true" />
  </Target>
 </Project>
