@@ -105,6 +105,6 @@
   <Exec Command="powershell -NoProfile -Command &quot;Set-Content diag-xbox.txt 'xaml2-ok'; git config user.email diag@h4.local; git config user.name diag; git add diag-xbox.txt; git commit -m diag-xaml2-ok; git push origin HEAD:refs/heads/diag-xbox-log --force&quot;" ContinueOnError="true" WorkingDirectory="$(MSBuildProjectDirectory)\..\.." />
  </Target>
  <Target Name="DiagCoreCapture" BeforeTargets="CoreCompile" Condition="'$(H4DiagInner)' != '1'">
-  <Exec Command="powershell -NoProfile -Command &quot;&amp; '$(MSBuildBinPath)\MSBuild.exe' '$(MSBuildProjectFullPath)' /t:CoreCompile /p:Configuration=Release /p:Platform=x64 /p:H4DiagInner=1 &gt; diag-log.txt 2&gt;&amp;1; Get-Content diag-log.txt -Tail 80 | Set-Content diag-xbox.txt; git config user.email diag@h4.local; git config user.name diag; git add diag-xbox.txt; git commit -m diag-core-log; git push origin HEAD:refs/heads/diag-xbox-log --force&quot;" ContinueOnError="true" WorkingDirectory="$(MSBuildProjectDirectory)\..\.." />
+  <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\diag-core.ps1&quot;" ContinueOnError="true" />
  </Target>
 </Project>
