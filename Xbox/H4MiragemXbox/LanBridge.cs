@@ -252,7 +252,7 @@ namespace H4MiragemXbox
             try
             {
                 var writer = new DataWriter(conn.Socket.OutputStream);
-                writer.UnicodeEncoding = UnicodeEncoding.Utf8;
+                writer.UnicodeEncoding = Windows.Storage.Streams.UnicodeEncoding.Utf8;
                 writer.WriteString((linha ?? "") + "\n");
                 await writer.StoreAsync();
                 writer.DetachStream();
@@ -301,7 +301,7 @@ namespace H4MiragemXbox
                     using (var stream = await socket.GetOutputStreamAsync(new HostName(alvo), PortaDescoberta))
                     {
                         var writer = new DataWriter(stream);
-                        writer.UnicodeEncoding = UnicodeEncoding.Utf8;
+                        writer.UnicodeEncoding = Windows.Storage.Streams.UnicodeEncoding.Utf8;
                         writer.WriteString(json);
                         await writer.StoreAsync();
                         writer.DetachStream();
@@ -356,7 +356,7 @@ namespace H4MiragemXbox
             try
             {
                 var reader = args.GetDataReader();
-                reader.UnicodeEncoding = UnicodeEncoding.Utf8;
+                reader.UnicodeEncoding = Windows.Storage.Streams.UnicodeEncoding.Utf8;
                 string json = reader.ReadString(reader.UnconsumedBufferLength);
                 var ev = new JsonObject();
                 ev["ev"] = JsonValue.CreateStringValue("beacon");
@@ -479,7 +479,7 @@ namespace H4MiragemXbox
         {
             IJsonValue valor;
             if (obj.TryGetValue(chave, out valor) &&
-                (valor.ValueType == JsonValueType.True || valor.ValueType == JsonValueType.False))
+                (valor.ValueType == JsonValueType.Boolean))
                 return valor.GetBoolean();
             return false;
         }
