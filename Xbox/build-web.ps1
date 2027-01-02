@@ -3,6 +3,7 @@
 # Chamado pelo target ExportarJogoWeb do csproj. Se o export ja existe
 # (workflow novo exportou antes), nao refaz.
 $ErrorActionPreference = "Stop"
+Write-Host "build-web: inicio (export Web Godot)"
 $raiz = Split-Path -Parent $PSScriptRoot
 $jogo = Join-Path $PSScriptRoot "H4MiragemXbox\jogo"
 if (Test-Path (Join-Path $jogo "index.wasm")) {
@@ -18,8 +19,8 @@ if (-not (Test-Path (Join-Path $tmp "godot-editor"))) {
 }
 $destino = "$env:APPDATA\Godot\export_templates\4.3.stable"
 if (-not (Test-Path (Join-Path $destino "web_nothreads_release.zip"))) {
-    Invoke-WebRequest "$base/Godot_v4.3-stable_export_templates.tpz" -OutFile (Join-Path $tmp "templates.tpz")
-    Expand-Archive (Join-Path $tmp "templates.tpz") -DestinationPath (Join-Path $tmp "godot-templates") -Force
+    Invoke-WebRequest "$base/Godot_v4.3-stable_export_templates.tpz" -OutFile (Join-Path $tmp "templates.zip")
+    Expand-Archive (Join-Path $tmp "templates.zip") -DestinationPath (Join-Path $tmp "godot-templates") -Force
     New-Item -ItemType Directory -Force $destino | Out-Null
     Copy-Item (Join-Path $tmp "godot-templates\templates\*") $destino -Recurse -Force
 }
