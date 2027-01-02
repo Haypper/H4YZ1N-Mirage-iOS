@@ -22,7 +22,8 @@ extends Node
 ##    (o alvo aplica no proprio HP) + {tipo:"pvp_resultado"} ao autor
 ##  - {tipo:"sair"} ao fechar; presenca expira em 6s sem pacote.
 ##
-## Sem mundo LAN ativo nada sai da rede: offline/servidor v19 intactos.
+## Sem mundo LAN ativo nada sai da rede: offline intacto.
+## v21: multiplayer e SOMENTE LAN (servidor URL/login removidos).
 
 signal estado_mudou
 signal chat_novo(mensagens: Array)
@@ -45,7 +46,7 @@ var mundo_modo := "pve"       # "pvp" | "pve"
 var anfitriao_nick := ""
 var anfitriao_ip := ""
 var meu_id := ""              # id do meu jogador neste mundo LAN
-var jogadores_remotos: Array = []  # mesmo formato do online.gd
+var jogadores_remotos: Array = []  # {id,nick,classe,nivel,pos,z,roupa,guild,hp,hp_max}
 var descobertos: Array = []   # mundos vistos na rede (beacons)
 var ultimo_erro := ""
 var provedor_estado: Callable # main: () -> {id,nick,classe,nivel,x,y,z,hp,hp_max,roupa}
@@ -110,6 +111,28 @@ static func normalizar_remoto(bruto: Dictionary) -> Dictionary:
 		"pos": Vector2(float(bruto.get("x", 0.0)), float(bruto.get("y", 0.0))),
 		"z": int(bruto.get("z", 7)), "roupa": roupa, "guild": "LAN",
 		"hp": int(bruto.get("hp", -1)), "hp_max": int(bruto.get("hp_max", -1))}
+
+static func cor_de_hex(hex: String) -> Color:
+	var s := hex.strip_edges().trim_prefix("#")
+	if s.length() == 3:
+		s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2]
+	if s.length() != 6:
+		return Color.WHITE
+	for ch in s:
+		if not "0123456789abcdefABCDEF".contains(ch):
+			return Color.WHITE
+	return Color(float(s.substr(0, 2).hex_to_int()) / 255.0,
+		float(s.substr(2, 2).hex_to_int()) / 255.0,
+		float(s.substr(4, 2).hex_to_int()) / 255.0)
+
+## Tint do sprite a partir da roupa do jogador LAN.
+static func tint_roupa(roupa: Dictionary) -> Color:
+	if roupa.is_empty():
+		return Color.WHITE
+	var cor := cor_de_hex(String(roupa.get("cor_roupa", "ffffff")))
+	cor = cor.lerp(cor_de_hex(String(roupa.get("cor_cabelo", "ffffff"))), 0.22)
+	cor = cor.lerp(cor_de_hex(String(roupa.get("cor_calca", "ffffff"))), 0.14)
+	return cor.lerp(Color.WHITE, 0.38)
 
 ## IPs locais IPv4 (pra mostrar o IP do anfitriao e montar broadcasts).
 static func ips_locais() -> Array:

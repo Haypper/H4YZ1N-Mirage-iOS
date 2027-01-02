@@ -30,3 +30,5 @@ bash godot/tools/build_ios.sh
 # v19.0.0 online completo: login/personagens PvP-PvE/amigos/party/troca/casas/perfil/guildas/leilao/correio/ranking/eventos/conquistas/loja/admin+site sincronizado
 # v20.0.0 mundo LAN nome/ID amigo entra pelo Wi-Fi (descoberta+chat+PvP LAN)
 # disparo build v20 LAN (tentativa 2)
+
+# v21.0.0 somente LAN: servidor URL/login/painel online removidos

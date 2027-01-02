@@ -27,7 +27,6 @@ extends Node3D
 const MapaScript := preload("res://mapa1024.gd")
 const SistemasScript := preload("res://sistemas1024.gd")
 const IconesItensScript := preload("res://icones_itens.gd")
-const OnlineScript := preload("res://online.gd")  # v19 cliente online
 const LanScript := preload("res://lan.gd")  # v20 mundo LAN nome/ID
 const SAVE_PATH := "user://h4miragem_godot_save_1024.json"
 const CHUNK_TILES := 32
@@ -219,7 +218,6 @@ var cfg := {"qualidade": 1, "hud_escala": 1.0, "hud_opacidade": 1.0,
 	"mostrar_missoes": true, "mostrar_battle": true, "mostrar_chat": true,
 	"mostrar_acoes": true, "mostrar_painel": true, "joy_tamanho": 1.0,
 	"joy_opacidade": 0.9, "joy_fixo": true, "som": true, "musica": true,
-	"servidor_url": "", "online_token": "", "online_personagem": {},
 	"lan_nick": "", "lan_mundo_nome": "", "lan_modo": "pve", "lan_id": ""}
 var cfg_labels := {}
 var hud_root: Control
@@ -264,36 +262,12 @@ var cont_slots: Array = []
 var cont_inv_slots: Array = []
 var cont_btn_equipar: Button
 var cont_ref := {}  # {origem: inventario|equip, idx, item_id}
-# v19 online: cliente (online.gd), telas e estado visual. Sem
-# cfg["servidor_url"]/token = offline v18, nada muda.
-var online = null
-var online_overlay: Control
-var painel_online_overlay: Control
+# v21: somente LAN (sem servidor URL/login/painel do servidor).
 var perfil_overlay: Control
 var nick_jogador := "H4YZ1N"
 var tint_jogador := Color.WHITE
 var alvo_remoto: Dictionary = {}
-var dano_por_uid := {}  # uid -> dano meu no inimigo (party XP online)
 var chat_input: LineEdit
-var on_campos := {}
-var on_status: Label
-var on_pers_status: Label
-var on_criar_status: Label
-var on_lista_personagens: VBoxContainer
-var on_painel_login: Panel
-var on_painel_personagens: Panel
-var on_painel_criar: Panel
-var criar_sel := {"mundo": "pve", "classe": "cavaleiro",
-	"cor_cabelo": "2e2a26", "cor_roupa": "2e6e8a",
-	"cor_calca": "3a3a42", "estilo": "classico"}
-var painel_aba := "amigos"
-var painel_lista: VBoxContainer
-var painel_titulo: Label
-var painel_status: Label
-var painel_campos := {}
-var painel_valores := {}
-var troca_item_idx := 0
-var leilao_item_idx := 0
 var perfil_atual: Dictionary = {}
 # v20 LAN: mundo nome/ID, amigo entra pelo mesmo Wi-Fi
 var lan = null
@@ -316,7 +290,7 @@ func _ready() -> void:
 	sis.pode_andar_cb = func(x: int, y: int, z: int) -> bool:
 		return mapa.andavel(x, y, z)
 	_load_save()
-	_iniciar_online()
+	_iniciar_lan()
 	sis.definir_posicao_jogador(p_pos, andar)
 	cam = p_pos
 	_show_loading()
@@ -334,18 +308,11 @@ func _ready() -> void:
 	_aplicar_config()
 	nivel_visto = int(sis.jogador["nivel"])
 	var eh_prova := false
-	var sem_online := DisplayServer.get_name() == "headless"
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--prova"):
 			eh_prova = true
-		if arg == "--sem-online":
-			sem_online = true
-	if eh_prova or sem_online:
-		# prova/teste: fluxo v18 (vocacao direto), sem tela de login
-		if sis.vocacao == "" and not eh_prova:
-			_abrir_vocacao()
-	else:
-		_abrir_login_online()  # v19: login antes da vocacao
+	if sis.vocacao == "" and not eh_prova:
+		_abrir_vocacao()  # direto pro jogo; multiplayer e so Mundo LAN
 	_atualizar_chunks(true)
 	_atualizar_bioma(true)
 	pronto = true
@@ -1273,12 +1240,6 @@ func _desenhar_mundo(c: Control) -> void:
 		var cpos: Vector2 = party_pos.get(String(comp_id), p_pos)
 		fila.append({"y": cpos.y, "tipo": "companheiro",
 			"d": {"id": String(comp_id), "pos": cpos}})
-	if online:
-		for jr in online.jogadores_remotos:
-			if int(jr["z"]) == andar \
-					and (jr["pos"] as Vector2).distance_to(p_pos) < 30.0:
-				fila.append({"y": (jr["pos"] as Vector2).y,
-					"tipo": "remoto", "d": jr})
 	if lan and lan.ativo:
 		for jr in lan.jogadores_remotos:
 			if int(jr["z"]) == andar and (jr["pos"] as Vector2).distance_to(p_pos) < 30.0:
@@ -1363,9 +1324,9 @@ func _desenhar_mundo(c: Control) -> void:
 					frac_remoto = float(int(jr["hp"])) / float(int(jr["hp_max"]))
 				_desenhar_personagem(c, jr["pos"], sprite_jogador,
 					String(jr["nick"]),
-					Color(1.0, 0.55, 0.45) if (online and online.mundo == "pvp") or (lan and lan.ativo and lan.mundo_modo == "pvp")
+					Color(1.0, 0.55, 0.45) if (lan and lan.ativo and lan.mundo_modo == "pvp")
 						else Color(0.55, 0.9, 1.0),
-					frac_remoto, 1.0, OnlineScript.tint_roupa(jr["roupa"]),
+					frac_remoto, 1.0, LanScript.tint_roupa(jr["roupa"]),
 					false, "remoto_" + str(jr["id"]))
 				# bolha com ID unico + guilda acima do nick
 				var centro_jr := _tela_pos(jr["pos"])
@@ -3198,7 +3159,7 @@ func _build_hud() -> void:
 	var ch := _panel(hud, Rect2(0, 0, 10, 10))
 	hud_chat = ch
 	_anchor(ch, 0, 1, 1, 1, 178, -118, -330, -10)
-	_label(ch, "Padrao    Global    Comercio    Guild    Party",
+	_label(ch, "Chat LAN (mesmo Wi-Fi)    Padrao",
 		Vector2(14, 5), 13, Color(0.95, 0.88, 0.65))
 	lbl_chat = _label(ch, "", Vector2(14, 27), 13)
 	lbl_chat.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -3206,8 +3167,8 @@ func _build_hud() -> void:
 	lbl_chat.offset_right = -12; lbl_chat.offset_bottom = -40
 	lbl_chat.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	chat_input = LineEdit.new()
-	chat_input.name = "ChatGlobalInput"
-	chat_input.placeholder_text = "Chat Global: digite e aperte Enter..."
+	chat_input.name = "ChatLanInput"
+	chat_input.placeholder_text = "Chat LAN: digite e aperte Enter..."
 	chat_input.max_length = 200
 	chat_input.add_theme_font_size_override("font_size", 14)
 	chat_input.add_theme_stylebox_override("normal",
@@ -3302,19 +3263,7 @@ func _build_hud() -> void:
 	lbl_objetivo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_anchor(lbl_objetivo, 0.5, 0, 0.5, 0, -320, 86, 320, 112)
 	lbl_objetivo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	# v19: botao Online sob a montaria + telas online (topo da layer)
-	var btn_online := Button.new()
-	btn_online.name = "BtnOnline"
-	btn_online.text = "Online: Amigos / Party / Casas"
-	btn_online.focus_mode = Control.FOCUS_NONE
-	btn_online.add_theme_font_size_override("font_size", 15)
-	btn_online.add_theme_stylebox_override("normal",
-		_estilo(Color(0.08, 0.16, 0.20, 0.95), Color(0.45, 0.85, 1.0), 8))
-	btn_online.add_theme_stylebox_override("pressed",
-		_estilo(Color(0.14, 0.30, 0.38, 0.95), Color(0.7, 0.95, 1.0), 8))
-	btn_online.pressed.connect(func() -> void: _abrir_painel_online("amigos"))
-	hud.add_child(btn_online)
-	_anchor(btn_online, 0, 0, 0, 0, 12, 444, 262, 488)
+	# v21: multiplayer somente Mundo LAN (sem servidor URL)
 	btn_lan_hud = Button.new()
 	btn_lan_hud.name = "BtnLan"
 	btn_lan_hud.text = "Mundo LAN: criar / entrar"
@@ -3326,11 +3275,11 @@ func _build_hud() -> void:
 		_estilo(Color(0.14, 0.34, 0.22, 0.95), Color(0.7, 1.0, 0.8), 8))
 	btn_lan_hud.pressed.connect(func() -> void: _abrir_lan())
 	hud.add_child(btn_lan_hud)
-	_anchor(btn_lan_hud, 0, 0, 0, 0, 12, 496, 262, 540)
+	_anchor(btn_lan_hud, 0, 0, 0, 0, 12, 444, 262, 488)
 	_build_pause()
 	_build_inspecao()
 	_build_container()
-	_build_online(layer)
+	_build_perfil(layer)
 	_build_lan(layer)
 	_refresh_hud(true)
 
@@ -3564,8 +3513,6 @@ func _process(delta: float) -> void:
 			or (menu_overlay and menu_overlay.visible) \
 			or (insp_overlay and insp_overlay.visible) \
 			or (cont_overlay and cont_overlay.visible) \
-			or (online_overlay and online_overlay.visible) \
-			or (painel_online_overlay and painel_online_overlay.visible) \
 			or (perfil_overlay and perfil_overlay.visible) \
 			or (lan_overlay and lan_overlay.visible) \
 			or (vocacao_overlay and vocacao_overlay.visible):
@@ -3625,9 +3572,6 @@ func _process(delta: float) -> void:
 	for num in numeros:
 		num["t"] = float(num["t"]) - delta
 	numeros = numeros.filter(func(n): return float(n["t"]) > 0.0)
-	if online and online.conectado:
-		for jr in online.jogadores_remotos:
-			_atualizar_anim("remoto_" + str(jr["id"]), jr["pos"], delta)
 	if lan and lan.ativo:
 		for jr in lan.jogadores_remotos:
 			_atualizar_anim("remoto_" + str(jr["id"]), jr["pos"], delta)
@@ -3758,8 +3702,6 @@ func _processar_eventos(eventos: Array) -> void:
 	for ev in eventos:
 		match String(ev.get("tipo", "")):
 			"monstro_ferido":
-				dano_por_uid[int(ev["uid"])] = int(dano_por_uid.get(
-					int(ev["uid"]), 0)) + int(ev["dano"])
 				_anim_estado("mon_%d" % int(ev["uid"]))["dano_t"] = 0.30
 				var m: Dictionary = sis.monstro_por_uid(int(ev["uid"]))
 				if not m.is_empty() and int(m["andar"]) == andar:
@@ -3777,8 +3719,6 @@ func _processar_eventos(eventos: Array) -> void:
 				_tocar_sfx("morte_monstro")
 				_log("Derrotou %s! +%d XP. Loot no corpo — chegue perto." % [
 					String(ev["nome"]), int(ev["xp"])])
-				_party_xp_online(ev)
-				dano_por_uid.erase(int(ev.get("uid", -1)))
 				_save()
 			"jogador_ferido":
 				_tocar_sfx("dano")
@@ -3794,8 +3734,6 @@ func _processar_eventos(eventos: Array) -> void:
 			"ajuda_chamada":
 				_log("A criatura chamou ajuda!")
 			"critico":
-				dano_por_uid[int(ev.get("uid", -1))] = int(dano_por_uid.get(
-					int(ev.get("uid", -1)), 0)) + int(ev.get("dano", 0))
 				_tocar_sfx("critico")
 				var mc: Dictionary = sis.monstro_por_uid(int(ev.get("uid", -1)))
 				if not mc.is_empty():
@@ -3944,31 +3882,6 @@ func _attack() -> void:
 				return
 			_log("Alvo PvP longe: chegue perto de %s." % String(jl["nick"]))
 			return
-	if online and online.conectado and not alvo_remoto.is_empty():
-		var jr := _remoto_por_id(alvo_remoto.get("id", ""))
-		if not jr.is_empty() and int(jr["z"]) == andar:
-			if online.mundo != "pvp":
-				_log("Mundo PvE: sem ataque a jogador.")
-				alvo_remoto = {}
-				return
-			if (jr["pos"] as Vector2).distance_to(p_pos) <= 2.4:
-				if acao_cd > 0.0:
-					return
-				acao_cd = 0.9
-				facing = ((jr["pos"] as Vector2) - p_pos).normalized()
-				swing_t = 0.22
-				_tocar_sfx("ataque")
-				_anim_estado("jogador")["ataque_t"] = 0.28
-				# dano PvP autoritativo no servidor (/api/pvp/atacar)
-				var nick_alvo := String(jr["nick"])
-				online.atacar_pvp(str(jr["id"]), func(r: Dictionary) -> void:
-					if bool(r.get("ok", false)):
-						var d: Dictionary = r.get("dados", {})
-						_log("PvP: %d de dano em %s (HP %d)%s" % [int(d.get("dano", 0)), nick_alvo, int(d.get("alvo_hp", 0)), " — venceu!" if bool(d.get("morreu", false)) else ""])
-					else:
-						_log("PvP: " + String(r.get("erro", "ataque recusado"))))
-				return
-			_log("Alvo PvP longe: chegue perto de %s." % String(jr["nick"]))
 	# marca o alvo (classico: ataque automatico continua no tick do
 	# sistemas) e bate na hora se o cooldown/alcance deixar
 	var m := _monstro_mais_perto(8.0)
@@ -4734,8 +4647,6 @@ func _janela_aberta() -> bool:
 			or (insp_overlay and insp_overlay.visible) \
 			or (cont_overlay and cont_overlay.visible) \
 		or (loja_overlay and loja_overlay.visible) \
-		or (online_overlay and online_overlay.visible) \
-		or (painel_online_overlay and painel_online_overlay.visible) \
 		or (perfil_overlay and perfil_overlay.visible) \
 		or (lan_overlay and lan_overlay.visible) \
 		or (menu_overlay and menu_overlay.visible) \
@@ -5777,7 +5688,6 @@ func _prova_se_pedido() -> void:
 	var prova_chao := false
 	var prova_mochila := false
 	var prova_v18 := false
-	var prova_online := false
 	var prova_lan := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--prova="):
@@ -5808,8 +5718,6 @@ func _prova_se_pedido() -> void:
 			prova_mochila = true
 		elif arg == "--prova-v18":
 			prova_v18 = true
-		elif arg == "--prova-online":
-			prova_online = true
 		elif arg == "--prova-lan":
 			prova_lan = true
 	if prova_path == "":
@@ -5885,8 +5793,6 @@ func _prova_se_pedido() -> void:
 		sis.definir_alvo(uid_boss)
 		_atualizar_boss_bar()
 		_refresh_hud(true)
-	if prova_online:
-		_abrir_login_online()
 	if prova_lan:
 		lan.transporte_teste = true
 		(lan_campos["nome"] as LineEdit).text = "Mundo do Felipe"
@@ -5913,37 +5819,7 @@ func _prova_se_pedido() -> void:
 		" nivel=", int(sis.jogador["nivel"]), " ouro=", int(sis.jogador["ouro"]))
 	get_tree().quit(0 if err == OK else 1)
 
-# ---------- v19 ONLINE: login/personagens/painel/perfil/chat ----------
-func _iniciar_online() -> void:
-	online = OnlineScript.new()
-	online.name = "Online"
-	add_child(online)
-	online.configurar(String(cfg.get("servidor_url", "")),
-		String(cfg.get("online_token", "")),
-		cfg.get("online_personagem", {}) if cfg.get("online_personagem") is Dictionary else {})
-	if not online.personagem.is_empty():
-		nick_jogador = String(online.personagem.get("nick", nick_jogador))
-		tint_jogador = OnlineScript.tint_roupa(
-			online.personagem.get("roupa", {}))
-	online.provedor_posicao = func() -> Dictionary:
-		return {"x": p_pos.x, "y": p_pos.y, "z": andar,
-			"hp": int(sis.jogador["hp"]), "mp": int(sis.jogador["mp"]),
-			"nivel": int(sis.jogador["nivel"]),
-			"xp": int(sis.jogador["xp"]), "ouro": int(sis.jogador["ouro"])}
-	online.chat_novo.connect(_on_chat_remoto)
-	_iniciar_lan()
-
-func _salvar_online_cfg() -> void:
-	cfg["servidor_url"] = online.base_url
-	cfg["online_token"] = online.token
-	cfg["online_personagem"] = online.personagem
-	_save()
-
-func _on_chat_remoto(mensagens: Array) -> void:
-	for msg in mensagens:
-		if String(msg.get("nick", "")) != nick_jogador:
-			_log(OnlineScript.formatar_chat(msg))
-
+# ---------- v21 SOMENTE LAN: chat/remotos/perfil (sem servidor) ----------
 func _enviar_chat_local(texto: String) -> void:
 	var t := texto.strip_edges()
 	if chat_input:
@@ -5953,21 +5829,12 @@ func _enviar_chat_local(texto: String) -> void:
 		return
 	if lan and lan.ativo:
 		lan.enviar_chat(t)
-	elif online and online.conectado:
-		_log("[Global] %s: %s" % [nick_jogador, t])
-		online.enviar_chat("global", t, func(r: Dictionary) -> void:
-			if not bool(r.get("ok", false)):
-				_log("Chat global nao enviou (%s)." % String(r.get("erro", "?"))))
 	else:
-		_log("Voce (offline): %s" % t)
+		_log("Voce: %s (crie/entre num Mundo LAN p/ falar com o amigo)" % t)
 
 func _remoto_por_id(id: Variant) -> Dictionary:
 	if lan and lan.ativo:
 		for jr in lan.jogadores_remotos:
-			if str(jr["id"]) == str(id):
-				return jr
-	if online:
-		for jr in online.jogadores_remotos:
 			if str(jr["id"]) == str(id):
 				return jr
 	return {}
@@ -5976,8 +5843,6 @@ func _remotos_todos() -> Array:
 	var lista: Array = []
 	if lan and lan.ativo:
 		lista.append_array(lan.jogadores_remotos)
-	if online and online.conectado:
-		lista.append_array(online.jogadores_remotos)
 	return lista
 
 func _remoto_no_toque(tile_toque: Vector2) -> Dictionary:
@@ -6000,25 +5865,6 @@ func _remoto_no_toque(tile_toque: Vector2) -> Dictionary:
 		return {}
 	return melhor
 
-func _party_xp_online(ev: Dictionary) -> void:
-	if not online or not online.conectado:
-		return
-	if online.party_id == "" and online.party_membros.is_empty():
-		return
-	var participantes: Array = [online.meu_id()]
-	for jr in online.jogadores_remotos:
-		if int(jr["z"]) == andar and (jr["pos"] as Vector2).distance_to(p_pos) <= 14.0:
-			participantes.append(jr["id"])
-	var dano := {str(online.meu_id()): int(dano_por_uid.get(
-		int(ev.get("uid", -1)), 0))}
-	online.party_xp(String(ev.get("nome", "inimigo")), int(ev.get("xp", 0)),
-		participantes, dano, func(r: Dictionary) -> void:
-			if bool(r.get("ok", false)):
-				_log("Party: XP de %s compartilhado com %d participante(s)."
-					% [String(ev.get("nome", "")), participantes.size()])
-			else:
-				_log("Party XP nao registrou (%s)." % String(r.get("erro", "?"))))
-
 func _campo(parent: Control, pos: Vector2, tam: Vector2, placeholder: String,
 		segredo := false) -> LineEdit:
 	var c := LineEdit.new()
@@ -6035,783 +5881,44 @@ func _campo(parent: Control, pos: Vector2, tam: Vector2, placeholder: String,
 	parent.add_child(c)
 	return c
 
-func _build_online(layer: CanvasLayer) -> void:
-	# --- tela inicial: login / personagens / criar personagem ---
-	online_overlay = _overlay_base(layer)
-	online_overlay.name = "OnlineOverlay"
-	online_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	on_painel_login = _painel_overlay(online_overlay, 660, 600)
-	_label(on_painel_login, "H4 MIRAGEM ONLINE", Vector2(24, 16), 30,
-		Color(1, 0.88, 0.55))
-	_label(on_painel_login, "Entre com sua conta ou jogue offline (v18).",
-		Vector2(24, 56), 16, Color(0.92, 0.90, 0.82))
-	on_campos["servidor"] = _campo(on_painel_login, Vector2(24, 92),
-		Vector2(612, 48), "URL do servidor (ex.: https://meu-servidor) — vazio = offline")
-	on_campos["usuario"] = _campo(on_painel_login, Vector2(24, 152),
-		Vector2(612, 48), "Usuario")
-	on_campos["email"] = _campo(on_painel_login, Vector2(24, 212),
-		Vector2(612, 48), "Email (so no registro; no login pode ser usuario ou email)")
-	(on_campos["email"] as LineEdit).virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
-	on_campos["senha"] = _campo(on_painel_login, Vector2(24, 272),
-		Vector2(612, 48), "Senha", true)
-	_botao_overlay(on_painel_login, "Entrar", Vector2(24, 336),
-		Vector2(296, 54), func() -> void: _acao_autenticar(false))
-	_botao_overlay(on_painel_login, "Registrar", Vector2(340, 336),
-		Vector2(296, 54), func() -> void: _acao_autenticar(true))
-	_botao_overlay(on_painel_login, "Continuar sessao salva", Vector2(24, 402),
-		Vector2(296, 54), func() -> void: _continuar_sessao())
-	_botao_overlay(on_painel_login, "Status do servidor", Vector2(340, 402),
-		Vector2(296, 54), func() -> void: _status_servidor_login())
-	_botao_overlay(on_painel_login, "Jogar offline", Vector2(24, 468),
-		Vector2(296, 54), func() -> void: _jogar_offline())
-	_botao_overlay(on_painel_login, "Mundo LAN (amigo)", Vector2(340, 468),
-		Vector2(296, 54), func() -> void: _abrir_lan())
-	on_status = _label(on_painel_login, "", Vector2(24, 534), 16,
-		Color(1, 0.85, 0.6))
-	on_status.size = Vector2(612, 56)
-	on_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	# personagens da conta
-	on_painel_personagens = _painel_overlay(online_overlay, 780, 600)
-	_label(on_painel_personagens, "SEUS PERSONAGENS", Vector2(24, 16), 28,
-		Color(1, 0.88, 0.55))
-	on_pers_status = _label(on_painel_personagens,
-		"Toque num personagem pra entrar no mundo.", Vector2(24, 54), 16)
-	on_pers_status.size = Vector2(732, 28)
-	var scroll_pers := ScrollContainer.new()
-	scroll_pers.position = Vector2(20, 90)
-	scroll_pers.size = Vector2(740, 396)
-	on_painel_personagens.add_child(scroll_pers)
-	on_lista_personagens = VBoxContainer.new()
-	on_lista_personagens.add_theme_constant_override("separation", 8)
-	on_lista_personagens.custom_minimum_size = Vector2(724, 0)
-	scroll_pers.add_child(on_lista_personagens)
-	_botao_overlay(on_painel_personagens, "Criar personagem", Vector2(24, 502),
-		Vector2(232, 54), func() -> void: _mostrar_view_login("criar"))
-	_botao_overlay(on_painel_personagens, "Atualizar", Vector2(272, 502),
-		Vector2(160, 54), func() -> void: _carregar_personagens())
-	_botao_overlay(on_painel_personagens, "Sair da conta", Vector2(448, 502),
-		Vector2(180, 54), func() -> void: _sair_conta())
-	_botao_overlay(on_painel_personagens, "Offline", Vector2(644, 502),
-		Vector2(112, 54), func() -> void: _jogar_offline())
-	# criar personagem: nick, mundo, classe, roupa/cor, estilo
-	on_painel_criar = _painel_overlay(online_overlay, 860, 640)
-	_label(on_painel_criar, "CRIAR PERSONAGEM", Vector2(24, 14), 28,
-		Color(1, 0.88, 0.55))
-	on_campos["nick"] = _campo(on_painel_criar, Vector2(24, 58),
-		Vector2(500, 48), "Nick (3 a 20 caracteres)")
-	_label(on_painel_criar, "Mundo:", Vector2(24, 122), 17)
-	_botao_overlay(on_painel_criar, "PvE (sem ataque a jogador)",
-		Vector2(120, 114), Vector2(340, 48), func() -> void:
-			criar_sel["mundo"] = "pve"
-			_atualizar_criar_preview())
-	_botao_overlay(on_painel_criar, "PvP (pode atacar jogador)",
-		Vector2(476, 114), Vector2(340, 48), func() -> void:
-			criar_sel["mundo"] = "pvp"
-			_atualizar_criar_preview())
-	_label(on_painel_criar, "Classe:", Vector2(24, 182), 17)
-	var classes := ["cavaleiro", "arqueiro", "mago", "druida"]
-	for i in classes.size():
-		var classe := String(classes[i])
-		var def: Dictionary = SistemasScript.vocacao_def(classe)
-		_botao_overlay(on_painel_criar, String(def["nome"]),
-			Vector2(120 + i * 178, 174), Vector2(168, 48), func() -> void:
-				criar_sel["classe"] = classe
-				_atualizar_criar_preview())
-	var linhas_cor := [["cor_cabelo", "Cabelo:"], ["cor_roupa", "Roupa:"],
-		["cor_calca", "Calca:"]]
-	for li in linhas_cor.size():
-		var chave := String(linhas_cor[li][0])
-		_label(on_painel_criar, String(linhas_cor[li][1]),
-			Vector2(24, 240 + li * 56), 17)
-		for ci in OnlineScript.PALETA_CORES.size():
-			var cor_hex := String(OnlineScript.PALETA_CORES[ci])
-			var bc := Button.new()
-			bc.focus_mode = Control.FOCUS_NONE
-			bc.position = Vector2(120 + ci * 44, 232 + li * 56)
-			bc.size = Vector2(38, 38)
-			bc.add_theme_stylebox_override("normal", _estilo(
-				OnlineScript.cor_de_hex(cor_hex), Color(0.85, 0.75, 0.55), 6))
-			bc.add_theme_stylebox_override("pressed", _estilo(
-				OnlineScript.cor_de_hex(cor_hex).lightened(0.35),
-				Color.WHITE, 6, 3))
-			bc.pressed.connect(func() -> void:
-				criar_sel[chave] = cor_hex
-				_atualizar_criar_preview())
-			on_painel_criar.add_child(bc)
-	_label(on_painel_criar, "Estilo:", Vector2(24, 416), 17)
-	on_campos["btn_estilo"] = _botao_overlay(on_painel_criar, "Estilo: classico",
-		Vector2(120, 408), Vector2(300, 48), func() -> void:
-			var idx := OnlineScript.ESTILOS_ROUPA.find(String(criar_sel["estilo"]))
-			criar_sel["estilo"] = OnlineScript.ESTILOS_ROUPA[
-				(idx + 1) % OnlineScript.ESTILOS_ROUPA.size()]
-			_atualizar_criar_preview())
-	var preview_cor := ColorRect.new()
-	preview_cor.position = Vector2(448, 408)
-	preview_cor.size = Vector2(64, 48)
-	on_painel_criar.add_child(preview_cor)
-	on_campos["preview_cor"] = preview_cor
-	on_criar_status = _label(on_painel_criar, "", Vector2(24, 470), 16,
-		Color(1, 0.9, 0.65))
-	on_criar_status.size = Vector2(812, 64)
-	on_criar_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_botao_overlay(on_painel_criar, "Criar personagem", Vector2(24, 548),
-		Vector2(400, 56), func() -> void: _acao_criar_personagem())
-	_botao_overlay(on_painel_criar, "Voltar", Vector2(456, 548),
-		Vector2(380, 56), func() -> void: _carregar_personagens())
-	_mostrar_view_login("login")
-	_atualizar_criar_preview()
-	# --- painel Online (amigos/party/troca/casas/...) ---
-	painel_online_overlay = _overlay_base(layer)
-	painel_online_overlay.name = "PainelOnline"
-	painel_online_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	var pp := _painel_overlay(painel_online_overlay, 940, 640)
-	painel_titulo = _label(pp, "ONLINE", Vector2(20, 10), 24, Color(0.65, 0.92, 1.0))
-	var abas := [["amigos", "Amigos"], ["party", "Party"], ["troca", "Troca"],
-		["casas", "Casas"], ["guildas", "Guildas"], ["leilao", "Leilao"],
-		["correio", "Correio"], ["ranking", "Ranking"], ["eventos", "Eventos"],
-		["conquistas", "Conquistas"], ["loja", "Loja"], ["status", "Status"]]
-	for i in abas.size():
-		var aba := String(abas[i][0])
-		_botao_overlay(pp, String(abas[i][1]),
-			Vector2(20 + (i % 6) * 152, 48 + (i / 6) * 52),
-			Vector2(144, 44), func() -> void: _abrir_painel_online(aba))
-	var scroll_painel := ScrollContainer.new()
-	scroll_painel.position = Vector2(16, 160)
-	scroll_painel.size = Vector2(908, 404)
-	pp.add_child(scroll_painel)
-	painel_lista = VBoxContainer.new()
-	painel_lista.add_theme_constant_override("separation", 8)
-	painel_lista.custom_minimum_size = Vector2(892, 0)
-	scroll_painel.add_child(painel_lista)
-	painel_status = _label(pp, "", Vector2(20, 574), 15, Color(1, 0.88, 0.6))
-	painel_status.size = Vector2(700, 52)
-	painel_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_botao_overlay(pp, "Fechar", Vector2(760, 572), Vector2(160, 52),
-		func() -> void: painel_online_overlay.visible = false)
-	# --- perfil de jogador remoto ---
+# perfil do jogador LAN (toque nele): dados locais, sem servidor
+func _build_perfil(layer: CanvasLayer) -> void:
 	perfil_overlay = _overlay_base(layer)
-	perfil_overlay.name = "PerfilOnline"
+	perfil_overlay.name = "PerfilLan"
 	perfil_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	var pf := _painel_overlay(perfil_overlay, 580, 560)
-	_label(pf, "PERFIL DO JOGADOR", Vector2(20, 14), 24, Color(0.65, 0.92, 1.0))
-	perfil_texto = _label(pf, "", Vector2(20, 54), 18)
-	perfil_texto.size = Vector2(540, 150)
+	var pf := _painel_overlay(perfil_overlay, 580, 420)
+	_label(pf, "PERFIL — MUNDO LAN", Vector2(20, 14), 24,
+		Color(0.65, 1.0, 0.75))
+	perfil_texto = _label(pf, "", Vector2(20, 60), 19)
+	perfil_texto.size = Vector2(540, 170)
 	perfil_texto.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_botao_overlay(pf, "Adicionar amigo", Vector2(20, 216), Vector2(262, 52),
-		func() -> void: _perfil_acao("amigo"))
-	_botao_overlay(pf, "Convidar party", Vector2(298, 216), Vector2(262, 52),
-		func() -> void: _perfil_acao("party"))
-	_botao_overlay(pf, "Propor troca", Vector2(20, 280), Vector2(262, 52),
-		func() -> void: _perfil_acao("troca"))
-	_botao_overlay(pf, "Atacar (PvP)", Vector2(298, 280), Vector2(262, 52),
-		func() -> void: _perfil_acao("atacar"))
-	_label(pf, "Reportar por:", Vector2(20, 348), 16)
-	var motivos := ["Ofensa", "Trapaca", "Spam"]
-	for i in motivos.size():
-		var motivo := String(motivos[i])
-		_botao_overlay(pf, motivo, Vector2(20 + i * 182, 378),
-			Vector2(172, 48), func() -> void: _perfil_reportar(motivo))
-	_botao_overlay(pf, "Bloquear", Vector2(20, 442), Vector2(262, 52),
-		func() -> void: _perfil_acao("bloquear"))
-	_botao_overlay(pf, "Fechar", Vector2(298, 442), Vector2(262, 52),
-		func() -> void: perfil_overlay.visible = false)
+	_botao_overlay(pf, "Atacar (PvP LAN)", Vector2(20, 260),
+		Vector2(260, 56), func() -> void: _perfil_atacar())
+	_botao_overlay(pf, "Fechar", Vector2(300, 260),
+		Vector2(260, 56), func() -> void: perfil_overlay.visible = false)
+	_label(pf, "Amigo/party/troca do servidor sairam: agora e so LAN.",
+		Vector2(20, 340), 15, Color(0.85, 0.82, 0.70))
 
-func _mostrar_view_login(view: String) -> void:
-	on_painel_login.visible = view == "login"
-	on_painel_personagens.visible = view == "personagens"
-	on_painel_criar.visible = view == "criar"
-
-func _atualizar_criar_preview() -> void:
-	if on_criar_status:
-		on_criar_status.text = "Mundo %s · classe %s · cabelo #%s · roupa #%s · calca #%s · estilo %s. O ID unico e gerado pelo servidor ao criar." % [
-			String(criar_sel["mundo"]).to_upper(),
-			String(SistemasScript.vocacao_def(String(criar_sel["classe"]))["nome"]),
-			String(criar_sel["cor_cabelo"]), String(criar_sel["cor_roupa"]),
-			String(criar_sel["cor_calca"]), String(criar_sel["estilo"])]
-	if on_campos.has("btn_estilo"):
-		(on_campos["btn_estilo"] as Button).text = "Estilo: " + String(criar_sel["estilo"])
-	if on_campos.has("preview_cor"):
-		(on_campos["preview_cor"] as ColorRect).color = OnlineScript.tint_roupa(criar_sel)
-
-func _abrir_login_online() -> void:
-	(on_campos["servidor"] as LineEdit).text = online.base_url
-	_mostrar_view_login("login")
-	on_status.text = "Sessao salva de %s: toque em Continuar." % nick_jogador \
-		if online.token != "" else "Sem servidor configurado, o jogo roda offline igual a v18."
-	online_overlay.visible = true
-
-func _jogar_offline() -> void:
-	online_overlay.visible = false
-	painel_online_overlay.visible = false
-	_log("Modo offline: mundo local da v18.")
-	if sis.vocacao == "":
-		_abrir_vocacao()
-
-func _preparar_servidor_campo() -> String:
-	var url := OnlineScript.normalizar_url(
-		(on_campos["servidor"] as LineEdit).text)
-	if url != online.base_url:
-		online.configurar(url)  # servidor novo: token antigo nao vale
-	cfg["servidor_url"] = url
-	return url
-
-func _acao_autenticar(registrar: bool) -> void:
-	var url := _preparar_servidor_campo()
-	if url == "":
-		on_status.text = "Informe a URL do servidor ou toque em Jogar offline."
-		return
-	var usuario_ := (on_campos["usuario"] as LineEdit).text
-	var email := (on_campos["email"] as LineEdit).text
-	var senha := (on_campos["senha"] as LineEdit).text
-	var erro := OnlineScript.validar_registro(usuario_, email, senha) if registrar \
-		else OnlineScript.validar_login(
-			usuario_ if usuario_.strip_edges() != "" else email, senha)
-	if erro != "":
-		on_status.text = erro
-		return
-	on_status.text = "Conectando no servidor..."
-	var cb := func(r: Dictionary) -> void:
-		if bool(r.get("ok", false)) and online.token != "":
-			(on_campos["senha"] as LineEdit).text = ""
-			_salvar_online_cfg()
-			_log("Online: login feito. Escolha seu personagem.")
-			_carregar_personagens()
-		elif bool(r.get("ok", false)):
-			on_status.text = "Servidor respondeu sem token. Tente Entrar."
-		else:
-			on_status.text = "Nao deu: " + String(r.get("erro", "?"))
-	if registrar:
-		online.registrar(usuario_, email, senha, cb)
-	else:
-		online.login(usuario_ if usuario_.strip_edges() != "" else email, senha, cb)
-
-func _continuar_sessao() -> void:
-	var url := _preparar_servidor_campo()
-	if url == "" or online.token == "":
-		on_status.text = "Sem sessao salva: faca login ou jogue offline."
-		return
-	on_status.text = "Conferindo sessao salva..."
-	online.me(func(r: Dictionary) -> void:
-		if bool(r.get("ok", false)):
-			_carregar_personagens()
-		else:
-			on_status.text = "Sessao expirou (%s). Faca login de novo." \
-				% String(r.get("erro", "?")))
-
-func _status_servidor_login() -> void:
-	var url := _preparar_servidor_campo()
-	if url == "":
-		on_status.text = "Informe a URL do servidor primeiro."
-		return
-	on_status.text = "Perguntando o status..."
-	online.status_servidor(func(r: Dictionary) -> void:
-		on_status.text = "Servidor: " + OnlineScript.resumir_item(r.get("dados")) \
-			if bool(r.get("ok", false)) else "Sem resposta: " + String(r.get("erro", "?")))
-
-func _sair_conta() -> void:
-	online.sair()
-	nick_jogador = "H4YZ1N"
-	tint_jogador = Color.WHITE
-	alvo_remoto = {}
-	_salvar_online_cfg()
-	_mostrar_view_login("login")
-	on_status.text = "Saiu da conta. O save offline continua intacto."
-
-func _carregar_personagens() -> void:
-	_mostrar_view_login("personagens")
-	for filho in on_lista_personagens.get_children():
-		filho.queue_free()
-	var carregando := Label.new()
-	carregando.text = "Carregando personagens..."
-	carregando.add_theme_font_size_override("font_size", 17)
-	on_lista_personagens.add_child(carregando)
-	online.listar_personagens(func(r: Dictionary) -> void:
-		for filho in on_lista_personagens.get_children():
-			filho.queue_free()
-		if not bool(r.get("ok", false)):
-			on_pers_status.text = "Nao carregou: " + String(r.get("erro", "?"))
-			return
-		var lista := OnlineScript.extrair_lista(r.get("dados"),
-			["personagens", "lista"])
-		if lista.is_empty():
-			var vazio := Label.new()
-			vazio.text = "Nenhum personagem ainda. Crie o primeiro!"
-			vazio.add_theme_font_size_override("font_size", 17)
-			on_lista_personagens.add_child(vazio)
-		for item in lista:
-			if not (item is Dictionary):
-				continue
-			var p: Dictionary = item
-			var b := Button.new()
-			b.focus_mode = Control.FOCUS_NONE
-			b.custom_minimum_size = Vector2(724, 56)
-			b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			b.add_theme_font_size_override("font_size", 18)
-			b.add_theme_stylebox_override("normal",
-				_estilo(Color(0.16, 0.12, 0.08, 0.98), Color(0.85, 0.65, 0.30), 8))
-			b.add_theme_stylebox_override("pressed",
-				_estilo(Color(0.38, 0.28, 0.14, 0.98), Color(1.0, 0.85, 0.5), 8))
-			b.text = "  %s  ·  ID #%s  ·  mundo %s  ·  %s  ·  nivel %d" % [
-				String(p.get("nick", "?")), str(p.get("id", "?")),
-				String(p.get("mundo", "?")).to_upper(),
-				String(p.get("classe", "?")), int(p.get("nivel", 1))]
-			b.pressed.connect(func() -> void: _entrar_personagem(p))
-			on_lista_personagens.add_child(b))
-
-func _acao_criar_personagem() -> void:
-	var nick := (on_campos["nick"] as LineEdit).text
-	var erro := OnlineScript.validar_personagem(nick,
-		String(criar_sel["mundo"]), String(criar_sel["classe"]))
-	if erro != "":
-		on_criar_status.text = erro
-		return
-	on_criar_status.text = "Criando personagem..."
-	online.criar_personagem(nick, String(criar_sel["mundo"]),
-		String(criar_sel["classe"]), criar_sel, func(r: Dictionary) -> void:
-			if bool(r.get("ok", false)):
-				var dados: Variant = r.get("dados")
-				var p: Variant = dados.get("personagem", dados) \
-					if dados is Dictionary else {}
-				var novo_id := str(p.get("id", "?")) if p is Dictionary else "?"
-				_carregar_personagens()
-				on_pers_status.text = "Personagem criado! ID unico #%s. Toque nele pra entrar." % novo_id
-				_log("Online: personagem %s criado (ID #%s)." % [nick, novo_id])
-			else:
-				on_criar_status.text = "Nao criou: " + String(r.get("erro", "?")))
-
-func _aplicar_personagem_online(p: Dictionary) -> void:
-	nick_jogador = String(p.get("nick", nick_jogador))
-	tint_jogador = OnlineScript.tint_roupa(p.get("roupa", {}))
-	var classe := String(p.get("classe", ""))
-	if sis.vocacao == "" and OnlineScript.CLASSES.has(classe):
-		sis.escolher_vocacao(classe)
-	_refresh_hud(true)
-
-func _entrar_personagem(p: Dictionary) -> void:
-	on_pers_status.text = "Entrando no mundo %s..." \
-		% String(p.get("mundo", "")).to_upper()
-	online.personagem = p.duplicate(true)
-	online.mundo = String(p.get("mundo", "pve"))
-	online.entrar(p.get("id", ""), func(r: Dictionary) -> void:
-		if bool(r.get("ok", false)):
-			_aplicar_personagem_online(online.personagem)
-			_salvar_online_cfg()
-			online_overlay.visible = false
-			_log("Online: %s entrou no mundo %s (ID #%s). Chat Global ligado."
-				% [nick_jogador, online.mundo.to_upper(), str(online.meu_id())])
-			if sis.vocacao == "":
-				_abrir_vocacao()
-		else:
-			on_pers_status.text = "Nao entrou: " + String(r.get("erro", "?")))
-
-# ---------- painel Online ----------
-func _abrir_painel_online(aba: String) -> void:
-	painel_aba = aba
-	painel_online_overlay.visible = true
-	_render_painel()
-
-func _p_status(msg: String) -> void:
-	if painel_status:
-		painel_status.text = msg
-
-func _p_linha(texto: String, cor := Color(0.94, 0.92, 0.85)) -> Label:
-	var l := Label.new()
-	l.text = texto
-	l.custom_minimum_size = Vector2(880, 0)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", 16)
-	l.add_theme_color_override("font_color", cor)
-	painel_lista.add_child(l)
-	return l
-
-func _p_botao(texto: String, cb: Callable, largura := 360.0) -> Button:
-	var b := Button.new()
-	b.text = texto
-	b.focus_mode = Control.FOCUS_NONE
-	b.custom_minimum_size = Vector2(largura, 48)
-	b.add_theme_font_size_override("font_size", 16)
-	b.add_theme_stylebox_override("normal",
-		_estilo(Color(0.20, 0.14, 0.08, 0.98), Color(0.85, 0.65, 0.30), 8))
-	b.add_theme_stylebox_override("pressed",
-		_estilo(Color(0.42, 0.28, 0.12, 0.98), Color(1.0, 0.85, 0.5), 8))
-	b.pressed.connect(cb)
-	painel_lista.add_child(b)
-	return b
-
-func _p_campo(chave: String, placeholder: String, largura := 520.0) -> LineEdit:
-	var c := LineEdit.new()
-	c.placeholder_text = placeholder
-	c.text = String(painel_valores.get(chave, ""))
-	c.custom_minimum_size = Vector2(largura, 48)
-	c.max_length = 160
-	c.add_theme_font_size_override("font_size", 16)
-	c.add_theme_stylebox_override("normal",
-		_estilo(Color(0.05, 0.04, 0.03, 0.98), Color(0.72, 0.55, 0.30), 6))
-	c.text_changed.connect(func(t: String) -> void: painel_valores[chave] = t)
-	painel_campos[chave] = c
-	painel_lista.add_child(c)
-	return c
-
-func _p_valor(chave: String) -> String:
-	if painel_campos.has(chave) and is_instance_valid(painel_campos[chave]):
-		return (painel_campos[chave] as LineEdit).text.strip_edges()
-	return String(painel_valores.get(chave, "")).strip_edges()
-
-func _p_resultado(r: Dictionary, sucesso: String) -> void:
-	if bool(r.get("ok", false)):
-		_p_status(sucesso)
-		_log("Online: " + sucesso)
-		_render_painel()
-	else:
-		_p_status("Nao deu: " + String(r.get("erro", "?")))
-
-## Busca uma lista no servidor e desenha linhas + botoes por item.
-## chamar: func(cb) -> online.<endpoint>(cb); montar: func(item) -> [[texto, cb], ...]
-func _comprar_cosmetico(iid: String) -> void:
-	online.comprar_cosmetico(iid, func(r: Dictionary) -> void:
-		_log("Loja cosmetica: " + ("comprado!" if bool(r.get("ok", false)) else String(r.get("erro", "falhou"))))
-		_render_painel())
-
-func _p_buscar(chaves: Array, chamar: Callable, montar: Callable) -> void:
-	var carregando := _p_linha("Carregando do servidor...")
-	chamar.call(func(r: Dictionary) -> void:
-		if not is_instance_valid(carregando):
-			return
-		carregando.queue_free()
-		if not bool(r.get("ok", false)):
-			_p_linha("Nao carregou: " + String(r.get("erro", "?")),
-				Color(1, 0.65, 0.55))
-			return
-		var lista := OnlineScript.extrair_lista(r.get("dados"), chaves)
-		if lista.is_empty():
-			_p_linha("(nada aqui ainda)")
-			return
-		for item in lista:
-			var linha := HBoxContainer.new()
-			linha.add_theme_constant_override("separation", 8)
-			painel_lista.add_child(linha)
-			var l := Label.new()
-			l.text = OnlineScript.resumir_item(item)
-			l.custom_minimum_size = Vector2(560, 44)
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			l.add_theme_font_size_override("font_size", 15)
-			linha.add_child(l)
-			if item is Dictionary:
-				for acao in montar.call(item):
-					var b := Button.new()
-					b.text = String(acao[0])
-					b.focus_mode = Control.FOCUS_NONE
-					b.custom_minimum_size = Vector2(150, 46)
-					b.add_theme_font_size_override("font_size", 15)
-					b.add_theme_stylebox_override("normal", _estilo(
-						Color(0.20, 0.14, 0.08, 0.98), Color(0.85, 0.65, 0.30), 8))
-					b.pressed.connect(acao[1])
-					linha.add_child(b))
-
-func _itens_mochila() -> Array:
-	var ids: Array = []
-	for slot in sis.mochila:
-		var id := String(slot.get("id", ""))
-		if id != "" and not ids.has(id):
-			ids.append(id)
-	return ids
-
-func _item_atual(idx: int) -> String:
-	var ids := _itens_mochila()
-	if ids.is_empty():
-		return ""
-	return String(ids[abs(idx) % ids.size()])
-
-func _render_painel() -> void:
-	if not painel_lista:
-		return
-	for filho in painel_lista.get_children():
-		filho.queue_free()
-	painel_campos.clear()
-	var titulos := {"amigos": "AMIGOS", "party": "PARTY", "troca": "TROCA",
-		"casas": "CASAS", "guildas": "GUILDAS", "leilao": "LEILAO",
-		"correio": "CORREIO", "ranking": "RANKING", "eventos": "EVENTOS",
-		"conquistas": "CONQUISTAS", "loja": "LOJA COSMETICA",
-		"status": "STATUS / CONTA"}
-	painel_titulo.text = "ONLINE · " + String(titulos.get(painel_aba, painel_aba))
-	if not online.logado():
-		_p_linha("Voce esta offline. Configure o servidor e faca login "
-			+ "pra usar amigos, party, troca, casas, guildas, leilao, "
-			+ "correio, ranking, eventos, conquistas e loja cosmetica.")
-		_p_botao("Abrir login online", func() -> void:
-			painel_online_overlay.visible = false
-			_abrir_login_online())
-		return
-	if not online.conectado:
-		_p_linha("Logado, mas sem personagem no mundo. Entre com um "
-			+ "personagem pra chat global, posicao e jogadores ao redor.",
-			Color(1, 0.88, 0.6))
-	match painel_aba:
-		"amigos":
-			_p_campo("amigo", "Nick ou ID do amigo")
-			_p_botao("Adicionar amigo", func() -> void:
-				online.amigos_adicionar(_p_valor("amigo"),
-					func(r: Dictionary) -> void:
-						_p_resultado(r, "Pedido de amizade enviado.")))
-			_p_buscar(["amigos", "lista"],
-				func(cb: Callable) -> void: online.amigos_listar(cb),
-				func(item: Dictionary) -> Array:
-					var alvo := str(item.get("nick", item.get("id", "")))
-					return [["Aceitar", func() -> void:
-						online.amigos_aceitar(alvo,
-							func(r: Dictionary) -> void:
-								_p_resultado(r, "Amizade aceita."))]])
-		"party":
-			_p_linha("Party online: %s · membros: %s. Matando junto, o XP "
-				% [online.party_id if online.party_id != "" else "nenhuma",
-					str(online.party_membros.size())]
-				+ "e compartilhado com quem bateu no mesmo inimigo.")
-			_p_botao("Criar party", func() -> void:
-				online.party_criar(func(r: Dictionary) -> void:
-					_p_resultado(r, "Party criada.")))
-			_p_campo("party_convidar", "Nick ou ID pra convidar")
-			_p_botao("Convidar pra party", func() -> void:
-				online.party_convidar(_p_valor("party_convidar"),
-					func(r: Dictionary) -> void:
-						_p_resultado(r, "Convite de party enviado.")))
-			_p_campo("party_aceitar", "ID da party / quem convidou")
-			_p_botao("Aceitar convite", func() -> void:
-				online.party_aceitar(_p_valor("party_aceitar"),
-					func(r: Dictionary) -> void:
-						_p_resultado(r, "Voce entrou na party.")))
-		"troca":
-			var item_troca := _item_atual(troca_item_idx)
-			_p_campo("troca_destino", "Nick ou ID de quem recebe")
-			_p_botao("Item: %s (toque pra trocar)" % (
-				SistemasScript.nome_item(item_troca) if item_troca != ""
-				else "mochila vazia"), func() -> void:
-					troca_item_idx += 1
-					_render_painel(), 520.0)
-			_p_campo("troca_qtd", "Quantidade (ex.: 1)", 240.0)
-			_p_botao("Propor troca", func() -> void:
-				if item_troca == "":
-					_p_status("Mochila vazia: nada pra trocar.")
-					return
-				online.troca_propor(_p_valor("troca_destino"), item_troca,
-					maxi(1, int(_p_valor("troca_qtd"))),
-					func(r: Dictionary) -> void:
-						_p_resultado(r, "Troca proposta.")))
-			_p_buscar(["trocas", "lista"],
-				func(cb: Callable) -> void: online.troca_listar(cb),
-				func(item: Dictionary) -> Array:
-					var tid: Variant = item.get("id", "")
-					return [["Aceitar", func() -> void:
-						online.troca_aceitar(tid,
-							func(r: Dictionary) -> void:
-								_p_resultado(r, "Troca aceita."))]])
-		"casas":
-			_p_linha("Casas do mundo %s. Comprar, dar lance e abrir/fechar "
-				% online.mundo.to_upper()
-				+ "a porta direto na lista; vender, transferir, permissoes, "
-				+ "kick e banir usam os campos abaixo.")
-			_p_campo("casa_valor", "Valor do lance / preco de venda", 360.0)
-			_p_campo("casa_id", "ID da sua casa (vender/transferir/kick...)", 360.0)
-			_p_campo("casa_alvo", "Nick ou ID (transferir/permissao/kick/banir)")
-			var acoes_casa := [["Vender minha casa", "vender"],
-				["Transferir casa", "transferir"],
-				["Permissao total (porta/itens/bau)", "permissoes"],
-				["Kick da casa", "kick"], ["Banir da casa", "banir"]]
-			for par in acoes_casa:
-				var acao := String(par[1])
-				_p_botao(String(par[0]), func() -> void:
-					var payload := {"nick_ou_id": _p_valor("casa_alvo"),
-						"novo_dono": _p_valor("casa_alvo"),
-						"preco": int(_p_valor("casa_valor")),
-						"porta": true, "itens": true, "bau": true,
-						"total": true}
-					online.casa_acao(_p_valor("casa_id"), acao, payload,
-						func(r: Dictionary) -> void:
-							_p_resultado(r, "Casa: %s feito." % acao)))
-			_p_buscar(["casas", "lista"],
-				func(cb: Callable) -> void: online.casas_listar(cb),
-				func(item: Dictionary) -> Array:
-					var cid: Variant = item.get("id", "")
-					return [
-						["Comprar", func() -> void:
-							online.casa_acao(cid, "comprar", {},
-								func(r: Dictionary) -> void:
-									_p_resultado(r, "Casa comprada."))],
-						["Lance", func() -> void:
-							online.casa_acao(cid, "lance",
-								{"valor": int(_p_valor("casa_valor")),
-									"lance": int(_p_valor("casa_valor"))},
-								func(r: Dictionary) -> void:
-									_p_resultado(r, "Lance enviado."))],
-						["Porta", func() -> void:
-							online.casa_acao(cid, "porta", {},
-								func(r: Dictionary) -> void:
-									_p_resultado(r, "Porta alternada."))]])
-		"guildas":
-			_p_campo("guilda_nome", "Nome da guilda pra fundar")
-			_p_botao("Fundar guilda", func() -> void:
-				online.guildas_criar(_p_valor("guilda_nome"),
-					func(r: Dictionary) -> void:
-						_p_resultado(r, "Guilda fundada.")))
-			_p_buscar(["guildas", "lista"],
-				func(cb: Callable) -> void: online.guildas_listar(cb),
-				func(item: Dictionary) -> Array:
-					var gid := str(item.get("id", item.get("nome", "")))
-					return [["Entrar", func() -> void:
-						online.guildas_entrar(gid,
-							func(r: Dictionary) -> void:
-								_p_resultado(r, "Voce entrou na guilda."))]])
-		"leilao":
-			var item_leilao := _item_atual(leilao_item_idx)
-			_p_botao("Item: %s (toque pra trocar)" % (
-				SistemasScript.nome_item(item_leilao) if item_leilao != ""
-				else "mochila vazia"), func() -> void:
-					leilao_item_idx += 1
-					_render_painel(), 520.0)
-			_p_campo("leilao_preco", "Preco em ouro (ex.: 500)", 300.0)
-			_p_botao("Anunciar no leilao", func() -> void:
-				if item_leilao == "":
-					_p_status("Mochila vazia: nada pra anunciar.")
-					return
-				online.leilao_criar(item_leilao, 1,
-					maxi(1, int(_p_valor("leilao_preco"))),
-					func(r: Dictionary) -> void:
-						_p_resultado(r, "Item anunciado no leilao.")))
-			_p_buscar(["leilao", "itens", "lista"],
-				func(cb: Callable) -> void: online.leilao_listar(cb),
-				func(item: Dictionary) -> Array:
-					var lid: Variant = item.get("id", "")
-					return [["Comprar", func() -> void:
-						online.leilao_comprar(lid,
-							func(r: Dictionary) -> void:
-								_p_resultado(r, "Compra do leilao feita."))]])
-		"correio":
-			_p_campo("correio_destino", "Destinatario (nick ou ID)")
-			_p_campo("correio_assunto", "Assunto")
-			_p_campo("correio_texto", "Mensagem", 700.0)
-			_p_botao("Enviar correio", func() -> void:
-				online.correio_enviar(_p_valor("correio_destino"),
-					_p_valor("correio_assunto"), _p_valor("correio_texto"),
-					func(r: Dictionary) -> void:
-						_p_resultado(r, "Correio enviado.")))
-			_p_buscar(["correio", "mensagens", "lista"],
-				func(cb: Callable) -> void: online.correio_listar(cb),
-				func(_item: Dictionary) -> Array: return [])
-		"ranking":
-			_p_buscar(["ranking", "jogadores", "lista"],
-				func(cb: Callable) -> void: online.ranking(cb),
-				func(_item: Dictionary) -> Array: return [])
-		"eventos":
-			if not online.eventos_remotos.is_empty():
-				_p_linha("Eventos ativos no mundo agora:")
-				for ev in online.eventos_remotos:
-					_p_linha("· " + OnlineScript.resumir_item(ev))
-			_p_buscar(["eventos", "lista"],
-				func(cb: Callable) -> void: online.eventos(cb),
-				func(_item: Dictionary) -> Array: return [])
-		"conquistas":
-			_p_buscar(["conquistas", "lista"],
-				func(cb: Callable) -> void: online.conquistas(cb),
-				func(_item: Dictionary) -> Array: return [])
-		"loja":
-			_p_linha("Loja cosmetica do servidor (roupas/cores/estilos). Toque Comprar (ouro do servidor).")
-			_p_buscar(["loja", "itens", "cosmeticos", "lista"],
-				func(cb: Callable) -> void: online.loja_cosmetica(cb),
-				func(item: Dictionary) -> Array:
-					if bool(item.get("comprado", false)):
-						return [["Ja tem", func() -> void: pass]]
-					var iid := str(item.get("id", ""))
-					return [["Comprar", func() -> void: _comprar_cosmetico(iid)]])
-		"status":
-			_p_linha("Servidor: %s" % online.base_url)
-			_p_linha("Personagem: %s (ID #%s) · mundo %s · conectado: %s" % [
-				nick_jogador, str(online.meu_id()), online.mundo.to_upper(),
-				"sim" if online.conectado else "nao"])
-			_p_linha("Jogadores ao redor agora: %d"
-				% online.jogadores_remotos.size())
-			var carregando := _p_linha("Status do servidor: carregando...")
-			online.status_servidor(func(r: Dictionary) -> void:
-				if is_instance_valid(carregando):
-					carregando.text = "Status do servidor: " + (
-						OnlineScript.resumir_item(r.get("dados"))
-						if bool(r.get("ok", false))
-						else "sem resposta (%s)" % String(r.get("erro", "?"))))
-			_p_botao("Trocar de personagem / login", func() -> void:
-				painel_online_overlay.visible = false
-				_abrir_login_online())
-			_p_botao("Sair da conta", func() -> void:
-				_sair_conta()
-				_render_painel())
-
-# ---------- perfil de jogador remoto ----------
 func _abrir_perfil(jr: Dictionary) -> void:
 	perfil_atual = jr.duplicate(true)
-	_atualizar_perfil_texto()
-	perfil_overlay.visible = true
-	online.perfil(jr.get("id", ""), func(r: Dictionary) -> void:
-		if bool(r.get("ok", false)) and r.get("dados") is Dictionary:
-			var d: Dictionary = r["dados"]
-			var p: Variant = d.get("perfil", d.get("personagem", d))
-			if p is Dictionary:
-				for chave in p:
-					perfil_atual[chave] = p[chave]
-				_atualizar_perfil_texto())
-
-func _atualizar_perfil_texto() -> void:
 	var p := perfil_atual
-	perfil_texto.text = "%s  ·  ID #%s\nClasse: %s · Nivel: %d\nGuilda: %s\nMundo: %s · posicao %d,%d andar %d" % [
+	perfil_texto.text = "%s  ·  ID #%s\nClasse: %s · Nivel: %d\nMundo LAN: %s (%s) · posicao %d,%d andar %d\nHP: %s" % [
 		String(p.get("nick", "?")), str(p.get("id", "?")),
-		String(p.get("classe", "?")), int(p.get("nivel", 1)),
-		String(p.get("guild", p.get("guilda", ""))) if String(
-			p.get("guild", p.get("guilda", ""))) != "" else "nenhuma",
-		online.mundo.to_upper() if online else "-",
+		String(p.get("classe", "?")) if String(p.get("classe", "")) != "" else "-",
+		int(p.get("nivel", 1)),
+		lan.mundo_nome if lan and lan.ativo else "-",
+		lan.mundo_modo.to_upper() if lan and lan.ativo else "-",
 		int((p.get("pos", Vector2.ZERO) as Vector2).x),
-		int((p.get("pos", Vector2.ZERO) as Vector2).y), int(p.get("z", 7))]
+		int((p.get("pos", Vector2.ZERO) as Vector2).y), int(p.get("z", 7)),
+		"%d/%d" % [int(p.get("hp", 0)), int(p.get("hp_max", 0))]
+			if int(p.get("hp_max", -1)) > 0 else "-"]
+	perfil_overlay.visible = true
 
-func _perfil_acao(acao: String) -> void:
-	var id: Variant = perfil_atual.get("id", "")
-	var nick := String(perfil_atual.get("nick", "?"))
-	match acao:
-		"amigo":
-			online.amigos_adicionar(str(id), func(r: Dictionary) -> void:
-				_log("Online: pedido de amizade pra %s %s." % [nick,
-					"enviado" if bool(r.get("ok", false))
-					else "falhou (%s)" % String(r.get("erro", "?"))]))
-		"party":
-			online.party_convidar(str(id), func(r: Dictionary) -> void:
-				_log("Online: convite de party pra %s %s." % [nick,
-					"enviado" if bool(r.get("ok", false))
-					else "falhou (%s)" % String(r.get("erro", "?"))]))
-		"troca":
-			painel_valores["troca_destino"] = nick
-			perfil_overlay.visible = false
-			_abrir_painel_online("troca")
-		"atacar":
-			alvo_remoto = perfil_atual.duplicate(true)
-			perfil_overlay.visible = false
-			acao_cd = 0.0
-			_attack()
-		"bloquear":
-			online.bloquear(id, func(r: Dictionary) -> void:
-				if bool(r.get("ok", false)):
-					online.jogadores_remotos = online.jogadores_remotos.filter(
-						func(jr: Dictionary) -> bool:
-							return str(jr["id"]) != str(id))
-					if str(alvo_remoto.get("id", "")) == str(id):
-						alvo_remoto = {}
-					perfil_overlay.visible = false
-					_log("Online: %s bloqueado." % nick)
-				else:
-					_log("Online: bloquear falhou (%s)."
-						% String(r.get("erro", "?"))))
-
-func _perfil_reportar(motivo: String) -> void:
-	var nick := String(perfil_atual.get("nick", "?"))
-	online.reportar(perfil_atual.get("id", ""), motivo,
-		func(r: Dictionary) -> void:
-			_log("Online: report de %s (%s) %s." % [nick, motivo,
-				"enviado" if bool(r.get("ok", false))
-				else "falhou (%s)" % String(r.get("erro", "?"))]))
+func _perfil_atacar() -> void:
+	alvo_remoto = perfil_atual.duplicate(true)
+	perfil_overlay.visible = false
+	acao_cd = 0.0
+	_attack()
 
 # ---------- v20 MUNDO LAN: nome/ID, amigo entra pelo Wi-Fi ----------
 func _iniciar_lan() -> void:
@@ -6821,8 +5928,6 @@ func _iniciar_lan() -> void:
 	lan_modo_sel = String(cfg.get("lan_modo", "pve"))
 	lan.provedor_estado = func() -> Dictionary:
 		var roupa: Dictionary = {}
-		if online and not online.personagem.is_empty():
-			roupa = online.personagem.get("roupa", {})
 		return {"id": _lan_meu_id(), "nick": nick_jogador,
 			"classe": sis.vocacao, "nivel": int(sis.jogador["nivel"]),
 			"x": p_pos.x, "y": p_pos.y, "z": andar,
@@ -6907,7 +6012,6 @@ func _build_lan(layer: CanvasLayer) -> void:
 	_botao_overlay(p, "Jogar (fechar)", Vector2(596, 596),
 		Vector2(300, 50), func() -> void:
 			lan_overlay.visible = false
-			online_overlay.visible = false
 			if sis.vocacao == "":
 				_abrir_vocacao())
 
