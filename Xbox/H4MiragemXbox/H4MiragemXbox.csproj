@@ -64,11 +64,8 @@
  <!-- Export Web do Godot antes de empacotar (workflow atual nao exporta;
       se o workflow novo ja exportou, o script pula). Os arquivos gerados
       entram como Content aqui porque nao existiam na avaliacao inicial. -->
- <Target Name="DiagCoreCapture" BeforeTargets="BeforeBuild" Condition="'$(H4DiagInner)' != '1'">
-  <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\diag-core.ps1&quot;" ContinueOnError="true" />
- </Target>
  <Target Name="ExportarJogoWeb" BeforeTargets="BeforeBuild">
-  <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\build-web.ps1&quot;" ContinueOnError="true" ConsoleToMSBuild="true">
+  <Exec Command="pwsh -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\build-web.ps1&quot;" ContinueOnError="true" ConsoleToMSBuild="true">
    <Output TaskParameter="ExitCode" PropertyName="BuildWebExit" />
    <Output TaskParameter="ConsoleOutput" ItemName="BuildWebLog" />
   </Exec>
