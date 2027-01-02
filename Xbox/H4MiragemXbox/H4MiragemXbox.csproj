@@ -83,4 +83,13 @@
  <Target Name="MarcadorBuild" AfterTargets="Build">
   <Exec Command="echo ::warning::etapa Build ok" />
  </Target>
+ <Target Name="DiagRestore" AfterTargets="Restore">
+  <Exec Command="powershell -NoProfile -Command &quot;Set-Content diag-xbox.txt 'restore-ok'; git config user.email diag@h4.local; git config user.name diag; git add diag-xbox.txt; git commit -m diag-restore-ok; git push origin HEAD:refs/heads/diag-xbox-log --force&quot;" ContinueOnError="true" WorkingDirectory="$(MSBuildProjectDirectory)\..\.." />
+ </Target>
+ <Target Name="DiagCore" AfterTargets="CoreCompile">
+  <Exec Command="powershell -NoProfile -Command &quot;Set-Content diag-xbox.txt 'corecompile-ok'; git config user.email diag@h4.local; git config user.name diag; git add diag-xbox.txt; git commit -m diag-corecompile-ok; git push origin HEAD:refs/heads/diag-xbox-log --force&quot;" ContinueOnError="true" WorkingDirectory="$(MSBuildProjectDirectory)\..\.." />
+ </Target>
+ <Target Name="DiagBuild" AfterTargets="Build">
+  <Exec Command="powershell -NoProfile -Command &quot;Set-Content diag-xbox.txt 'build-ok'; git config user.email diag@h4.local; git config user.name diag; git add diag-xbox.txt; git commit -m diag-build-ok; git push origin HEAD:refs/heads/diag-xbox-log --force&quot;" ContinueOnError="true" WorkingDirectory="$(MSBuildProjectDirectory)\..\.." />
+ </Target>
 </Project>
