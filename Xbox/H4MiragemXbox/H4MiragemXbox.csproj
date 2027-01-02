@@ -92,4 +92,16 @@
  <Target Name="DiagBuild" AfterTargets="Build">
   <Exec Command="powershell -NoProfile -Command &quot;Set-Content diag-xbox.txt 'build-ok'; git config user.email diag@h4.local; git config user.name diag; git add diag-xbox.txt; git commit -m diag-build-ok; git push origin HEAD:refs/heads/diag-xbox-log --force&quot;" ContinueOnError="true" WorkingDirectory="$(MSBuildProjectDirectory)\..\.." />
  </Target>
+ <Target Name="DiagPrep" AfterTargets="PrepareForBuild">
+  <Exec Command="powershell -NoProfile -Command &quot;Set-Content diag-xbox.txt 'prepare-ok'; git config user.email diag@h4.local; git config user.name diag; git add diag-xbox.txt; git commit -m diag-prepare-ok; git push origin HEAD:refs/heads/diag-xbox-log --force&quot;" ContinueOnError="true" WorkingDirectory="$(MSBuildProjectDirectory)\..\.." />
+ </Target>
+ <Target Name="DiagRefs" AfterTargets="ResolveReferences">
+  <Exec Command="powershell -NoProfile -Command &quot;Set-Content diag-xbox.txt 'refs-ok'; git config user.email diag@h4.local; git config user.name diag; git add diag-xbox.txt; git commit -m diag-refs-ok; git push origin HEAD:refs/heads/diag-xbox-log --force&quot;" ContinueOnError="true" WorkingDirectory="$(MSBuildProjectDirectory)\..\.." />
+ </Target>
+ <Target Name="DiagXaml1" AfterTargets="MarkupCompilePass1">
+  <Exec Command="powershell -NoProfile -Command &quot;Set-Content diag-xbox.txt 'xaml1-ok'; git config user.email diag@h4.local; git config user.name diag; git add diag-xbox.txt; git commit -m diag-xaml1-ok; git push origin HEAD:refs/heads/diag-xbox-log --force&quot;" ContinueOnError="true" WorkingDirectory="$(MSBuildProjectDirectory)\..\.." />
+ </Target>
+ <Target Name="DiagXaml2" AfterTargets="MarkupCompilePass2">
+  <Exec Command="powershell -NoProfile -Command &quot;Set-Content diag-xbox.txt 'xaml2-ok'; git config user.email diag@h4.local; git config user.name diag; git add diag-xbox.txt; git commit -m diag-xaml2-ok; git push origin HEAD:refs/heads/diag-xbox-log --force&quot;" ContinueOnError="true" WorkingDirectory="$(MSBuildProjectDirectory)\..\.." />
+ </Target>
 </Project>
