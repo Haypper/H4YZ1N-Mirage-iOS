@@ -20,3 +20,5 @@ bash godot/tools/build_ios.sh
 # v14.1.0 mapa rapido: bake em fatias+cache, botoes grandes, sem travar
 
 # v15.0.0 cidades subterraneas z8-15 NPCs/quests + mapa base sem preto + catalogo 1978 itens
+
+# v16.0.0 modelos unicos por item + pause/config qualidade/HUD + analogico corrigido

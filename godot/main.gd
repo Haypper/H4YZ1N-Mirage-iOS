@@ -26,6 +26,7 @@ extends Node3D
 
 const MapaScript := preload("res://mapa1024.gd")
 const SistemasScript := preload("res://sistemas1024.gd")
+const IconesItensScript := preload("res://icones_itens.gd")
 const SAVE_PATH := "user://h4miragem_godot_save_1024.json"
 const CHUNK_TILES := 32
 const TILE_TEX := 32
@@ -206,6 +207,27 @@ var loja_qtd := 1
 var menu_overlay: Control
 var menu_texto: Label
 var vocacao_overlay: Control
+# v16: pause/config/HUD/analogico (Felipe: pause, qualidade, modificar
+# HUD, analogico bugando). cfg persiste no save (chave "config").
+var pausado := false
+var pause_overlay: Control
+var cfg := {"qualidade": 1, "hud_escala": 1.0, "hud_opacidade": 1.0,
+	"mostrar_missoes": true, "mostrar_battle": true, "mostrar_chat": true,
+	"mostrar_acoes": true, "mostrar_painel": true, "joy_tamanho": 1.0,
+	"joy_opacidade": 0.9, "joy_fixo": true, "som": true, "musica": true}
+var cfg_labels := {}
+var hud_root: Control
+var hud_dir: Panel
+var hud_ms: Panel
+var hud_bt: Panel
+var hud_chat: Panel
+var hud_acoes: HBoxContainer
+var btn_menu_hud: Button
+var btn_pause_hud: Button
+var joy_base: Panel
+const JOY_CENTRO := Vector2(94, -106)  # hud coords, ancora canto inf. esq.
+var joy_centro_atual := JOY_CENTRO
+var icones_itens = null  # v16: modelo unico por item (icones_itens.gd)
 
 func _ready() -> void:
 	rng.seed = 1337
@@ -231,6 +253,7 @@ func _ready() -> void:
 	_build_world()
 	_build_hud()
 	_iniciar_audio()
+	_aplicar_config()
 	nivel_visto = int(sis.jogador["nivel"])
 	var eh_prova := false
 	for arg in OS.get_cmdline_user_args():
@@ -758,55 +781,13 @@ func _gerar_icones_extra() -> void:
 	}
 
 func _icon_item(id: String) -> Texture2D:
+	# v16: cada item com modelo proprio (forma da base + cor do material
+	# + detalhe do id + tier), nao mais 1 imagem por categoria.
 	if id == "":
 		return null
-	if icones.has(id):
-		return icones[id]
-	# v15: tipo do sistemas (itens gerados cat_*) manda; prefixo no id
-	# cobre enquanto o catalogo novo nao existe / id sem definicao.
-	var tipo := String(SistemasScript.item_def(id).get("tipo", ""))
-	if tipo in ["capacete", "calca", "bota", "anel", "livro_magia",
-			"comida", "bebida", "ferramenta", "chave", "decoracao",
-			"addon", "imbuement", "livro"]:
-		return icones_extra.get(tipo)
-	for chave_tipo in ["livro_magia", "capacete", "calca", "bota", "anel",
-			"bebida", "ferramenta", "chave", "decoracao", "imbuement",
-			"addon", "comida", "livro"]:
-		if chave_tipo in id:
-			return icones_extra.get(chave_tipo)
-	if id.begins_with("pocao_vida"):
-		return icones.get("pocao_vida")
-	if id.begins_with("pocao_mana"):
-		return icones.get("pocao_mana")
-	if id == "moeda":
-		return icones.get("ouro")
-	if id.begins_with("espada") or id.begins_with("lamina"):
-		return icones.get("espada")
-	if id.begins_with("escudo"):
-		return icones.get("escudo")
-	if id.begins_with("cajado"):
-		return icones.get("cajado")
-	if id in ["sacola", "mochila_grande"]:
-		return icones.get("mochila")
-	if id.begins_with("machado") or id.begins_with("clava"):
-		return icones_extra.get("machado")
-	if id.begins_with("arco"):
-		return icones_extra.get("arco")
-	if id == "flecha":
-		return icones_extra.get("flecha")
-	if id in ["pao", "carne_assada"]:
-		return icones_extra.get(id)
-	if id in ["tunica"]:
-		return icones_extra.get("tunica")
-	if id in ["cota_malha", "armadura_placas"]:
-		return icones_extra.get("armadura")
-	if "cristal" in id:
-		return icones_extra.get("cristal")
-	if "pele" in id or "couro" in id or "capuz" in id or "faixa" in id:
-		return icones_extra.get("pele")
-	if "osso" in id or "presa" in id or "chifre" in id or "ferrao" in id:
-		return icones_extra.get("osso")
-	return icones_extra.get("generico")
+	if icones_itens == null:
+		icones_itens = IconesItensScript.new()
+	return icones_itens.icone(id, SistemasScript.item_def(id))
 
 # ---------- mundo / entidades ----------
 func _build_world() -> void:
@@ -1108,7 +1089,7 @@ func _atualizar_grade_animada() -> void:
 				tiles_animados.append([Vector2i(x, y), b])
 			if b in [1, 2, 3, 4, 5, 6, 7, 8, 13, 25]:
 				var h := _hash_mapa(x, y, andar * 17 + 5)
-				if h <= 0.34:  # mapa denso (v10.2)
+				if h <= 0.34 * [0.35, 0.7, 1.0, 1.0][int(cfg["qualidade"])]:  # decor por qualidade
 					decor_cache.append([Vector2(x, y) + Vector2(
 						_hash_mapa(x, y, 91) * 0.7 + 0.1,
 						_hash_mapa(x, y, 97) * 0.7 + 0.15),
@@ -1143,7 +1124,7 @@ func _desenhar_mundo(c: Control) -> void:
 			c.draw_texture_rect_region(chunks[id], visivel, fonte_rect)
 	# brilho animado agua/lava
 	var tempo := Time.get_ticks_msec() / 1000.0
-	for item in tiles_animados:
+	for item in (tiles_animados if int(cfg["qualidade"]) > 0 else []):
 		var tp: Vector2i = item[0]
 		var fase := sin(tempo * 2.4 + float(tp.x * 7 + tp.y * 13)) * 0.5 + 0.5
 		var pos := _tela_pos(Vector2(tp))
@@ -1804,8 +1785,9 @@ func _atualizar_clima(delta: float) -> void:
 	hora_jogo = fmod(hora_jogo + delta * 24.0 / 600.0, 24.0)
 	clima = _clima_do_bioma(cur_bioma)
 	var vp := get_viewport().get_visible_rect().size
-	var alvo: int = {"chuva": 150, "neve": 110, "areia": 120,
-		"cinzas": 80, "neblina": 26}.get(clima, 0)
+	var alvo: int = int(float({"chuva": 150, "neve": 110, "areia": 120,
+		"cinzas": 80, "neblina": 26}.get(clima, 0))
+		* [0.25, 0.6, 1.0, 1.5][int(cfg["qualidade"])])
 	while particulas.size() < alvo:
 		particulas.append({"pos": Vector2(rng.randf() * vp.x,
 			rng.randf() * vp.y), "tam": rng.randf_range(1.5, 3.5),
@@ -1869,8 +1851,8 @@ func _desenhar_clima(c: Control) -> void:
 			"neblina":
 				c.draw_circle(pos, 66.0 + tam * 22.0,
 					Color(0.82, 0.88, 0.90, 0.055))
-	if _eh_noite():
-		# lampioes da praca + janelas das casas + luz no jogador
+	if _eh_noite() and int(cfg["qualidade"]) > 0:
+		# lampioes da praca + janelas + luz no jogador (sem glow na Baixa)
 		for i in 8:
 			var ang := TAU * float(i) / 8.0
 			var lp := _tela_pos(Vector2(512.5, 512.5)
@@ -2901,11 +2883,14 @@ func _build_hud() -> void:
 	var hud := Control.new(); hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(hud)
+	hud_root = hud
+	get_viewport().size_changed.connect(func() -> void: _aplicar_hud())
 	# ---------- painel direito continuo ----------
 	var dir := Panel.new()
 	dir.add_theme_stylebox_override("panel",
 		_estilo(Color(0.10, 0.08, 0.06, 0.94), Color(0.85, 0.65, 0.30), 0, 3))
 	hud.add_child(dir)
+	hud_dir = dir
 	_anchor(dir, 1, 0, 1, 1, -316, 0, 0, 0)
 	_label(dir, "H4 MIRAGEM", Vector2(12, 4), 19, Color(1, 0.88, 0.55))
 	lbl_nivel = _label(dir, "Lv. 1", Vector2(210, 5), 17, Color(0.9, 1, 0.9))
@@ -3002,12 +2987,14 @@ func _build_hud() -> void:
 		skill_rows.append({"lbl": l, "bar": b})
 	# ---------- esquerda: missoes + battle list ----------
 	var ms := _panel(hud, Rect2(0, 0, 10, 10))
+	hud_ms = ms
 	_anchor(ms, 0, 0, 0, 0, 12, 10, 262, 118)
 	_label(ms, "Missoes", Vector2(12, 6), 16, Color(1, 0.85, 0.5))
 	lbl_mission = _label(ms, "", Vector2(12, 30), 13)
 	lbl_mission.size = Vector2(228, 74)
 	lbl_mission.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var bt := _panel(hud, Rect2(0, 0, 10, 10))
+	hud_bt = bt
 	_anchor(bt, 0, 0, 0, 0, 12, 126, 262, 286)
 	_label(bt, "Battle List", Vector2(12, 6), 16, Color(1, 0.65, 0.55))
 	battle_rows.clear()
@@ -3023,6 +3010,7 @@ func _build_hud() -> void:
 	lbl_top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# ---------- chat embaixo ----------
 	var ch := _panel(hud, Rect2(0, 0, 10, 10))
+	hud_chat = ch
 	_anchor(ch, 0, 1, 1, 1, 178, -118, -330, -10)
 	_label(ch, "Padrao    Global    Comercio    Guild    Party",
 		Vector2(14, 5), 13, Color(0.95, 0.88, 0.65))
@@ -3038,6 +3026,7 @@ func _build_hud() -> void:
 	lbl_input.offset_right = 300; lbl_input.offset_bottom = -4
 	# ---------- hotkeys grandes (botoes de verdade) ----------
 	var acoes := HBoxContainer.new()
+	hud_acoes = acoes
 	acoes.add_theme_constant_override("separation", 8)
 	hud.add_child(acoes)
 	_anchor(acoes, 0.5, 1, 0.5, 1, -292, -196, 292, -126)
@@ -3055,10 +3044,14 @@ func _build_hud() -> void:
 		Color(0.55, 0.40, 0.16, 0.92), func() -> void: _comer())
 	_botao_acao(acoes, "Falar", icones.get("mochila"),
 		Color(0.30, 0.30, 0.42, 0.92), func() -> void: _talk())
-	# joystick canto esquerdo
-	_round(hud, "", 0, 1, 34, -166, 154, -46, 60, Color(0.1, 0.1, 0.12, 0.45), 20)
+	# joystick canto esquerdo (v16: base/knob centrados no mesmo ponto,
+	# tamanho/opacidade da config; toque tratado em _unhandled_input)
+	joy_base = _round(hud, "", 0, 1, 34, -166, 154, -46, 60,
+		Color(0.1, 0.1, 0.12, 0.45), 20)
+	joy_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	joy_knob = _round(hud, "✥", 0, 1, 66, -134, 122, -78, 28,
 		Color(0.25, 0.22, 0.16, 0.9), 24)
+	joy_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_mapa_grande(layer)
 	_build_overlays_v11(layer)
 	# botao Menu (casa/guild/party/vocacao) sob a battle list
@@ -3068,7 +3061,22 @@ func _build_hud() -> void:
 		_estilo(Color(0.16, 0.10, 0.06, 0.95), Color(0.85, 0.65, 0.30), 8))
 	btn_menu.pressed.connect(func() -> void: _abrir_menu())
 	hud.add_child(btn_menu)
+	btn_menu_hud = btn_menu
 	_anchor(btn_menu, 0, 0, 0, 0, 12, 292, 262, 332)
+	# v16: pause/config logo abaixo do menu, sempre alcancavel
+	btn_pause_hud = Button.new()
+	btn_pause_hud.name = "BtnPause"
+	btn_pause_hud.text = "❚❚  Pause / Config"
+	btn_pause_hud.focus_mode = Control.FOCUS_NONE
+	btn_pause_hud.add_theme_font_size_override("font_size", 16)
+	btn_pause_hud.add_theme_stylebox_override("normal",
+		_estilo(Color(0.16, 0.10, 0.06, 0.95), Color(0.85, 0.65, 0.30), 8))
+	btn_pause_hud.add_theme_stylebox_override("pressed",
+		_estilo(Color(0.40, 0.26, 0.12, 0.95), Color(1.0, 0.85, 0.5), 8))
+	btn_pause_hud.pressed.connect(func() -> void: _abrir_pause())
+	hud.add_child(btn_pause_hud)
+	_anchor(btn_pause_hud, 0, 0, 0, 0, 12, 340, 262, 384)
+	_build_pause()
 	_refresh_hud(true)
 
 func _build_mapa_grande(_layer: CanvasLayer) -> void:
@@ -3142,6 +3150,8 @@ func _round(parent: Control, texto: String, ax: float, ay: float,
 	if texto != "":
 		var l := _label(p, texto, Vector2.ZERO, fonte_tam, Color.WHITE)
 		l.set_anchors_preset(Control.PRESET_FULL_RECT)
+		l.offset_left = 0; l.offset_top = 0
+		l.offset_right = 0; l.offset_bottom = 0
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return p
@@ -3279,8 +3289,8 @@ Criaturas eliminadas: %d" % [
 
 # ---------- gameplay ----------
 func _process(delta: float) -> void:
-	if not pronto:
-		return
+	if not pronto or pausado:
+		return  # v16 pause: mundo/IA/clima/animacao parados de verdade
 	swing_t = maxf(0.0, swing_t - delta)
 	acao_cd = maxf(0.0, acao_cd - delta)
 	hud_t = maxf(0.0, hud_t - delta)
@@ -3289,8 +3299,10 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): dir.x += 1
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): dir.y -= 1
 	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): dir.y += 1
-	if joy.length() > 0.15:
+	var mag_analog := 1.0
+	if joy.length() > 0.01:
 		dir = joy
+		mag_analog = 0.45 + 0.55 * joy.length()  # empurrar pouco = andar devagar
 	if mapa_aberto or (loja_overlay and loja_overlay.visible) \
 			or (menu_overlay and menu_overlay.visible) \
 			or (vocacao_overlay and vocacao_overlay.visible):
@@ -3298,7 +3310,7 @@ func _process(delta: float) -> void:
 	if dir.length() > 0.01:
 		dir = dir.normalized()
 		facing = dir
-		var vel := 6.4 if Input.is_key_pressed(KEY_SHIFT) else 4.6
+		var vel := (6.4 if Input.is_key_pressed(KEY_SHIFT) else 4.6) * mag_analog
 		var antes := p_pos
 		_mover(dir * vel * delta)
 		sis.registrar_movimento(antes.distance_to(p_pos))
@@ -3327,7 +3339,7 @@ func _process(delta: float) -> void:
 		_atualizar_anim("npc_%d" % ni, npcs[ni]["pos"], delta)
 	for m in sis.monstros_ativos:
 		if int(m["andar"]) == andar and String(m["estado"]) != "morto" \
-				and (m["pos"] as Vector2).distance_to(p_pos) < 34.0:
+				and (m["pos"] as Vector2).distance_to(p_pos) < [18.0, 26.0, 34.0, 44.0][int(cfg["qualidade"])]:
 			_atualizar_anim("mon_%d" % int(m["uid"]), m["pos"], delta)
 			if String(m["estado"]) == "atacando":
 				var am := _anim_estado("mon_%d" % int(m["uid"]))
@@ -3379,7 +3391,7 @@ func _process(delta: float) -> void:
 			mapa_grande.queue_redraw()
 	else:
 		if minimap and minimap_t <= 0.0:
-			minimap_t = 0.15
+			minimap_t = [0.40, 0.25, 0.15, 0.08][int(cfg["qualidade"])]
 			_atualizar_minimapa_tex()
 			minimap.queue_redraw()
 		if tela:
@@ -3772,10 +3784,64 @@ func _talk() -> void:
 		_log("%s: %s" % [String(def["nome"]), String(def["fala"])])
 		return
 
-func _unhandled_input
-(event: InputEvent) -> void:
+func _hud_escala() -> float:
+	return clampf(float(cfg["hud_escala"]), 0.8, 1.2)
+
+func _joy_raio() -> float:  # hud coords
+	return 60.0 * clampf(float(cfg["joy_tamanho"]), 0.8, 1.4)
+
+func _joy_centro_hud() -> Vector2:
+	var vp := get_viewport().get_visible_rect().size
+	return Vector2(joy_centro_atual.x,
+		vp.y / _hud_escala() + joy_centro_atual.y)
+
+func _joy_centro_global() -> Vector2:
+	return _joy_centro_hud() * _hud_escala()
+
+func _sobre_hud(pos: Vector2) -> bool:
+	# toque em painel/botao do HUD nao vira joystick nem alvo/falar
+	# (o ScreenTouch chega no _unhandled_input mesmo com o botao
+	# recebendo o mouse emulado — era o analogico "bugando").
+	for c in [hud_dir, hud_ms, hud_bt, hud_chat, hud_acoes,
+			btn_menu_hud, btn_pause_hud]:
+		if c and c.visible and c.get_global_rect().has_point(pos):
+			return true
+	return false
+
+func _janela_aberta() -> bool:
+	return pausado or mapa_aberto \
+		or (loja_overlay and loja_overlay.visible) \
+		or (menu_overlay and menu_overlay.visible) \
+		or (vocacao_overlay and vocacao_overlay.visible)
+
+func _joy_soltar() -> void:
+	joy_id = -1
+	joy = Vector2.ZERO
+	joy_centro_atual = JOY_CENTRO
+	_aplicar_joy()
+	_mover_knob(Vector2.ZERO)
+
+func _joy_atualizar(pos: Vector2) -> void:
+	# vetor do CENTRO da base (nao de onde o dedo caiu): direcao e
+	# forca batem com o que o knob mostra. Zona morta 12%.
+	var vetor := (pos - joy_origin) / (_joy_raio() * 1.15 * _hud_escala())
+	var len := vetor.length()
+	if len <= 0.12:
+		joy = Vector2.ZERO
+	else:
+		joy = vetor.normalized() * clampf((len - 0.12) / 0.88, 0.0, 1.0)
+	_mover_knob(vetor.limit_length(1.0))
+
+func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_M:
+		if event.keycode == KEY_P or (event.keycode == KEY_ESCAPE
+				and not mapa_aberto):
+			if pausado:
+				_fechar_pause()
+			else:
+				_abrir_pause()
+			return
+		if event.keycode == KEY_M and not pausado:
 			if mapa_aberto:
 				_fechar_mapa_grande()
 			else:
@@ -3784,14 +3850,33 @@ func _unhandled_input
 		if event.keycode == KEY_ESCAPE and mapa_aberto:
 			_fechar_mapa_grande()
 			return
+	if _janela_aberta():
+		if joy_id != -1:
+			_joy_soltar()
+		return  # janela aberta: toque nao mexe no mundo/analogico
 	var vp := get_viewport().get_visible_rect().size
 	if event is InputEventScreenTouch:
 		var t := event as InputEventScreenTouch
 		if t.pressed:
-			if t.position.x < vp.x * 0.32 and t.position.y > vp.y * 0.45:
-				joy_id = t.index; joy_origin = t.position
-			elif t.position.x > vp.x - 330.0:
-				pass  # painel direito: slots/botoes recebem o toque
+			var ph := t.position / _hud_escala()  # hud coords
+			var dist_base := ph.distance_to(_joy_centro_hud())
+			if joy_id == -1 and bool(cfg["joy_fixo"]) \
+					and dist_base <= _joy_raio() * 1.5:
+				joy_id = t.index
+				joy_origin = _joy_centro_global()
+				_joy_atualizar(t.position)
+			elif joy_id == -1 and not bool(cfg["joy_fixo"]) \
+					and ph.x < 300.0 and ph.y > vp.y / _hud_escala() - 300.0 \
+					and not _sobre_hud(t.position):
+				# flutuante: base nasce onde o dedo caiu (canto inf. esq.)
+				joy_id = t.index
+				joy_centro_atual = Vector2(clampf(ph.x, 70.0, 260.0),
+					clampf(ph.y - vp.y / _hud_escala(), -260.0, -70.0))
+				joy_origin = _joy_centro_global()
+				_aplicar_joy()
+				_joy_atualizar(t.position)
+			elif _sobre_hud(t.position):
+				pass  # painel direito/botoes/chat: o controle recebe
 			else:
 				var tile_toque := cam + (t.position - vp * 0.5) / tile_px
 				var alvo_toque := {}
@@ -3810,20 +3895,33 @@ func _unhandled_input
 				else:
 					_talk()
 		elif t.index == joy_id:
-			joy_id = -1; joy = Vector2.ZERO
-			_mover_knob(Vector2.ZERO)
+			_joy_soltar()
 	elif event is InputEventScreenDrag:
 		var d := event as InputEventScreenDrag
 		if d.index == joy_id:
-			joy = ((d.position - joy_origin) / 70.0).limit_length(1.0)
-			_mover_knob(joy)
+			_joy_atualizar(d.position)
 
 func _mover_knob(v: Vector2) -> void:
+	if not joy_knob:
+		return
+	var kr := 28.0 * clampf(float(cfg["joy_tamanho"]), 0.8, 1.4)
+	var c := joy_centro_atual + v * (_joy_raio() - kr)
+	joy_knob.offset_left = c.x - kr
+	joy_knob.offset_right = c.x + kr
+	joy_knob.offset_top = c.y - kr
+	joy_knob.offset_bottom = c.y + kr
+
+func _aplicar_joy() -> void:
+	if joy_base:
+		var r := _joy_raio()
+		joy_base.offset_left = joy_centro_atual.x - r
+		joy_base.offset_right = joy_centro_atual.x + r
+		joy_base.offset_top = joy_centro_atual.y - r
+		joy_base.offset_bottom = joy_centro_atual.y + r
+		joy_base.modulate = Color(1, 1, 1, float(cfg["joy_opacidade"]))
 	if joy_knob:
-		joy_knob.offset_left = 72.0 + v.x * 30.0
-		joy_knob.offset_right = 128.0 + v.x * 30.0
-		joy_knob.offset_top = -140.0 + v.y * 30.0
-		joy_knob.offset_bottom = -84.0 + v.y * 30.0
+		joy_knob.modulate = Color(1, 1, 1, float(cfg["joy_opacidade"]))
+	_mover_knob(joy)
 
 # ---------- save ----------
 # Formato novo: {"sis": sis.serializar(), "x", "y", "andar"} — ouro/XP/HP/
@@ -3834,7 +3932,7 @@ func _save() -> void:
 	if f:
 		f.store_string(JSON.stringify({"sis": sis.serializar(),
 			"x": p_pos.x, "y": p_pos.y, "andar": andar,
-			"marcadores": marcadores}))
+			"marcadores": marcadores, "config": cfg}))
 
 func _load_save() -> void:
 	p_pos = Vector2(MapaScript.SPAWN.x + 0.5, MapaScript.SPAWN.z + 0.5)
@@ -3865,6 +3963,10 @@ func _load_save() -> void:
 			maxi(0, int(data.get("potions", 0))))
 	if data.get("marcadores") is Array:
 		marcadores = data["marcadores"]
+	if data.get("config") is Dictionary:
+		for chave in cfg:
+			if (data["config"] as Dictionary).has(chave):
+				cfg[chave] = data["config"][chave]
 	andar = clampi(int(data.get("andar", 7)), 0, 15)
 	var sx := float(data.get("x", p_pos.x))
 	var sy := float(data.get("y", p_pos.y))
@@ -3906,11 +4008,13 @@ func _iniciar_audio() -> void:
 	add_child(musica_player)
 
 func _tocar_sfx(nome: String) -> void:
-	if audio_sfx.has(nome):
+	if bool(cfg["som"]) and audio_sfx.has(nome):
 		(audio_sfx[nome] as AudioStreamPlayer).play()
 
 func _atualizar_musica() -> void:
-	if not musica_player:
+	if not musica_player or not bool(cfg["musica"]):
+		if musica_player and musica_player.playing:
+			musica_player.stop()
 		return
 	var nome := "musica_subsolo"
 	if andar == 7:
@@ -4183,6 +4287,180 @@ func _guardar_loot_bau() -> void:
 	_log("Guardou %d itens de loot no bau da casa." % guardados)
 	_save(); _atualizar_menu(); _refresh_hud(true)
 
+
+# ---------- v16: pause / config qualidade / HUD ----------
+func _build_pause() -> void:
+	# camada propria no topo (50, acima do mapa 40): botoes alcancaveis
+	var camada := CanvasLayer.new(); camada.layer = 50; add_child(camada)
+	pause_overlay = Control.new()
+	pause_overlay.name = "PauseOverlay"
+	pause_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_overlay.visible = false
+	camada.add_child(pause_overlay)
+	var fundo := ColorRect.new()
+	fundo.color = Color(0.02, 0.02, 0.05, 0.82)
+	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pause_overlay.add_child(fundo)
+	var pp := _painel_overlay(pause_overlay, 920, 640)
+	_label(pp, "❚❚ PAUSADO — Configuracoes", Vector2(24, 14), 28,
+		Color(1, 0.88, 0.55))
+	_label(pp, "Qualidade, HUD e analogico. Salva automatico.",
+		Vector2(24, 50), 15, Color(0.92, 0.90, 0.82))
+	# coluna esquerda: qualidade + HUD + analogico
+	_label(pp, "Qualidade grafica", Vector2(24, 86), 18, Color(1, 0.88, 0.55))
+	var quals := ["Baixa", "Media", "Alta", "Ultra"]
+	for i in quals.size():
+		var qi := i
+		var b := _botao_overlay(pp, quals[i],
+			Vector2(24 + i * 104, 114), Vector2(96, 48),
+			func() -> void: _cfg_set("qualidade", qi))
+		b.name = "BtnQualidade_" + quals[i]
+	cfg_labels["qualidade"] = _label(pp, "", Vector2(24, 166), 14,
+		Color(0.85, 0.92, 1))
+	var linhas := [
+		["hud_escala", "Tamanho da HUD", 0.1],
+		["hud_opacidade", "Opacidade da HUD", 0.15],
+		["joy_tamanho", "Tamanho do analogico", 0.2],
+		["joy_opacidade", "Opacidade do analogico", 0.15],
+	]
+	for li in linhas.size():
+		var chave := String(linhas[li][0])
+		var passo := float(linhas[li][2])
+		var y := 202.0 + li * 62.0
+		_label(pp, String(linhas[li][1]), Vector2(24, y + 8), 16)
+		var bm := _botao_overlay(pp, "−", Vector2(300, y), Vector2(48, 48),
+			func() -> void: _cfg_passo(chave, -passo))
+		bm.name = "BtnMenos_" + chave
+		cfg_labels[chave] = _label(pp, "", Vector2(352, y + 10), 16,
+			Color(1, 0.95, 0.75))
+		var bp := _botao_overlay(pp, "+", Vector2(412, y), Vector2(48, 48),
+			func() -> void: _cfg_passo(chave, passo))
+		bp.name = "BtnMais_" + chave
+	var bf := _botao_overlay(pp, "", Vector2(24, 456), Vector2(436, 48),
+		func() -> void: _cfg_set("joy_fixo", not bool(cfg["joy_fixo"])))
+	bf.name = "BtnJoyFixo"
+	cfg_labels["joy_fixo"] = bf
+	# coluna direita: mostrar/esconder partes da HUD + audio
+	_label(pp, "Mostrar na HUD", Vector2(492, 86), 18, Color(1, 0.88, 0.55))
+	var toggles := [
+		["mostrar_missoes", "Missoes"], ["mostrar_battle", "Battle List"],
+		["mostrar_chat", "Chat"], ["mostrar_acoes", "Botoes de acao"],
+		["mostrar_painel", "Painel direito (minimapa/inventario)"],
+		["som", "Efeitos sonoros"], ["musica", "Musica"],
+	]
+	for ti in toggles.size():
+		var chave2 := String(toggles[ti][0])
+		var rotulo := String(toggles[ti][1])
+		var bt2 := _botao_overlay(pp, "",
+			Vector2(492, 114 + ti * 56), Vector2(404, 48),
+			func() -> void: _cfg_set(chave2, not bool(cfg[chave2])))
+		bt2.name = "BtnToggle_" + chave2
+		bt2.set_meta("rotulo", rotulo)
+		cfg_labels[chave2] = bt2
+	# rodape
+	var bc := _botao_overlay(pp, "▶ Continuar jogando",
+		Vector2(24, 564), Vector2(436, 56),
+		func() -> void: _fechar_pause())
+	bc.name = "BtnContinuar"
+	bc.add_theme_font_size_override("font_size", 20)
+	var bs := _botao_overlay(pp, "Salvar agora",
+		Vector2(492, 564), Vector2(404, 56),
+		func() -> void:
+			_save()
+			_log("Jogo salvo."))
+	bs.name = "BtnSalvarPause"
+
+func _abrir_pause() -> void:
+	if pausado or not pause_overlay:
+		return
+	pausado = true
+	if joy_id != -1:
+		_joy_soltar()
+	if musica_player:
+		musica_player.stream_paused = true
+	_atualizar_pause_labels()
+	pause_overlay.visible = true
+	_save()
+
+func _fechar_pause() -> void:
+	pausado = false
+	if pause_overlay:
+		pause_overlay.visible = false
+	if musica_player:
+		musica_player.stream_paused = false
+	_save()
+
+func _cfg_passo(chave: String, passo: float) -> void:
+	var limites := {"hud_escala": [0.8, 1.2], "hud_opacidade": [0.4, 1.0],
+		"joy_tamanho": [0.8, 1.4], "joy_opacidade": [0.3, 1.0]}
+	var lim: Array = limites[chave]
+	_cfg_set(chave, snappedf(clampf(float(cfg[chave]) + passo,
+		float(lim[0]), float(lim[1])), 0.01))
+
+func _cfg_set(chave: String, valor: Variant) -> void:
+	cfg[chave] = valor
+	_aplicar_config()
+	_atualizar_pause_labels()
+	_save()
+
+func _aplicar_config() -> void:
+	var q := clampi(int(cfg["qualidade"]), 0, 3)
+	cfg["qualidade"] = q
+	Engine.max_fps = [30, 60, 60, 120][q]
+	grade_tile = Vector2i(-99, -99)  # decor recalcula na nova qualidade
+	_aplicar_hud()
+	_aplicar_joy()
+	if musica_player:
+		musica_player.volume_db = -16.0 if bool(cfg["musica"]) else -80.0
+		if not bool(cfg["musica"]) and musica_player.playing:
+			musica_player.stop()
+	for nome in audio_sfx:
+		(audio_sfx[nome] as AudioStreamPlayer).volume_db = \
+			-6.0 if bool(cfg["som"]) else -80.0
+	if tela:
+		tela.queue_redraw()
+
+func _aplicar_hud() -> void:
+	if not hud_root:
+		return
+	var s := _hud_escala()
+	var vp := get_viewport().get_visible_rect().size
+	hud_root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	hud_root.position = Vector2.ZERO
+	hud_root.size = vp / s
+	hud_root.scale = Vector2(s, s)
+	hud_root.modulate = Color(1, 1, 1,
+		clampf(float(cfg["hud_opacidade"]), 0.4, 1.0))
+	if hud_ms: hud_ms.visible = bool(cfg["mostrar_missoes"])
+	if hud_bt: hud_bt.visible = bool(cfg["mostrar_battle"])
+	if hud_chat: hud_chat.visible = bool(cfg["mostrar_chat"])
+	if hud_acoes: hud_acoes.visible = bool(cfg["mostrar_acoes"])
+	if hud_dir: hud_dir.visible = bool(cfg["mostrar_painel"])
+
+func _atualizar_pause_labels() -> void:
+	if cfg_labels.has("qualidade"):
+		(cfg_labels["qualidade"] as Label).text = [
+			"Baixa: 30 FPS, menos decor/particulas, sem brilho",
+			"Media: 60 FPS, decor/particulas reduzidos",
+			"Alta: 60 FPS, tudo ligado",
+			"Ultra: ate 120 FPS, mais particulas/animacao"][int(cfg["qualidade"])]
+	for chave in ["hud_escala", "hud_opacidade", "joy_tamanho",
+			"joy_opacidade"]:
+		if cfg_labels.has(chave):
+			(cfg_labels[chave] as Label).text = "%d%%" % int(round(
+				float(cfg[chave]) * 100.0))
+	if cfg_labels.has("joy_fixo"):
+		(cfg_labels["joy_fixo"] as Button).text = \
+			"Analogico: Fixo no canto (toque p/ flutuante)" \
+			if bool(cfg["joy_fixo"]) else \
+			"Analogico: Flutuante, nasce no dedo (toque p/ fixo)"
+	for chave in ["mostrar_missoes", "mostrar_battle", "mostrar_chat",
+			"mostrar_acoes", "mostrar_painel", "som", "musica"]:
+		if cfg_labels.has(chave):
+			var b := cfg_labels[chave] as Button
+			b.text = "%s: %s" % [String(b.get_meta("rotulo")),
+				"Ligado" if bool(cfg[chave]) else "Desligado"]
+
 # ---------- prova (screenshot/dump sob demanda, nao roda no jogo normal) ----------
 # godot --path . --rendering-driver opengl3 -- --prova=/tmp/x.png --prova-pos=512,528,7
 func _prova_se_pedido() -> void:
@@ -4192,6 +4470,7 @@ func _prova_se_pedido() -> void:
 	var prova_loja := false
 	var prova_vocacao := false
 	var prova_menu := false
+	var prova_pause := false
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--prova="):
 			prova_path = arg.trim_prefix("--prova=")
@@ -4211,6 +4490,8 @@ func _prova_se_pedido() -> void:
 			prova_vocacao = true
 		elif arg == "--prova-menu":
 			prova_menu = true
+		elif arg == "--prova-pause":
+			prova_pause = true
 	if prova_path == "":
 		return
 	if pos_arg != "":
@@ -4239,6 +4520,8 @@ func _prova_se_pedido() -> void:
 		_abrir_loja("comerciante_capital")
 	if prova_vocacao:
 		_abrir_vocacao()
+	if prova_pause:
+		_abrir_pause()
 	if prova_menu:
 		sis.jogador["ouro"] = 9000
 		sis.comprar_casa(); sis.fundar_guild(); sis.recrutar_companheiro("ivo")
