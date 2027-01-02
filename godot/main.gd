@@ -138,7 +138,8 @@ var mapa_overlay: Control
 var mapa_tex: Texture2D
 var mapa_centro := Vector2.ZERO  # centro (tiles) do mapa grande assado
 const MAPA_SPANS := [140, 220, 340, 520, 1024]  # ultimo = continente inteiro
-var mapa_span := 2  # abre zoomado no jogador: da pra ARRASTAR (pan) e marcar
+const MAPA_STEPS := [1, 2, 2, 3, 6]  # amostragem do bake (v14.1: rapido)
+var mapa_span := 1  # abre zoomado no jogador: da pra ARRASTAR (pan) e marcar
 var mapa_andar := 7  # andar mostrado no mapa grande (botoes z-/z+)
 var marcadores: Array = []  # [{x,y,z,nome}] marcadores do jogador (salvos)
 var mapa_arrastando := false
@@ -147,7 +148,22 @@ var mapa_centro_ini := Vector2.ZERO
 var mapa_moveu := 0.0
 var mapa_bake_centro := Vector2(-9999, -9999)
 var lbl_mapa_titulo: Label
-var mapa_tex_completo: Texture2D  # cache do continente assado (1x)
+# v14.1: bake em FATIAS por frame + cache — abrir/zoom/z nao travam mais
+# a thread principal (antes: 3,3s abrindo, 8-30s no zoom = botoes mortos).
+var mapa_tex_centro := Vector2(-9999, -9999)  # o que a textura atual mostra
+var mapa_tex_span := 0
+var mapa_tex_andar := -1
+var mapa_cache := {}        # chave -> {tex, centro, span, andar}
+var mapa_cache_ordem: Array[String] = []
+var mapa_bake_gen := 0      # invalida bake velho quando pede outro
+var mapa_carregando := false
+var bake_img: Image
+var bake_params := {}
+var bake_linha := 0
+var mapa_sujo := true       # redraw do mapa so quando muda (nao todo frame)
+var mapa_redraw_t := 0.0
+var mapa_quest_cache := {}
+var mapa_vivos_cache := {}  # nome da hunt -> vivos (atualiza 1x/s)
 var prova_path := ""
 # v10.4: animacao de andar/ataque/dano/morte/idle + climas por bioma/hora
 var anim := {}        # chave -> {pos_ant, fase, dir, andando, ataque_t, dano_t}
@@ -1815,81 +1831,100 @@ func _hash_tile(x: int, y: int) -> int:
 
 func _assar_mapa(cx: int, cy: int, span_x: int, span_y: int,
 		px: int, z: int) -> ImageTexture:
-	var img := Image.create(span_x * px, span_y * px, false, Image.FORMAT_RGB8)
+	return ImageTexture.create_from_image(
+		_assar_mapa_img(cx, cy, span_x, span_y, px, z, 1))
+
+# Bake amostrado (step>1 pula tiles: span grande nao custa segundos).
+func _assar_mapa_img(cx: int, cy: int, span_x: int, span_y: int,
+		px: int, z: int, step: int) -> Image:
+	var amostras_x := int(ceil(float(span_x) / float(step)))
+	var amostras_y := int(ceil(float(span_y) / float(step)))
+	var img := Image.create(amostras_x * px, amostras_y * px, false,
+		Image.FORMAT_RGB8)
+	for jj in amostras_y:
+		_assar_linha(img, jj, cx, cy, span_x, span_y, px, z, step)
+	return img
+
+# Uma linha de amostras do bake. O mapa grande assa em FATIAS por frame
+# (orcamento de ms no _process): abrir/zoom/z nunca bloqueiam a UI.
+# (Thread nao serve: arrays const do mapa1024 nao sao thread-safe.)
+func _assar_linha(img: Image, jj: int, cx: int, cy: int, span_x: int,
+		span_y: int, px: int, z: int, step: int) -> void:
+	var amostras_x := int(ceil(float(span_x) / float(step)))
 	var x0 := cx - span_x / 2
 	var y0 := cy - span_y / 2
-	for j in span_y:
-		for i in span_x:
-			var tx := x0 + i
-			var ty := y0 + j
-			var b: int = mapa.bioma_em(tx, ty, z)
-			var cor: Color = MapaScript.BIOMA_COR[b]
-			var hsh := _hash_tile(tx, ty)
-			# variacao deterministica por tile (grama/pedra nao chapadas)
-			var v := 0.92 + float(hsh % 17) / 100.0
-			cor = Color(cor.r * v, cor.g * v, cor.b * v)
-			var ox := i * px
-			var oy := j * px
-			img.fill_rect(Rect2i(ox, oy, px, px), cor)
-			if px == 1:
-				continue
-			var escura := cor.darkened(0.35)
-			var clara := cor.lightened(0.30)
-			match b:
-				12:  # telhado: cumeeira + fileiras de telha
-					img.fill_rect(Rect2i(ox, oy, px, 1), clara)
-					img.fill_rect(Rect2i(ox, oy + px / 2, px, 1), escura)
-					if px >= 4:
-						img.fill_rect(Rect2i(ox + (hsh % px), oy + 1, 1, px - 1), escura)
-				13:  # rua/pavimento: junta da pedra + xadrez
-					if (tx + ty) % 2 == 0:
-						img.fill_rect(Rect2i(ox, oy, px, px), cor.lightened(0.07))
-					img.fill_rect(Rect2i(ox, oy + px - 1, px, 1), escura)
-					img.fill_rect(Rect2i(ox + px - 1, oy, 1, px), escura)
-				16, 24:  # parede/muralha: tijolo + topo claro
-					img.fill_rect(Rect2i(ox, oy, px, 1), clara)
-					img.fill_rect(Rect2i(ox, oy + px / 2, px, 1), escura)
-					img.fill_rect(Rect2i(ox + ((ty % 2) * px / 2), oy, 1, px), escura)
-				0, 28:  # agua/gelo: onda/brilho
-					if hsh % 3 == 0:
-						img.fill_rect(Rect2i(ox + 1, oy + px / 2, px - 2, 1), clara)
-				22:  # arvore: copa redonda sobre grama
-					img.fill_rect(Rect2i(ox, oy, px, px),
-						MapaScript.BIOMA_COR[1].darkened(0.10))
-					img.fill_rect(Rect2i(ox + 1, oy, px - 2, px - 1),
-						Color(0.10, 0.36, 0.14))
-					img.fill_rect(Rect2i(ox + 1, oy, px - 2, 1),
-						Color(0.22, 0.55, 0.24))
-				2:  # floresta: copas pontilhadas
-					if hsh % 2 == 0:
-						img.fill_rect(Rect2i(ox + 1, oy + 1, px - 2, px - 2),
-							Color(0.12, 0.40, 0.16))
-				27:  # estrada de terra: centro gasto
-					img.fill_rect(Rect2i(ox + px / 4, oy, px / 2, px), clara)
-				17, 26:  # madeira/ponte: tabuas
-					img.fill_rect(Rect2i(ox, oy + px / 2, px, 1), escura)
-					img.fill_rect(Rect2i(ox + px - 1, oy, 1, px), escura)
-				20, 21:  # escada: degraus bem marcados
-					img.fill_rect(Rect2i(ox, oy, px, px), Color(0.85, 0.70, 0.35))
-					for d in 3:
-						img.fill_rect(Rect2i(ox, oy + d * px / 3, px, 1),
-							Color(0.35, 0.25, 0.12))
-				10:  # lava: bolha clara
-					if hsh % 4 == 0:
-						img.fill_rect(Rect2i(ox + 1, oy + 1, 2, 2),
-							Color(1.0, 0.75, 0.25))
-				15, 23, 25:  # montanha/rocha/colina: face sombreada
-					img.fill_rect(Rect2i(ox + px / 2, oy, px / 2, px), escura)
-					img.fill_rect(Rect2i(ox, oy, px / 2, 1), clara)
-				30, 11:  # cristal: brilho
-					if hsh % 3 == 0:
-						img.set_pixel(ox + px / 2, oy + px / 2, Color.WHITE)
-				1, 7, 3, 4, 5, 6, 14:  # chao natural: pontinhos
-					if hsh % 5 == 0:
-						img.set_pixel(ox + hsh % px, oy + (hsh / 7) % px, escura)
-					elif hsh % 7 == 0:
-						img.set_pixel(ox + (hsh / 3) % px, oy + hsh % px, clara)
-	return ImageTexture.create_from_image(img)
+	var j := jj * step
+	for ii in amostras_x:
+		var i := ii * step
+		var tx := x0 + i + step / 2
+		var ty := y0 + j + step / 2
+		var b: int = mapa.bioma_em(tx, ty, z)
+		var cor: Color = MapaScript.BIOMA_COR[b]
+		var hsh := _hash_tile(tx, ty)
+		# variacao deterministica por tile (grama/pedra nao chapadas)
+		var v := 0.92 + float(hsh % 17) / 100.0
+		cor = Color(cor.r * v, cor.g * v, cor.b * v)
+		var ox := ii * px
+		var oy := jj * px
+		img.fill_rect(Rect2i(ox, oy, px, px), cor)
+		if px == 1 or step > 1:
+			continue  # amostrado: so cor base (detalhe e do zoom perto)
+		var escura := cor.darkened(0.35)
+		var clara := cor.lightened(0.30)
+		match b:
+			12:  # telhado: cumeeira + fileiras de telha
+				img.fill_rect(Rect2i(ox, oy, px, 1), clara)
+				img.fill_rect(Rect2i(ox, oy + px / 2, px, 1), escura)
+				if px >= 4:
+					img.fill_rect(Rect2i(ox + (hsh % px), oy + 1, 1, px - 1), escura)
+			13:  # rua/pavimento: junta da pedra + xadrez
+				if (tx + ty) % 2 == 0:
+					img.fill_rect(Rect2i(ox, oy, px, px), cor.lightened(0.07))
+				img.fill_rect(Rect2i(ox, oy + px - 1, px, 1), escura)
+				img.fill_rect(Rect2i(ox + px - 1, oy, 1, px), escura)
+			16, 24:  # parede/muralha: tijolo + topo claro
+				img.fill_rect(Rect2i(ox, oy, px, 1), clara)
+				img.fill_rect(Rect2i(ox, oy + px / 2, px, 1), escura)
+				img.fill_rect(Rect2i(ox + ((ty % 2) * px / 2), oy, 1, px), escura)
+			0, 28:  # agua/gelo: onda/brilho
+				if hsh % 3 == 0:
+					img.fill_rect(Rect2i(ox + 1, oy + px / 2, px - 2, 1), clara)
+			22:  # arvore: copa redonda sobre grama
+				img.fill_rect(Rect2i(ox, oy, px, px),
+					MapaScript.BIOMA_COR[1].darkened(0.10))
+				img.fill_rect(Rect2i(ox + 1, oy, px - 2, px - 1),
+					Color(0.10, 0.36, 0.14))
+				img.fill_rect(Rect2i(ox + 1, oy, px - 2, 1),
+					Color(0.22, 0.55, 0.24))
+			2:  # floresta: copas pontilhadas
+				if hsh % 2 == 0:
+					img.fill_rect(Rect2i(ox + 1, oy + 1, px - 2, px - 2),
+						Color(0.12, 0.40, 0.16))
+			27:  # estrada de terra: centro gasto
+				img.fill_rect(Rect2i(ox + px / 4, oy, px / 2, px), clara)
+			17, 26:  # madeira/ponte: tabuas
+				img.fill_rect(Rect2i(ox, oy + px / 2, px, 1), escura)
+				img.fill_rect(Rect2i(ox + px - 1, oy, 1, px), escura)
+			20, 21:  # escada: degraus bem marcados
+				img.fill_rect(Rect2i(ox, oy, px, px), Color(0.85, 0.70, 0.35))
+				for d in 3:
+					img.fill_rect(Rect2i(ox, oy + d * px / 3, px, 1),
+						Color(0.35, 0.25, 0.12))
+			10:  # lava: bolha clara
+				if hsh % 4 == 0:
+					img.fill_rect(Rect2i(ox + 1, oy + 1, 2, 2),
+						Color(1.0, 0.75, 0.25))
+			15, 23, 25:  # montanha/rocha/colina: face sombreada
+				img.fill_rect(Rect2i(ox + px / 2, oy, px / 2, px), escura)
+				img.fill_rect(Rect2i(ox, oy, px / 2, 1), clara)
+			30, 11:  # cristal: brilho
+				if hsh % 3 == 0:
+					img.set_pixel(ox + px / 2, oy + px / 2, Color.WHITE)
+			1, 7, 3, 4, 5, 6, 14:  # chao natural: pontinhos
+				if hsh % 5 == 0:
+					img.set_pixel(ox + hsh % px, oy + (hsh / 7) % px, escura)
+				elif hsh % 7 == 0:
+					img.set_pixel(ox + (hsh / 3) % px, oy + hsh % px, clara)
 
 func _minimap_span() -> Vector2i:
 	var sx: int = MINIMAP_ZOOMS[minimap_zoom]
@@ -2005,12 +2040,20 @@ func _abrir_mapa_grande() -> void:
 	mapa_aberto = true
 	mapa_andar = andar
 	mapa_centro = Vector2(512, 512) if MAPA_SPANS[mapa_span] >= 1024 else p_pos
-	_assar_mapa_grande()
+	_atualizar_cache_mapa()
+	_assar_mapa_grande()  # cache ou fatias: abrir nao trava (v14.1)
 	_atualizar_titulo_mapa()
 	if mapa_overlay:
 		mapa_overlay.visible = true
 	if mapa_grande:
 		mapa_grande.queue_redraw()
+
+func _atualizar_cache_mapa() -> void:
+	# quest !/? + vivos por hunt: 1x ao abrir e 1x/s (antes: todo frame)
+	mapa_quest_cache = _npcs_quest()
+	mapa_vivos_cache.clear()
+	for hunt in MapaScript.HUNTS:
+		mapa_vivos_cache[String(hunt[0])] = _vivos_na_hunt(hunt)
 
 func _atualizar_titulo_mapa() -> void:
 	if lbl_mapa_titulo:
@@ -2074,14 +2117,8 @@ func _mapa_input(ev: InputEvent) -> void:
 			_mapa_soltar(mb.position)
 	elif ev is InputEventMouseMotion and mapa_arrastando:
 		_mapa_arrastar((ev as InputEventMouseMotion).position)
-	elif ev is InputEventScreenTouch:
-		var st := ev as InputEventScreenTouch
-		if st.pressed:
-			_mapa_comecar_arrasto(st.position)
-		else:
-			_mapa_soltar(st.position)
-	elif ev is InputEventScreenDrag and mapa_arrastando:
-		_mapa_arrastar((ev as InputEventScreenDrag).position)
+	# v14.1: SEM ScreenTouch/Drag aqui — o iOS emula mouse do toque e os
+	# dois eventos juntos criavam+apagavam o marcador e reiniciavam o pan.
 
 func _mapa_comecar_arrasto(pos: Vector2) -> void:
 	mapa_arrastando = true
@@ -2101,16 +2138,18 @@ func _mapa_arrastar(pos: Vector2) -> void:
 		delta.y / mapa_grande.size.y * span_y)
 	mapa_centro.x = clampf(mapa_centro.x, 0.0, 1024.0)
 	mapa_centro.y = clampf(mapa_centro.y, 0.0, 1024.0)
-	if mapa_centro.distance_to(mapa_bake_centro) > span_x * 0.22:
-		_assar_mapa_grande()
+	# pan NAO assa nada: a textura atual e desenhada deslocada (v14.1)
+	mapa_sujo = true
 	mapa_grande.queue_redraw()
 
 func _mapa_soltar(pos: Vector2) -> void:
 	var foi_toque := mapa_arrastando and mapa_moveu < 14.0
 	mapa_arrastando = false
-	_assar_mapa_grande()
 	if foi_toque:
 		_alternar_marcador(_mapa_tile_de_tela(mapa_grande, pos))
+	elif mapa_centro.distance_to(mapa_tex_centro) > MAPA_SPANS[mapa_span] * 0.18:
+		_assar_mapa_grande()  # so ao soltar, em fatias
+	mapa_sujo = true
 	if mapa_grande:
 		mapa_grande.queue_redraw()
 
@@ -2151,32 +2190,109 @@ func _zoom_mapa_grande(delta_zoom: int) -> void:
 	if mapa_grande:
 		mapa_grande.queue_redraw()
 
+func _mapa_chave_cache() -> String:
+	# centro arredondado p/ grade: pan pequeno reusa a mesma textura
+	var span_x: int = MAPA_SPANS[mapa_span]
+	var grade := maxi(16, span_x / 4)
+	return "%d_%d_%d_%d" % [mapa_andar, span_x,
+		int(round(mapa_centro.x / grade)) * grade,
+		int(round(mapa_centro.y / grade)) * grade]
+
 func _assar_mapa_grande() -> void:
+	# v14.1: NAO assa na thread principal. Cache hit = instantaneo;
+	# miss = bake em fatias por frame e a textura velha segue desenhada
+	# deslocada/escalada (pan/zoom respondem na hora, botoes vivos).
+	mapa_sujo = true
+	var chave := _mapa_chave_cache()
+	if mapa_cache.has(chave):
+		var ent: Dictionary = mapa_cache[chave]
+		mapa_tex = ent["tex"]; mapa_tex_centro = ent["centro"]
+		mapa_tex_span = int(ent["span"]); mapa_tex_andar = int(ent["andar"])
+		mapa_bake_centro = mapa_tex_centro
+		mapa_carregando = false
+		mapa_bake_gen += 1  # cancela bake pendente de outra regiao
+		return
+	mapa_bake_gen += 1
+	mapa_carregando = true
 	var span_x: int = MAPA_SPANS[mapa_span]
 	var span_y := int(round(span_x * 0.62))
+	var step: int = MAPA_STEPS[mapa_span]
+	var px := 4 if step == 1 else 3
 	mapa_bake_centro = mapa_centro
-	if span_x >= 1024 and mapa_andar == 7:
-		# continente inteiro: assa 1x e guarda (1024x635 tiles)
-		if mapa_tex_completo == null:
-			mapa_tex_completo = _assar_mapa(512, 512, 1024, 635, 1, 7)
-		mapa_tex = mapa_tex_completo
+	bake_params = {"gen": mapa_bake_gen, "chave": chave,
+		"cx": int(floor(mapa_centro.x)), "cy": int(floor(mapa_centro.y)),
+		"span_x": span_x, "span_y": span_y, "px": px, "z": mapa_andar,
+		"step": step, "centro": mapa_centro,
+		"amostras_y": int(ceil(float(span_y) / float(step)))}
+	bake_img = Image.create(
+		int(ceil(float(span_x) / float(step))) * px,
+		int(ceil(float(span_y) / float(step))) * px, false,
+		Image.FORMAT_RGB8)
+	bake_linha = 0
+
+func _bake_fatia() -> void:
+	# assa linhas ate gastar ~6ms; resto fica pros proximos frames
+	if not mapa_carregando or bake_img == null:
 		return
-	mapa_tex = _assar_mapa(int(floor(mapa_centro.x)), int(floor(mapa_centro.y)),
-		span_x, span_y, 4, mapa_andar)
+	var t0 := Time.get_ticks_msec()
+	while bake_linha < int(bake_params["amostras_y"]):
+		_assar_linha(bake_img, bake_linha, int(bake_params["cx"]),
+			int(bake_params["cy"]), int(bake_params["span_x"]),
+			int(bake_params["span_y"]), int(bake_params["px"]),
+			int(bake_params["z"]), int(bake_params["step"]))
+		bake_linha += 1
+		if Time.get_ticks_msec() - t0 >= 6:
+			return
+	var img := bake_img
+	bake_img = null
+	_bake_mapa_pronto(int(bake_params["gen"]), String(bake_params["chave"]),
+		img, bake_params["centro"], int(bake_params["span_x"]),
+		int(bake_params["z"]))
+
+func _bake_mapa_pronto(gen: int, chave: String, img: Image,
+		centro: Vector2, span_x: int, andar_bake: int) -> void:
+	var tex := ImageTexture.create_from_image(img)
+	mapa_cache[chave] = {"tex": tex, "centro": centro, "span": span_x,
+		"andar": andar_bake}
+	mapa_cache_ordem.erase(chave)
+	mapa_cache_ordem.append(chave)
+	while mapa_cache_ordem.size() > 10:
+		mapa_cache.erase(mapa_cache_ordem.pop_front())
+	if gen == mapa_bake_gen:
+		mapa_tex = tex; mapa_tex_centro = centro
+		mapa_tex_span = span_x; mapa_tex_andar = andar_bake
+		mapa_carregando = false
+		mapa_sujo = true
+		if mapa_grande:
+			mapa_grande.queue_redraw()
 
 func _desenhar_mapa_grande(c: Control) -> void:
 	# mapa grande da regiao: tiles detalhados + casinhas (telhado real do
 	# tile), NPCs com nome, hunts/spawns com criaturas, cidades, jogador.
 	var w := c.size.x; var h := c.size.y
 	c.draw_rect(Rect2(0, 0, w, h), Color(0.04, 0.06, 0.10))
-	if mapa_tex:
-		c.draw_texture_rect(mapa_tex, Rect2(0, 0, w, h), false)
 	var span_x: float = MAPA_SPANS[mapa_span]
 	var span_y := span_x * 0.62
+	if mapa_tex and mapa_tex_span > 0:
+		# textura do bake anterior deslocada/escalada p/ centro/zoom atuais:
+		# pan e zoom respondem na hora enquanto o bake novo assa em fatias
+		var escala := float(mapa_tex_span) / span_x
+		var tam := Vector2(w, h) * escala
+		var pos_tex := Vector2(w, h) * 0.5 + Vector2(
+			(mapa_tex_centro.x - mapa_centro.x) / span_x * w,
+			(mapa_tex_centro.y - mapa_centro.y) / span_y * h) - tam * 0.5
+		c.draw_texture_rect(mapa_tex, Rect2(pos_tex, tam), false)
+	if mapa_carregando:
+		c.draw_string_outline(fonte, Vector2(w * 0.5 - 110, 28),
+			"Carregando mapa...", HORIZONTAL_ALIGNMENT_CENTER, 220.0, 17,
+			4, Color.BLACK)
+		c.draw_string(fonte, Vector2(w * 0.5 - 110, 28),
+			"Carregando mapa...", HORIZONTAL_ALIGNMENT_CENTER, 220.0, 17,
+			Color(1, 0.92, 0.70))
 	var conv := func(pos: Vector2) -> Vector2:
 		return Vector2((pos.x - mapa_centro.x) / span_x + 0.5,
 			(pos.y - mapa_centro.y) / span_y + 0.5) * Vector2(w, h)
-	var quest_npcs := _npcs_quest()
+	var quest_npcs := mapa_quest_cache
 	# hunts/spawns do andar: circulo da area + nome + criaturas
 	for hunt in MapaScript.HUNTS:
 		if int(hunt[3]) != mapa_andar:
@@ -2197,7 +2313,8 @@ func _desenhar_mapa_grande(c: Control) -> void:
 				c.draw_arc(pp, 4.0, 0, TAU, 12, Color.WHITE, 1.2)
 		var rotulo := String(hunt[0])
 		var rotulo2 := "respawn: %s · vivos %d" % [
-			", ".join(PackedStringArray(hunt[5])), _vivos_na_hunt(hunt)]
+			", ".join(PackedStringArray(hunt[5])),
+			int(mapa_vivos_cache.get(String(hunt[0]), 0))]
 		c.draw_string_outline(fonte, hp + Vector2(-170, -raio_px - 22), rotulo,
 			HORIZONTAL_ALIGNMENT_CENTER, 340.0, 15, 4, Color.BLACK)
 		c.draw_string(fonte, hp + Vector2(-170, -raio_px - 22), rotulo,
@@ -2245,7 +2362,7 @@ func _desenhar_mapa_grande(c: Control) -> void:
 		c.draw_circle(np, 4.5, Color(1.0, 0.85, 0.25))
 		c.draw_arc(np, 4.5, 0, TAU, 14, Color(0.25, 0.18, 0.05), 1.2)
 		var marca := String(quest_npcs.get(String(n["id"]), ""))
-		if span_x > 220 and marca == "":
+		if span_x >= 220 and marca == "":
 			continue  # zoom longe: so quest marcada, nome so de perto
 		var nome := String(n["nome"]) + (" " + marca if marca != "" else "")
 		c.draw_string_outline(fonte, np + Vector2(-60, -9), nome,
@@ -2573,25 +2690,28 @@ func _build_hud() -> void:
 	_anchor(btn_menu, 0, 0, 0, 0, 12, 292, 262, 332)
 	_refresh_hud(true)
 
-func _build_mapa_grande(layer: CanvasLayer) -> void:
+func _build_mapa_grande(_layer: CanvasLayer) -> void:
 	# overlay do mapa grande: toque no minimapa (ou tecla M) abre; X/Esc fecha
+	# v14.1: CanvasLayer PROPRIA no topo (40) — nenhum overlay do HUD
+	# (loja/menu/vocacao) fica por cima dos botoes do mapa.
+	var camada := CanvasLayer.new(); camada.layer = 40; add_child(camada)
 	mapa_overlay = Control.new()
 	mapa_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mapa_overlay.visible = false
-	layer.add_child(mapa_overlay)
+	camada.add_child(mapa_overlay)
 	var fundo := ColorRect.new()
 	fundo.color = Color(0.02, 0.02, 0.05, 0.88)
 	fundo.set_anchors_preset(Control.PRESET_FULL_RECT)
 	mapa_overlay.add_child(fundo)
 	var titulo := _label(mapa_overlay, "MAPA — arraste p/ mover · toque = marcador",
-		Vector2(24, 10), 20, Color(1, 0.88, 0.55))
+		Vector2(24, 22), 20, Color(1, 0.88, 0.55))
 	titulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lbl_mapa_titulo = titulo
 	mapa_grande = MapaGrande.new(); mapa_grande.jogo = self
 	mapa_grande.mouse_filter = Control.MOUSE_FILTER_STOP
 	mapa_grande.gui_input.connect(_mapa_input)
 	mapa_overlay.add_child(mapa_grande)
-	_anchor(mapa_grande, 0, 0, 1, 1, 24, 44, -24, -64)
+	_anchor(mapa_grande, 0, 0, 1, 1, 24, 80, -24, -64)
 	var legenda := _label(mapa_overlay,
 		"Arrastar: mover mapa · Toque: marcador (toque de novo apaga) · Vermelho: hunt + respawn dos animais · Dourado: cidade/NPC · ! quest · z-/z+: andar",
 		Vector2(24, 0), 15, Color(0.95, 0.92, 0.82))
@@ -2599,20 +2719,23 @@ func _build_mapa_grande(layer: CanvasLayer) -> void:
 	legenda.offset_left = 24; legenda.offset_top = -52
 	legenda.offset_right = 1100; legenda.offset_bottom = -24
 	legenda.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for zb in [["X", Vector2(-64, 8)], ["+", Vector2(-124, 8)],
-			["-", Vector2(-184, 8)], ["z+", Vector2(-244, 8)],
-			["z-", Vector2(-304, 8)]]:
+	for zb in [["X", Vector2(-80, 14)], ["+", Vector2(-156, 14)],
+			["-", Vector2(-232, 14)], ["z+", Vector2(-308, 14)],
+			["z-", Vector2(-384, 14)]]:
 		var btn := Button.new()
 		btn.text = String(zb[0])
-		btn.size = Vector2(52, 40)
-		btn.add_theme_font_size_override("font_size", 22)
+		btn.name = "BtnMapa_" + String(zb[0]).replace("+", "mais").replace("-", "menos")
+		btn.size = Vector2(68, 54)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.mouse_filter = Control.MOUSE_FILTER_STOP
+		btn.add_theme_font_size_override("font_size", 26)
 		btn.add_theme_stylebox_override("normal",
 			_estilo(Color(0.16, 0.10, 0.06, 0.95), Color(0.85, 0.65, 0.30), 8))
 		btn.add_theme_stylebox_override("pressed",
 			_estilo(Color(0.40, 0.26, 0.12, 0.95), Color(1.0, 0.85, 0.5), 8))
 		mapa_overlay.add_child(btn)
 		var off: Vector2 = zb[1]
-		_anchor(btn, 1, 0, 1, 0, off.x, off.y, off.x + 52, off.y + 40)
+		_anchor(btn, 1, 0, 1, 0, off.x, off.y, off.x + 68, off.y + 54)
 		if String(zb[0]) == "X":
 			btn.pressed.connect(func() -> void: _fechar_mapa_grande())
 		elif String(zb[0]) == "+":
@@ -2846,14 +2969,26 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_MINUS) or Input.is_key_pressed(KEY_KP_SUBTRACT):
 		tile_px = clampf(tile_px - delta * 22.0, 30.0, 58.0); grade_tile = Vector2i(-99, -99)
 	minimap_t -= delta
-	if minimap and minimap_t <= 0.0:
-		minimap_t = 0.15
-		_atualizar_minimapa_tex()
-		minimap.queue_redraw()
-	if mapa_aberto and mapa_grande:
-		mapa_grande.queue_redraw()
-	if tela:
-		tela.queue_redraw()
+	if mapa_carregando:
+		_bake_fatia()  # ~6ms/frame: mapa assa sem travar botoes/pan
+	if mapa_aberto:
+		# v14.1: mapa aberto nao redesenha mundo/minimapa por baixo nem o
+		# mapa todo frame (era o "lento/travando dentro do mapa")
+		mapa_redraw_t -= delta
+		if mapa_redraw_t <= 0.0:
+			mapa_redraw_t = 1.0
+			_atualizar_cache_mapa()
+			mapa_sujo = true
+		if mapa_sujo and mapa_grande:
+			mapa_sujo = false
+			mapa_grande.queue_redraw()
+	else:
+		if minimap and minimap_t <= 0.0:
+			minimap_t = 0.15
+			_atualizar_minimapa_tex()
+			minimap.queue_redraw()
+		if tela:
+			tela.queue_redraw()
 	_refresh_hud()
 
 func _livre(pos: Vector2) -> bool:

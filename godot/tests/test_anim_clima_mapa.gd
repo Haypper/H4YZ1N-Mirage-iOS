@@ -111,6 +111,11 @@ func _init() -> void:
 		"abre zoomado no jogador (arrastavel)")
 	check(jogo.mapa_centro.distance_to(jogo.p_pos) < 1.0,
 		"centro no jogador")
+	# v14.1: bake em fatias — espera terminar sem bloquear a abertura
+	var espera := 0
+	while jogo.mapa_carregando and espera < 900:
+		await process_frame
+		espera += 1
 	check(jogo.mapa_tex != null, "textura do mapa completo assada")
 	jogo._zoom_mapa_grande(-1)
 	check(jogo.MAPA_SPANS[jogo.mapa_span] < 1024, "zoom aproxima")

@@ -241,6 +241,8 @@ func _cidade_tile(x: int, y: int, z: int) -> int:
 	for c in CIDADES:
 		var cx := int(c[1]); var cy := int(c[2]); var raio := int(c[3])
 		var dx := x - cx; var dy := y - cy
+		if dx > raio + 3 or dx < -raio - 3 or dy > raio + 3 or dy < -raio - 3:
+			continue  # rejeicao por caixa (mesmo resultado, sem sqrt)
 		var dist := sqrt(float(dx * dx + dy * dy))
 		if dist > raio + 3.0:
 			continue
@@ -407,6 +409,11 @@ func _estrada(x: int, y: int) -> bool:
 	var p := Vector2(x, y)
 	for i in range(1, CIDADES.size()):
 		var destino := Vector2(int(CIDADES[i][1]), int(CIDADES[i][2]))
+		# rejeicao por caixa do segmento (+3): fora dela nao e estrada
+		if x < minf(cap.x, destino.x) - 3.0 or x > maxf(cap.x, destino.x) + 3.0 \
+				or y < minf(cap.y, destino.y) - 3.0 \
+				or y > maxf(cap.y, destino.y) + 3.0:
+			continue
 		var ab := destino - cap
 		var t := clampf((p - cap).dot(ab) / ab.length_squared(), 0.0, 1.0)
 		if (cap + ab * t).distance_squared_to(p) < 6.5:
@@ -517,6 +524,8 @@ func _sala_hunt(x: int, y: int, z: int) -> bool:
 			continue
 		var dx := x - int(h[1]); var dy := y - int(h[2])
 		var raio := int(h[4])
+		if dx > raio or dx < -raio or dy > raio or dy < -raio:
+			continue
 		if dx * dx + dy * dy <= raio * raio:
 			return true
 	return false
