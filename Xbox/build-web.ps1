@@ -3,7 +3,7 @@
 # Chamado pelo target ExportarJogoWeb do csproj. Se o export ja existe
 # (workflow novo exportou antes), nao refaz.
 $ErrorActionPreference = "Stop"
-Write-Host "build-web: inicio (export Web Godot)"
+Write-Host "::warning::build-web inicio (export Web Godot)"
 trap { Write-Host "::error::build-web falhou: $($_.Exception.Message)"; exit 1 }
 $raiz = Split-Path -Parent $PSScriptRoot
 $jogo = Join-Path $PSScriptRoot "H4MiragemXbox\jogo"
@@ -41,4 +41,5 @@ if ($LASTEXITCODE -ne 0) {
 foreach ($ext in @("index.html", "index.js", "index.wasm", "index.pck")) {
     if (-not (Test-Path (Join-Path $jogo $ext))) { throw "export Web sem $ext" }
 }
+Write-Host "::warning::build-web export ok"
 Get-ChildItem $jogo | Select-Object Name, Length

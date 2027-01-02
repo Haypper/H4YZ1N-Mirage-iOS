@@ -71,4 +71,10 @@
    <Content Include="jogo\index.*" />
   </ItemGroup>
  </Target>
+ <Target Name="MarcadorCoreCompile" AfterTargets="CoreCompile">
+  <Exec Command="echo ::warning::etapa CoreCompile ok" />
+ </Target>
+ <Target Name="MarcadorBuild" AfterTargets="Build">
+  <Exec Command="echo ::warning::etapa Build ok" />
+ </Target>
 </Project>
