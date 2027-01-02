@@ -27,3 +27,4 @@ bash godot/tools/build_ios.sh
 
 # v17.1.0 mochila abre/equipa/dropa (container com conteudo)
 # v18.0.0 som/bosses/dungeons/montarias/PvP arena offline/polimento
+# v19.0.0 online completo: login/personagens PvP-PvE/amigos/party/troca/casas/perfil/guildas/leilao/correio/ranking/eventos/conquistas/loja/admin+site sincronizado
