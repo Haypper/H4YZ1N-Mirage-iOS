@@ -22,3 +22,5 @@ bash godot/tools/build_ios.sh
 # v15.0.0 cidades subterraneas z8-15 NPCs/quests + mapa base sem preto + catalogo 1978 itens
 
 # v16.0.0 modelos unicos por item + pause/config qualidade/HUD + analogico corrigido
+
+# v17.0.0 segurar inspeciona item + arrastar p/ chao dropa + loja NPC inspeciona
