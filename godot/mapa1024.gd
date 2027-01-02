@@ -10,16 +10,22 @@ extends RefCounted
 ## Andares: z0 topo de torre/pico · z1-z2 torres · z3 picos · z4 montanha
 ## z5 colinas altas · z6 telhados/muralhas/colinas · z7 SUPERFICIE (18 cidades)
 ## z8-z9 cavernas · z10-z11 masmorras · z12 catacumbas · z13 gruta de cristal
-## z14 lava · z15 fundo (boss).
+## z14 lava · z15 fundo (boss). Cada andar do subsolo (z8-z15) tem 1 cidade
+## subterranea de verdade (muralha/portoes/praca/ruas/casas) ligada por
+## corredor andavel ao hub (531,530), o pouso da escada da Capital.
 ##
 ## API (outros setores):
 ##   carregar() -> bool            carregado() -> bool
 ##   bioma_em(x,y,z) -> int        tile_em = alias
 ##   andavel(x,y,z) -> bool        (agua/lava/parede/montanha/arvore bloqueiam)
 ##   nome_bioma(x,y,z) -> String   cidade_mais_perto(x,y) -> String ("" se longe)
+##   cidade_subterranea_mais_perto(x,y,z) -> String ("" se longe/outro andar)
+##   todas_cidades() -> [{nome,x,y,z,raio,subterranea},...] (18 + 8 = 26)
+##   casa_em(x,y,z=7) -> Dictionary  casa no tile (z7 superficie, z8-15 subsolo)
 ##   portal_em(x,y,z) -> int       andar destino ou -1
 ##   portal_destino(x,y,z) -> Vector3i  tile de pouso ou (-1,-1,-1)
 ##   CIDADES: [[nome,x,y,raio],...]  SPAWN: Vector3 (x,0,y) na Capital, z7
+##   CIDADES_SUBTERRANEAS: [[nome,x,y,z,raio],...] 1 por andar z8..z15
 ##   HUNTS: [[nome,x,y,z,raio,[criaturas]],...] spawns por andar
 ##   BIOMA_NOME / BIOMA_COR / BIOMA_ANDAVEL indexados pelo id do tile.
 
@@ -107,6 +113,23 @@ const CIDADES := [
 	["Cidade das Dunas", 150, 760, 28],
 	["Porto do Sul", 880, 700, 28],
 ]
+
+# nome, x, y, z, raio da muralha — 1 cidade subterranea por andar z8..z15,
+# mesmo desenho das da superficie (anel c/ 4 portoes, praca, ruas em cruz,
+# casas entraveis) e corredor largura 3 ate o hub (531,530) do andar.
+const CIDADES_SUBTERRANEAS := [
+	["Cidade das Cavernas", 430, 530, 8, 34],
+	["Vila da Pedra Funda", 620, 430, 9, 32],
+	["Cidade das Masmorras", 512, 620, 10, 34],
+	["Porto Sem Sol", 380, 600, 11, 32],
+	["Cidade dos Tumulos", 430, 512, 12, 34],
+	["Vila de Cristal", 560, 560, 13, 32],
+	["Forja do Abismo", 600, 600, 14, 32],
+	["Capital do Fundo", 512, 430, 15, 36],
+]
+# hub do subsolo: pouso da escada da Capital (512+19, 512+18) em z8..z15;
+# os corredores existentes ligam as escadas das 18 cidades ate aqui.
+const HUB_SUBSOLO := Vector2i(531, 530)
 
 # nome, x, y, z, raio, criaturas (nomes casam com o loot de sistemas2048.gd)
 const HUNTS := [
@@ -235,6 +258,33 @@ func cidade_mais_perto(x: int, y: int) -> String:
 			melhor = String(c[0])
 	return melhor if bd <= 110 * 110 else ""
 
+## Cidade subterranea mais perto NO MESMO andar (mesmo raio de 110 da
+## superficie); "" se longe ou se o andar nao tem cidade subterranea.
+func cidade_subterranea_mais_perto(x: int, y: int, z: int) -> String:
+	var melhor := ""
+	var bd := 1 << 30
+	for c in CIDADES_SUBTERRANEAS:
+		if int(c[3]) != z:
+			continue
+		var d := (x - int(c[1])) * (x - int(c[1])) + (y - int(c[2])) * (y - int(c[2]))
+		if d < bd:
+			bd = d
+			melhor = String(c[0])
+	return melhor if bd <= 110 * 110 else ""
+
+## Todas as cidades (18 da superficie z7 + 8 subterraneas) num formato so:
+## [{nome, x, y, z, raio, subterranea}, ...] — p/ mapa/HUD/NPC nao misturar
+## os formatos de CIDADES [nome,x,y,raio] e CIDADES_SUBTERRANEAS [nome,x,y,z,raio].
+func todas_cidades() -> Array:
+	var todas := []
+	for c in CIDADES:
+		todas.append({"nome": String(c[0]), "x": int(c[1]), "y": int(c[2]),
+			"z": ANDAR_SUPERFICIE, "raio": int(c[3]), "subterranea": false})
+	for c in CIDADES_SUBTERRANEAS:
+		todas.append({"nome": String(c[0]), "x": int(c[1]), "y": int(c[2]),
+			"z": int(c[3]), "raio": int(c[4]), "subterranea": true})
+	return todas
+
 # ---------- cidades / casas ----------
 ## -1 fora da cidade; senao tile da cidade (muralha/praca/rua/casa).
 func _cidade_tile(x: int, y: int, z: int) -> int:
@@ -274,6 +324,40 @@ func _cidade_tile(x: int, y: int, z: int) -> int:
 		return T_PAVIMENTO
 	return -1
 
+## Cidade subterranea do andar z (z8..z15): mesmo desenho da superficie —
+## muralha em anel com 4 portoes andaveis, praca e ruas em cruz de
+## pavimento, casas entraveis via _casa_tile (centro generalizado) e
+## pavimento fora das casas. -1 fora da cidade. Tem prioridade sobre
+## hunt/pilar/lava/cristal/rocha do subsolo (ver _subsolo); os portais
+## existentes continuam por cima (bioma_em checa portal antes).
+func _cidade_subterranea_tile(x: int, y: int, z: int) -> int:
+	for c in CIDADES_SUBTERRANEAS:
+		if int(c[3]) != z:
+			continue
+		var cx := int(c[1]); var cy := int(c[2]); var raio := int(c[4])
+		var dx := x - cx; var dy := y - cy
+		if dx > raio + 3 or dx < -raio - 3 or dy > raio + 3 or dy < -raio - 3:
+			continue  # rejeicao por caixa (mesmo resultado, sem sqrt)
+		var dist := sqrt(float(dx * dx + dy * dy))
+		if dist > raio + 3.0:
+			continue
+		if dist >= raio - 1.5 and dist <= raio + 1.5:
+			# muralha de rocha em anel; portoes nos 4 pontos cardeais
+			if abs(dx) <= 2 or abs(dy) <= 2:
+				return T_PAVIMENTO
+			return T_MURALHA
+		if dist > raio - 1.5:
+			return -1
+		if dist <= 11.0:
+			return T_PAVIMENTO  # praca
+		if abs(dx) <= 2 or abs(dy) <= 2:
+			return T_PAVIMENTO  # ruas em cruz (portao -> praca)
+		var casa := _casa_tile(x, y, cx, cy)
+		if casa >= 0:
+			return casa  # parede / interior de madeira / porta sul
+		return T_PAVIMENTO  # fora da casa: pavimento
+	return -1
+
 ## Lotes de casa 9x8: pegada 7x5 ENTRAVEL (v10.2): parede no perimetro,
 ## interior de madeira andavel, porta aberta na fachada sul. O telhado e
 ## overlay desenhado pelo main (some quando o jogador esta dentro).
@@ -292,11 +376,16 @@ func _casa_tile(x: int, y: int, cx: int, cy: int) -> int:
 		return T_PAREDE  # perimetro (janela na fachada)
 	return T_MADEIRA  # interior: piso de madeira andavel
 
-## Casa que contem o tile (todas as cidades): {} ou
-## {cidade, cx, cy, ox, oy} com ox/oy = canto NO da pegada 7x5.
-func casa_em(x: int, y: int) -> Dictionary:
-	for c in CIDADES:
-		var cx := int(c[1]); var cy := int(c[2]); var raio := int(c[3])
+## Casa que contem o tile: {} ou {cidade, cx, cy, z, ox, oy, px, py} com
+## ox/oy = canto NO da pegada 7x5. z=7 (padrao) = cidades da superficie;
+## z8..z15 = cidade subterranea daquele andar.
+func casa_em(x: int, y: int, z: int = ANDAR_SUPERFICIE) -> Dictionary:
+	var lista: Array = CIDADES if z == ANDAR_SUPERFICIE else CIDADES_SUBTERRANEAS
+	for c in lista:
+		var cx := int(c[1]); var cy := int(c[2])
+		var raio := int(c[3]) if z == ANDAR_SUPERFICIE else int(c[4])
+		if z != ANDAR_SUPERFICIE and int(c[3]) != z:
+			continue
 		var lx := x - cx; var ly := y - cy
 		if lx * lx + ly * ly > raio * raio:
 			continue
@@ -307,7 +396,7 @@ func casa_em(x: int, y: int) -> Dictionary:
 		var px := ((lx % 9) + 9) % 9
 		var py := ((ly % 8) + 8) % 8
 		if px < 7 and py < 5:
-			return {"cidade": String(c[0]), "cx": cx, "cy": cy,
+			return {"cidade": String(c[0]), "cx": cx, "cy": cy, "z": z,
 				"ox": x - px, "oy": y - py, "px": px, "py": py}
 	return {}
 
@@ -453,10 +542,19 @@ func _subsolo(x: int, y: int, z: int) -> int:
 		13: chao = T_CRISTAL_CHAO
 		14: chao = T_VULCANICO
 		15: chao = T_FUNDO
+	# cidade subterranea do andar tem prioridade sobre hunt/pilar/lava/
+	# cristal/rocha; o corredor dela (pavimento) vem logo depois.
+	var cidade_sub := _cidade_subterranea_tile(x, y, z)
+	if cidade_sub >= 0:
+		return cidade_sub
+	if _corredor_subterranea(x, y, z):
+		return T_PAVIMENTO
 	# corredores ligando escadas das cidades (via hub da Capital) + salas de hunt
 	if _sala_hunt(x, y, z) and x % 12 == 0 and y % 12 == 0 and not _corredor(x, y):
 		return T_PAREDE  # pilares/tumulos dentro da sala de hunt
-	if _corredor(x, y) or _sala_hunt(x, y, z):
+	if _corredor(x, y):
+		return chao  # corredor garantido de verdade: sem cristal fechando
+	if _sala_hunt(x, y, z):
 		return _detalhe_subsolo(x, y, z, chao, true)
 	# parede por tema
 	var n := _fbm(x, y, 52.0, 100 + z * 13)
@@ -516,6 +614,47 @@ func _corredor(x: int, y: int) -> bool:
 	for e in ENTRADAS:
 		if abs(x - (int(e[0]) + 1)) <= 2 and abs(y - int(e[1])) <= 2:
 			return true
+	return false
+
+# segmentos de corredor largura 3 (centro +-1)
+func _seg_h(x: int, y: int, yy: int, x1: int, x2: int) -> bool:
+	return abs(y - yy) <= 1 and x >= mini(x1, x2) and x <= maxi(x1, x2)
+
+func _seg_v(x: int, y: int, xx: int, y1: int, y2: int) -> bool:
+	return abs(x - xx) <= 1 and y >= mini(y1, y2) and y <= maxi(y1, y2)
+
+## Corredor andavel (pavimento, largura 3) da cidade subterranea do andar
+## ate o hub (531,530): L horizontal+vertical entrando pelo portao do eixo
+## dominante (hub a leste/oeste -> portao E/O; ao norte/sul -> portao N/S),
+## entao escada da superficie -> corredor existente -> hub -> este corredor
+## -> portao -> rua em cruz -> praca, sem cruzar a muralha fora do portao.
+## Excecao geometrica: cidade colada na diagonal do hub (Vila de Cristal
+## z13, centro a 29/30 do hub com raio 32) nao admite L de 1 curva sem
+## furar a muralha — o cotovelo cairia dentro da cidade. Nesse caso a
+## linha de aproximacao sai pra fora da muralha (raio+4) e o corredor faz
+## uma curva a mais, ainda entrando so pelo portao.
+func _corredor_subterranea(x: int, y: int, z: int) -> bool:
+	for c in CIDADES_SUBTERRANEAS:
+		if int(c[3]) != z:
+			continue
+		var cx := int(c[1]); var cy := int(c[2]); var raio := int(c[4])
+		var hx := HUB_SUBSOLO.x; var hy := HUB_SUBSOLO.y
+		var dxh := hx - cx; var dyh := hy - cy
+		if abs(dxh) >= abs(dyh):
+			# portao leste/oeste: vertical na coluna do hub + horizontal
+			# na linha do centro (eixo do portao) ate a praca
+			if abs(dxh) > raio + 3:
+				return _seg_v(x, y, hx, hy, cy) or _seg_h(x, y, cy, hx, cx)
+			var ax := cx + (raio + 4) * (1 if dxh >= 0 else -1)
+			return _seg_h(x, y, hy, hx, ax) or _seg_v(x, y, ax, hy, cy) \
+				or _seg_h(x, y, cy, ax, cx)
+		# portao norte/sul: horizontal na linha do hub + vertical na
+		# coluna do centro (eixo do portao) ate a praca
+		if abs(dyh) > raio + 3:
+			return _seg_h(x, y, hy, hx, cx) or _seg_v(x, y, cx, hy, cy)
+		var ay := cy + (raio + 4) * (1 if dyh >= 0 else -1)
+		return _seg_v(x, y, hx, hy, ay) or _seg_h(x, y, ay, hx, cx) \
+			or _seg_v(x, y, cx, ay, cy)
 	return false
 
 func _sala_hunt(x: int, y: int, z: int) -> bool:

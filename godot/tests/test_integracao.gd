@@ -95,7 +95,7 @@ func _init() -> void:
 		"magia nivel baixo nao gastou mana")
 	# HUD classico v10.2: painel direito com slots/grade/skills/battle
 	check(jogo.inv_slots.size() == 15, "inventario em grade 5x3")
-	check(jogo.equip_slots.size() == 4, "equipamento em slots")
+	check(jogo.equip_slots.size() == 8, "equipamento em 8 slots (v15)")
 	check(jogo.skill_rows.size() == 7, "skills com barra")
 	check(jogo.battle_rows.size() == 5, "battle list")
 	check(jogo.lbl_btn_pocao != null and jogo.lbl_btn_pao != null,

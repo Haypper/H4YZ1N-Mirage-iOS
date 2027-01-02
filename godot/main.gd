@@ -164,6 +164,23 @@ var mapa_sujo := true       # redraw do mapa so quando muda (nao todo frame)
 var mapa_redraw_t := 0.0
 var mapa_quest_cache := {}
 var mapa_vivos_cache := {}  # nome da hunt -> vivos (atualiza 1x/s)
+# v15: camada BASE do andar inteiro (256x256, amostra step4, 1px) assada
+# em fatias em background desde o inicio (z7 -> andar atual -> resto).
+# O mapa grande desenha a base SEMPRE cobrindo todo o retangulo (crop
+# centro/span) e o detalhe por cima so quando pronto e alinhado: nunca
+# fundo preto, nunca textura velha deslocada (bug do video v14.1).
+const MAPA_BASE_TAM := 256
+const MAPA_BASE_STEP := 4
+var mapa_base_tex := {}       # z -> Texture2D (andar inteiro, 256px)
+var mapa_base_grossa := {}    # z -> Texture2D 64px instantanea (anti-solido)
+var mapa_base_cor := {}       # z -> Color media do andar (fundo sem base)
+var mapa_base_tempo_ms := {}  # z -> ms ativos de bake (medicao)
+var base_bake_z := -1
+var base_bake_img: Image
+var base_bake_linha := 0
+var base_bake_coluna := 0  # fatia fina: 1 linha inteira = ~9ms de bioma_em
+var base_bake_ativo_usec := 0
+var base_prioritaria := -1    # andar aberto no mapa sem base: fura a fila
 var prova_path := ""
 # v10.4: animacao de andar/ataque/dano/morte/idle + climas por bioma/hora
 var anim := {}        # chave -> {pos_ant, fase, dir, andando, ataque_t, dano_t}
@@ -647,6 +664,65 @@ func _icone_shape(cor: Color, forma: String) -> Texture2D:
 			_ret(img, 33, 30, 8, 4, Color(0.75, 0.75, 0.78))
 			_ret(img, 8, 29, 7, 4, Color(0.85, 0.3, 0.25))
 			_ret(img, 8, 36, 7, 4, Color(0.85, 0.3, 0.25))
+		"capacete":
+			_disco(img, 24, 26, 15, cor)
+			_ret(img, 9, 26, 30, 12, Color(0, 0, 0, 0))
+			_ret(img, 8, 24, 32, 5, cor.darkened(0.25))
+			_ret(img, 21, 8, 6, 12, cor.lightened(0.30))
+			_ret(img, 14, 32, 20, 4, cor.darkened(0.40))
+		"calca":
+			_ret(img, 14, 8, 20, 8, cor.darkened(0.25))
+			_ret(img, 14, 16, 9, 24, cor)
+			_ret(img, 25, 16, 9, 24, cor.darkened(0.12))
+			_ret(img, 14, 37, 9, 4, cor.lightened(0.25))
+			_ret(img, 25, 37, 9, 4, cor.lightened(0.25))
+		"bota":
+			_ret(img, 16, 8, 13, 24, cor)
+			_ret(img, 16, 30, 24, 9, cor.darkened(0.15))
+			_ret(img, 14, 38, 28, 4, cor.darkened(0.45))
+			_ret(img, 16, 8, 13, 5, cor.lightened(0.25))
+		"anel":
+			_disco(img, 24, 29, 13, cor)
+			_disco(img, 24, 29, 8, Color(0, 0, 0, 0))
+			_disco(img, 24, 13, 7, cor.lightened(0.35))
+			_disco(img, 22, 11, 3, Color.WHITE)
+		"livro":
+			_ret(img, 12, 8, 25, 33, cor)
+			_ret(img, 16, 12, 17, 25, Color(0.94, 0.90, 0.78))
+			_ret(img, 12, 8, 5, 33, cor.darkened(0.35))
+			for i in 4:
+				_ret(img, 20, 17 + i * 6, 10, 2, cor.darkened(0.2))
+		"bebida":
+			_ret(img, 19, 6, 10, 8, cor.darkened(0.3))
+			_ret(img, 15, 14, 18, 27, cor)
+			_ret(img, 18, 20, 12, 14, cor.lightened(0.35))
+			_ret(img, 20, 8, 3, 30, Color(1, 1, 1, 0.55))
+		"ferramenta":
+			_ret(img, 21, 18, 6, 24, Color(0.45, 0.30, 0.16))
+			_ret(img, 10, 8, 28, 9, cor)
+			_ret(img, 10, 8, 7, 14, cor.darkened(0.25))
+		"chave":
+			_disco(img, 16, 16, 9, cor)
+			_disco(img, 16, 16, 4, Color(0, 0, 0, 0))
+			_ret(img, 21, 21, 19, 5, cor)
+			_ret(img, 32, 26, 5, 8, cor)
+			_ret(img, 38, 26, 4, 6, cor)
+		"decoracao":
+			_ret(img, 10, 30, 28, 5, cor.darkened(0.3))
+			_disco(img, 24, 20, 11, cor)
+			_disco(img, 19, 15, 4, cor.lightened(0.4))
+			_ret(img, 21, 30, 6, 8, cor.darkened(0.2))
+		"addon":
+			_disco(img, 24, 24, 15, cor)
+			_disco(img, 24, 24, 9, cor.lightened(0.3))
+			_ret(img, 22, 6, 4, 36, cor.darkened(0.25))
+			_ret(img, 6, 22, 36, 4, cor.darkened(0.25))
+		"imbuement":
+			_disco(img, 24, 24, 14, cor)
+			_disco(img, 24, 24, 8, cor.lightened(0.45))
+			_disco(img, 19, 18, 3, Color.WHITE)
+			_ret(img, 23, 4, 2, 8, cor.lightened(0.3))
+			_ret(img, 23, 36, 2, 8, cor.lightened(0.3))
 		_:
 			_disco(img, 24, 24, 14, cor)
 			_disco(img, 19, 19, 6, cor.lightened(0.3))
@@ -665,6 +741,20 @@ func _gerar_icones_extra() -> void:
 		"arco": _icone_shape(Color(0.50, 0.34, 0.18), "arco"),
 		"flecha": _icone_shape(Color(0.60, 0.42, 0.24), "flecha"),
 		"generico": _icone_shape(Color(0.65, 0.55, 0.40), "generico"),
+		# v15: tipos gerados cat_* (icone procedural por categoria)
+		"capacete": _icone_shape(Color(0.72, 0.62, 0.35), "capacete"),
+		"calca": _icone_shape(Color(0.38, 0.45, 0.68), "calca"),
+		"bota": _icone_shape(Color(0.48, 0.32, 0.18), "bota"),
+		"anel": _icone_shape(Color(0.95, 0.78, 0.25), "anel"),
+		"livro_magia": _icone_shape(Color(0.45, 0.25, 0.75), "livro"),
+		"livro": _icone_shape(Color(0.55, 0.35, 0.20), "livro"),
+		"comida": _icone_shape(Color(0.80, 0.50, 0.25), "pao"),
+		"bebida": _icone_shape(Color(0.30, 0.65, 0.85), "bebida"),
+		"ferramenta": _icone_shape(Color(0.65, 0.68, 0.72), "ferramenta"),
+		"chave": _icone_shape(Color(0.95, 0.80, 0.30), "chave"),
+		"decoracao": _icone_shape(Color(0.75, 0.45, 0.65), "decoracao"),
+		"addon": _icone_shape(Color(0.85, 0.55, 0.20), "addon"),
+		"imbuement": _icone_shape(Color(0.55, 0.35, 0.95), "imbuement"),
 	}
 
 func _icon_item(id: String) -> Texture2D:
@@ -672,6 +762,18 @@ func _icon_item(id: String) -> Texture2D:
 		return null
 	if icones.has(id):
 		return icones[id]
+	# v15: tipo do sistemas (itens gerados cat_*) manda; prefixo no id
+	# cobre enquanto o catalogo novo nao existe / id sem definicao.
+	var tipo := String(SistemasScript.item_def(id).get("tipo", ""))
+	if tipo in ["capacete", "calca", "bota", "anel", "livro_magia",
+			"comida", "bebida", "ferramenta", "chave", "decoracao",
+			"addon", "imbuement", "livro"]:
+		return icones_extra.get(tipo)
+	for chave_tipo in ["livro_magia", "capacete", "calca", "bota", "anel",
+			"bebida", "ferramenta", "chave", "decoracao", "imbuement",
+			"addon", "comida", "livro"]:
+		if chave_tipo in id:
+			return icones_extra.get(chave_tipo)
 	if id.begins_with("pocao_vida"):
 		return icones.get("pocao_vida")
 	if id.begins_with("pocao_mana"):
@@ -731,6 +833,53 @@ func _sprite_do_npc(npc_id: String) -> Texture2D:
 		"Pescadora": "pescador_porto", "Alquimista": "alquimista_pantano"}
 	return sprites_npc.get(String(arq.get(prof, "")), sprite_npc)
 
+# v15: cidades subterraneas z8-15. Interface combinada:
+# MapaScript.CIDADES_SUBTERRANEAS = [[nome, x, y, z, raio], ...].
+# Guarda: se a constante ainda nao existir (frente paralela), usa a
+# lista combinada abaixo — NPCs/mapa nao quebram nem somem.
+const CIDADES_SUB_FALLBACK := [
+	["Cidade das Cavernas", 430, 530, 8, 30],
+	["Vila da Pedra Funda", 620, 430, 9, 30],
+	["Cidade das Masmorras", 512, 620, 10, 30],
+	["Porto Sem Sol", 380, 600, 11, 30],
+	["Cidade dos Tumulos", 430, 512, 12, 30],
+	["Vila de Cristal", 560, 560, 13, 30],
+	["Forja do Abismo", 600, 600, 14, 30],
+	["Capital do Fundo", 512, 430, 15, 30],
+]
+
+var _cidades_sub_cache: Array = []
+
+func _cidades_subterraneas() -> Array:
+	if not _cidades_sub_cache.is_empty():
+		return _cidades_sub_cache
+	var script_res: Resource = load("res://mapa1024.gd")
+	var consts: Dictionary = script_res.call("get_script_constant_map")
+	var lista = consts.get("CIDADES_SUBTERRANEAS", null)
+	_cidades_sub_cache = lista if lista is Array \
+		and not (lista as Array).is_empty() else CIDADES_SUB_FALLBACK
+	return _cidades_sub_cache
+
+func _cidade_subterranea_perto(x: int, y: int, z: int) -> String:
+	# helper do mapa se existir; senao, mais perto neste andar (raio+80)
+	if mapa and mapa.has_method("cidade_subterranea_mais_perto"):
+		var nome := String(mapa.call("cidade_subterranea_mais_perto", x, y, z))
+		if nome != "":
+			return nome
+	var melhor := ""
+	var bd := 1 << 30
+	var limite := 110
+	for c in _cidades_subterraneas():
+		if int(c[3]) != z:
+			continue
+		var d := (x - int(c[1])) * (x - int(c[1])) \
+			+ (y - int(c[2])) * (y - int(c[2]))
+		if d < bd:
+			bd = d
+			melhor = String(c[0])
+			limite = int(c[4]) + 80 if c.size() > 4 else 110
+	return melhor if bd <= limite * limite else ""
+
 func _colocar_npcs() -> void:
 	# NPCs de trade/quest do sistemas1024, nas 18 cidades do mapa.
 	var offsets := [Vector2(-3, -5), Vector2(6, -7), Vector2(8, 6),
@@ -779,6 +928,45 @@ func _colocar_npcs() -> void:
 		npcs.append({"id": "guarda",
 			"nome": "Guarda de " + String(cidade[0]),
 			"pos": pos_g, "andar": 7})
+	# v15: cidades subterraneas z8-15 — trade/quest do sistemas no andar
+	# certo + moradores passeando + guarda (igual superficie).
+	var nomes_sub := ["Breno", "Soraia", "Otavio", "Mirela", "Ciro", "Tania",
+		"Rurik", "Alba", "Dario", "Nadia", "Felix", "Rosa", "Igor", "Lena",
+		"Marco", "Vera", "Silas", "Amara", "Tomas", "Ines", "Rui", "Marta",
+		"Ivo", "Nina", "Pedro", "Ana", "Joao", "Rita", "Caio", "Bia",
+		"Leo", "Sara"]
+	var si := 0
+	for cidade in _cidades_subterraneas():
+		var cz := int(cidade[3])
+		var centro3 := Vector2(float(cidade[1]), float(cidade[2]))
+		var lista_sub: Array = sis.npcs_da_cidade(String(cidade[0]))
+		for i in lista_sub.size():
+			var def2: Dictionary = lista_sub[i]
+			var pos3: Vector2 = centro3 + offsets[i % offsets.size()] \
+				+ Vector2(0.5, 0.5)
+			if not mapa.andavel(int(pos3.x), int(pos3.y), cz):
+				pos3 = _tile_andavel_perto(centro3, cz)
+			npcs.append({"id": String(def2["id"]),
+				"nome": String(def2["nome"]), "pos": pos3, "andar": cz})
+		for i in 4:
+			var ang2 := TAU * float(i) / 4.0 + float(si) * 0.35
+			var pos4: Vector2 = centro3 + Vector2(0.5, 0.5) \
+				+ Vector2(cos(ang2), sin(ang2)) * 9.0
+			if not mapa.andavel(int(pos4.x), int(pos4.y), cz):
+				pos4 = _tile_andavel_perto(centro3, cz)
+			npcs.append({"id": "aldeao" if si % 2 == 0 else "aldeia",
+				"nome": nomes_sub[si % nomes_sub.size()],
+				"pos": pos4, "andar": cz, "anda": true,
+				"casa_pos": centro3 + Vector2(0.5, 0.5),
+				"alvo": centro3 + Vector2(0.5, 0.5),
+				"pausa": float(si % 5)})
+			si += 1
+		var pos_g2: Vector2 = centro3 + Vector2(-5.5, 10.5)
+		if not mapa.andavel(int(pos_g2.x), int(pos_g2.y), cz):
+			pos_g2 = _tile_andavel_perto(centro3, cz)
+		npcs.append({"id": "guarda",
+			"nome": "Guarda de " + String(cidade[0]),
+			"pos": pos_g2, "andar": cz})
 
 func _tile_andavel_perto(centro: Vector2, z: int) -> Vector2:
 	for raio in range(0, 20):
@@ -1926,6 +2114,151 @@ func _assar_linha(img: Image, jj: int, cx: int, cy: int, span_x: int,
 				elif hsh % 7 == 0:
 					img.set_pixel(ox + (hsh / 3) % px, oy + hsh % px, clara)
 
+# ---------- camada BASE do mapa grande (v15) ----------
+func _base_alvo() -> int:
+	# prioridade: andar aberto no mapa sem base > z7 > andar atual >
+	# andar do mapa > resto (subsolo primeiro, depois torres)
+	if base_prioritaria >= 0 and not mapa_base_tex.has(base_prioritaria):
+		return base_prioritaria
+	if not mapa_base_tex.has(7):
+		return 7
+	if not mapa_base_tex.has(andar):
+		return andar
+	if mapa_aberto and not mapa_base_tex.has(mapa_andar):
+		return mapa_andar
+	for z in [8, 9, 10, 11, 12, 13, 14, 15, 6, 5, 4, 3, 2, 1, 0]:
+		if not mapa_base_tex.has(z):
+			return z
+	return -1
+
+func _priorizar_base(z: int) -> void:
+	if not mapa_base_tex.has(z):
+		base_prioritaria = z
+
+func _base_grossa(z: int) -> Texture2D:
+	# Geografia INSTANTANEA do andar (64x64, step16 = 4096 amostras,
+	# ~0,14s aqui): abrir/trocar andar nunca mostra fundo solido/preto
+	# esperando a base fina de 256px assar em fatias. A fina substitui
+	# esta por cima, alinhada, quando pronta.
+	if mapa_base_grossa.has(z):
+		return mapa_base_grossa[z]
+	var img := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for yy in 64:
+		var ty := yy * 16 + 8
+		for xx in 64:
+			var tx := xx * 16 + 8
+			var cor: Color = MapaScript.BIOMA_COR[mapa.bioma_em(tx, ty, z)]
+			var v := 0.92 + float(_hash_tile(tx, ty) % 17) / 100.0
+			img.set_pixel(xx, yy, Color(cor.r * v, cor.g * v, cor.b * v))
+	var tex := ImageTexture.create_from_image(img)
+	mapa_base_grossa[z] = tex
+	return tex
+
+func _bake_base_fatia(orcamento_ms: float) -> void:
+	# assa linhas da base (256x256, step4) ate gastar o orcamento.
+	# Chamado todo frame: ~3ms fora do mapa, mais com o mapa aberto.
+	var t0 := Time.get_ticks_usec()
+	var limite := int(orcamento_ms * 1000.0)
+	while true:
+		var alvo := _base_alvo()
+		if alvo < 0:
+			base_bake_z = -1
+			base_bake_img = null
+			return
+		if base_bake_z != alvo or base_bake_img == null:
+			# prioridade mudou: recomeca no andar certo (parcial e barato)
+			base_bake_z = alvo
+			base_bake_linha = 0
+			base_bake_coluna = 0
+			base_bake_ativo_usec = 0
+			base_bake_img = Image.create(MAPA_BASE_TAM, MAPA_BASE_TAM,
+				false, Image.FORMAT_RGB8)
+		while base_bake_linha < MAPA_BASE_TAM:
+			# segmentos de 16 amostras (~0,6ms): orcamento de verdade,
+			# sem estourar o frame com uma linha inteira de bioma_em
+			var fim_col := mini(base_bake_coluna + 16, MAPA_BASE_TAM)
+			var ty := base_bake_linha * MAPA_BASE_STEP + MAPA_BASE_STEP / 2
+			for ii in range(base_bake_coluna, fim_col):
+				var tx := ii * MAPA_BASE_STEP + MAPA_BASE_STEP / 2
+				var cor: Color = MapaScript.BIOMA_COR[
+					mapa.bioma_em(tx, ty, base_bake_z)]
+				var v := 0.92 + float(_hash_tile(tx, ty) % 17) / 100.0
+				base_bake_img.set_pixel(ii, base_bake_linha,
+					Color(cor.r * v, cor.g * v, cor.b * v))
+			base_bake_coluna = fim_col
+			if base_bake_coluna >= MAPA_BASE_TAM:
+				base_bake_coluna = 0
+				base_bake_linha += 1
+			if Time.get_ticks_usec() - t0 >= limite:
+				base_bake_ativo_usec += Time.get_ticks_usec() - t0
+				return
+		# andar pronto: textura + cor media exata + tempo ativo medido
+		base_bake_ativo_usec += Time.get_ticks_usec() - t0
+		mapa_base_tex[base_bake_z] = ImageTexture.create_from_image(
+			base_bake_img)
+		mapa_base_tempo_ms[base_bake_z] = \
+			float(base_bake_ativo_usec) / 1000.0
+		var soma := Vector3.ZERO
+		for yy in range(0, MAPA_BASE_TAM, 4):
+			for xx in range(0, MAPA_BASE_TAM, 4):
+				var px := base_bake_img.get_pixel(xx, yy)
+				soma += Vector3(px.r, px.g, px.b)
+		soma /= float((MAPA_BASE_TAM / 4) * (MAPA_BASE_TAM / 4))
+		mapa_base_cor[base_bake_z] = Color(soma.x, soma.y, soma.z)
+		if base_bake_z == 7:
+			print("MAPA BASE z7 pronta: %.1f ms ativos de bake" % \
+				float(mapa_base_tempo_ms[7]))
+		if base_prioritaria == base_bake_z:
+			base_prioritaria = -1
+		base_bake_z = -1
+		base_bake_img = null
+		if mapa_aberto:
+			mapa_sujo = true
+			if mapa_grande:
+				mapa_grande.queue_redraw()
+		if Time.get_ticks_usec() - t0 >= limite:
+			return
+		t0 = Time.get_ticks_usec()  # proximo andar, mesmo orcamento
+
+func _cor_media_andar(z: int) -> Color:
+	# fundo enquanto a base do andar nao assou: media amostrada (16x16)
+	if mapa_base_cor.has(z):
+		return mapa_base_cor[z]
+	var soma := Vector3.ZERO
+	var n := 0
+	for yy in range(32, 1024, 64):
+		for xx in range(32, 1024, 64):
+			var cor: Color = MapaScript.BIOMA_COR[mapa.bioma_em(xx, yy, z)]
+			soma += Vector3(cor.r, cor.g, cor.b)
+			n += 1
+	soma /= float(maxi(1, n))
+	var media := Color(soma.x, soma.y, soma.z)
+	mapa_base_cor[z] = media
+	return media
+
+func _clamp_mapa_centro() -> void:
+	# centro preso p/ a vista nunca sair do mundo: crop da base sempre
+	# dentro da textura e destino sempre o retangulo inteiro.
+	var span_x: float = MAPA_SPANS[mapa_span]
+	var span_y := span_x * 0.62
+	mapa_centro.x = clampf(mapa_centro.x, span_x * 0.5,
+		1024.0 - span_x * 0.5)
+	mapa_centro.y = clampf(mapa_centro.y, span_y * 0.5,
+		1024.0 - span_y * 0.5)
+
+func _mapa_base_rect(centro: Vector2, span_x: float, span_y: float,
+		tamanho: Vector2, tam_tex: int = MAPA_BASE_TAM) -> Dictionary:
+	# crop exato centro/span na base (1024 tiles -> tam_tex px; 256 fina
+	# ou 64 grossa) com destino = retangulo inteiro. Testavel headless.
+	var escala := float(tam_tex) / 1024.0
+	return {
+		"destino": Rect2(Vector2.ZERO, tamanho),
+		"origem": Rect2(
+			(centro.x - span_x * 0.5) * escala,
+			(centro.y - span_y * 0.5) * escala,
+			span_x * escala, span_y * escala),
+	}
+
 func _minimap_span() -> Vector2i:
 	var sx: int = MINIMAP_ZOOMS[minimap_zoom]
 	return Vector2i(sx, maxi(10, int(round(sx * 104.0 / 284.0))))
@@ -1983,18 +2316,22 @@ func _desenhar_minimapa(c: Control) -> void:
 				HORIZONTAL_ALIGNMENT_CENTER, 140.0, 11, 3, Color.BLACK)
 			c.draw_string(fonte, hp + Vector2(-70, -raio_px - 3), rot,
 				HORIZONTAL_ALIGNMENT_CENTER, 140.0, 11, Color(1, 0.82, 0.72))
-	for cidade in MapaScript.CIDADES:
-		if andar != 7:
-			break
+	# cidades do andar: superficie no z7, subterranea no andar dela
+	var cidades_minimap: Array = MapaScript.CIDADES if andar == 7 else \
+		_cidades_subterraneas().filter(
+			func(c): return int(c[3]) == andar)
+	for cidade in cidades_minimap:
 		var mp := Vector2((float(cidade[1]) - p_pos.x) / span.x + 0.5,
 			(float(cidade[2]) - p_pos.y) / span.y + 0.5) * Vector2(w, h)
 		if mp.x >= 0 and mp.y >= 0 and mp.x < w and mp.y < h:
-			c.draw_circle(mp, 3.5, Color(1.0, 0.82, 0.3))
-			c.draw_string_outline(fonte, mp + Vector2(-40, -7),
-				String(cidade[0]), HORIZONTAL_ALIGNMENT_CENTER, 80.0, 11,
+			c.draw_circle(mp, 3.5, Color(1.0, 0.82, 0.3) if andar == 7
+				else Color(0.80, 0.60, 1.0))
+			c.draw_arc(mp, 3.5, 0, TAU, 12, Color(0.15, 0.10, 0.25), 1.0)
+			c.draw_string_outline(fonte, mp + Vector2(-60, -7),
+				String(cidade[0]), HORIZONTAL_ALIGNMENT_CENTER, 120.0, 11,
 				3, Color.BLACK)
-			c.draw_string(fonte, mp + Vector2(-40, -7), String(cidade[0]),
-				HORIZONTAL_ALIGNMENT_CENTER, 80.0, 11, Color(1, 0.95, 0.75))
+			c.draw_string(fonte, mp + Vector2(-60, -7), String(cidade[0]),
+				HORIZONTAL_ALIGNMENT_CENTER, 120.0, 11, Color(1, 0.95, 0.75))
 	# NPCs (dourado) e quest (!/? amarelo grande)
 	for n in npcs:
 		if int(n["andar"]) != andar:
@@ -2040,6 +2377,9 @@ func _abrir_mapa_grande() -> void:
 	mapa_aberto = true
 	mapa_andar = andar
 	mapa_centro = Vector2(512, 512) if MAPA_SPANS[mapa_span] >= 1024 else p_pos
+	_clamp_mapa_centro()
+	_priorizar_base(mapa_andar)
+	_base_grossa(mapa_andar)  # geografia instantanea ao abrir
 	_atualizar_cache_mapa()
 	_assar_mapa_grande()  # cache ou fatias: abrir nao trava (v14.1)
 	_atualizar_titulo_mapa()
@@ -2061,6 +2401,8 @@ func _atualizar_titulo_mapa() -> void:
 
 func _mudar_andar_mapa(dz: int) -> void:
 	mapa_andar = clampi(mapa_andar + dz, 0, 15)
+	_priorizar_base(mapa_andar)  # base do andar novo fura a fila
+	_base_grossa(mapa_andar)  # e a grossa entra na hora, sem solido
 	_assar_mapa_grande()
 	_atualizar_titulo_mapa()
 	if mapa_grande:
@@ -2136,9 +2478,9 @@ func _mapa_arrastar(pos: Vector2) -> void:
 	mapa_centro = mapa_centro_ini - Vector2(
 		delta.x / mapa_grande.size.x * span_x,
 		delta.y / mapa_grande.size.y * span_y)
-	mapa_centro.x = clampf(mapa_centro.x, 0.0, 1024.0)
-	mapa_centro.y = clampf(mapa_centro.y, 0.0, 1024.0)
-	# pan NAO assa nada: a textura atual e desenhada deslocada (v14.1)
+	_clamp_mapa_centro()
+	# pan NAO assa nada: a BASE (andar inteiro) e recortada no centro
+	# novo na hora, cobrindo tudo; detalhe volta quando alinhar (v15)
 	mapa_sujo = true
 	mapa_grande.queue_redraw()
 
@@ -2167,7 +2509,8 @@ func _alternar_marcador(tile: Vector2) -> void:
 		marcadores.pop_front()
 	var nome := "Marcador %d" % (marcadores.size() + 1)
 	var cidade: String = mapa.cidade_mais_perto(int(tile.x), int(tile.y)) \
-		if mapa_andar == 7 else ""
+		if mapa_andar == 7 else _cidade_subterranea_perto(
+			int(tile.x), int(tile.y), mapa_andar)
 	if cidade != "":
 		nome = cidade
 	marcadores.append({"x": int(round(tile.x)), "y": int(round(tile.y)),
@@ -2185,6 +2528,9 @@ func _zoom_mapa_grande(delta_zoom: int) -> void:
 	mapa_span = clampi(mapa_span + delta_zoom, 0, MAPA_SPANS.size() - 1)
 	if MAPA_SPANS[mapa_span] >= 1024:
 		mapa_centro = Vector2(512, 512)
+	_clamp_mapa_centro()
+	_priorizar_base(mapa_andar)
+	_base_grossa(mapa_andar)  # geografia instantanea ao abrir
 	# zoom mantem o centro atual (nao teleporta pro jogador)
 	_assar_mapa_grande()
 	if mapa_grande:
@@ -2270,25 +2616,49 @@ func _desenhar_mapa_grande(c: Control) -> void:
 	# mapa grande da regiao: tiles detalhados + casinhas (telhado real do
 	# tile), NPCs com nome, hunts/spawns com criaturas, cidades, jogador.
 	var w := c.size.x; var h := c.size.y
-	c.draw_rect(Rect2(0, 0, w, h), Color(0.04, 0.06, 0.10))
 	var span_x: float = MAPA_SPANS[mapa_span]
 	var span_y := span_x * 0.62
-	if mapa_tex and mapa_tex_span > 0:
-		# textura do bake anterior deslocada/escalada p/ centro/zoom atuais:
-		# pan e zoom respondem na hora enquanto o bake novo assa em fatias
-		var escala := float(mapa_tex_span) / span_x
-		var tam := Vector2(w, h) * escala
+	# v15: fundo = cor media do andar (nunca preto). Por cima, a BASE do
+	# andar inteiro recortada no centro/span atuais cobre TODO o
+	# retangulo — pan/zoom/z trocam na hora (cache por andar), sem
+	# textura velha deslocada e sem texto de espera.
+	c.draw_rect(Rect2(0, 0, w, h), _cor_media_andar(mapa_andar))
+	var base_tex: Texture2D = mapa_base_tex.get(mapa_andar, null)
+	if base_tex == null:
+		base_tex = _base_grossa(mapa_andar)  # geografia ja, sem solido
+	if base_tex:
+		var tam_tex := int(base_tex.get_width())
+		var rects := _mapa_base_rect(mapa_centro, span_x, span_y,
+			Vector2(w, h), tam_tex)
+		var origem: Rect2 = rects["origem"]
+		if origem.position.x >= 0.0 and origem.position.y >= 0.0 \
+				and origem.end.x <= tam_tex \
+				and origem.end.y <= tam_tex:
+			c.draw_texture_rect_region(base_tex, rects["destino"],
+				origem)
+		else:
+			# centro fora do clamp (so via codigo): recorta o que existe
+			# no sub-retangulo certo; o resto fica na cor media.
+			var recorte := origem.intersection(
+				Rect2(0, 0, tam_tex, tam_tex))
+			if recorte.size.x > 0.0 and recorte.size.y > 0.0:
+				var destino := Rect2(
+					(recorte.position - origem.position) / origem.size
+						* Vector2(w, h),
+					recorte.size / origem.size * Vector2(w, h))
+				c.draw_texture_rect_region(base_tex, destino, recorte)
+	else:
+		_priorizar_base(mapa_andar)
+	# detalhe por cima SO quando pronto, do mesmo andar e alinhado com
+	# a vista atual (mesmo span, centro perto): senao a base segura.
+	if mapa_tex and mapa_tex_andar == mapa_andar \
+			and mapa_tex_span == int(span_x) \
+			and mapa_tex_centro.distance_to(mapa_centro) <= span_x * 0.20:
+		var tam := Vector2(w, h)
 		var pos_tex := Vector2(w, h) * 0.5 + Vector2(
 			(mapa_tex_centro.x - mapa_centro.x) / span_x * w,
 			(mapa_tex_centro.y - mapa_centro.y) / span_y * h) - tam * 0.5
 		c.draw_texture_rect(mapa_tex, Rect2(pos_tex, tam), false)
-	if mapa_carregando:
-		c.draw_string_outline(fonte, Vector2(w * 0.5 - 110, 28),
-			"Carregando mapa...", HORIZONTAL_ALIGNMENT_CENTER, 220.0, 17,
-			4, Color.BLACK)
-		c.draw_string(fonte, Vector2(w * 0.5 - 110, 28),
-			"Carregando mapa...", HORIZONTAL_ALIGNMENT_CENTER, 220.0, 17,
-			Color(1, 0.92, 0.70))
 	var conv := func(pos: Vector2) -> Vector2:
 		return Vector2((pos.x - mapa_centro.x) / span_x + 0.5,
 			(pos.y - mapa_centro.y) / span_y + 0.5) * Vector2(w, h)
@@ -2338,20 +2708,23 @@ func _desenhar_mapa_grande(c: Control) -> void:
 				c.draw_string(fonte, ep + Vector2(-50, 22), "Caverna",
 					HORIZONTAL_ALIGNMENT_CENTER, 100.0, 12,
 					Color(0.85, 0.90, 1.0))
-	# cidades com nome
-	if mapa_andar == 7:
-		for cidade in MapaScript.CIDADES:
-			var cp: Vector2 = conv.call(
-				Vector2(float(cidade[1]), float(cidade[2])))
-			if cp.x < -80 or cp.y < -40 or cp.x > w + 80 or cp.y > h + 40:
-				continue
-			c.draw_circle(cp, 5.0, Color(1.0, 0.82, 0.3))
-			c.draw_arc(cp, 5.0, 0, TAU, 16, Color(0.25, 0.18, 0.05), 1.5)
-			c.draw_string_outline(fonte, cp + Vector2(-90, -12),
-				String(cidade[0]), HORIZONTAL_ALIGNMENT_CENTER, 180.0, 17,
-				5, Color.BLACK)
-			c.draw_string(fonte, cp + Vector2(-90, -12), String(cidade[0]),
-				HORIZONTAL_ALIGNMENT_CENTER, 180.0, 17, Color(1, 0.92, 0.60))
+	# cidades com nome: superficie no z7, subterranea no andar dela
+	var cidades_mapa: Array = MapaScript.CIDADES if mapa_andar == 7 else \
+		_cidades_subterraneas().filter(
+			func(cd): return int(cd[3]) == mapa_andar)
+	for cidade in cidades_mapa:
+		var cp: Vector2 = conv.call(
+			Vector2(float(cidade[1]), float(cidade[2])))
+		if cp.x < -80 or cp.y < -40 or cp.x > w + 80 or cp.y > h + 40:
+			continue
+		c.draw_circle(cp, 5.0, Color(1.0, 0.82, 0.3) if mapa_andar == 7
+			else Color(0.80, 0.60, 1.0))
+		c.draw_arc(cp, 5.0, 0, TAU, 16, Color(0.25, 0.18, 0.05), 1.5)
+		c.draw_string_outline(fonte, cp + Vector2(-90, -12),
+			String(cidade[0]), HORIZONTAL_ALIGNMENT_CENTER, 180.0, 17,
+			5, Color.BLACK)
+		c.draw_string(fonte, cp + Vector2(-90, -12), String(cidade[0]),
+			HORIZONTAL_ALIGNMENT_CENTER, 180.0, 17, Color(1, 0.92, 0.60))
 	# NPCs com nome (+ !/? de quest)
 	for n in npcs:
 		if int(n["andar"]) != mapa_andar:
@@ -2568,55 +2941,63 @@ func _build_hud() -> void:
 		var dz := int(zb[1])
 		btn_z.pressed.connect(func() -> void: _zoom_minimapa(dz))
 		mm_bg.add_child(btn_z)
-	# vida / mana / xp
+	# vida / mana / xp (v15: comprimido p/ caber 8 slots de equipamento
+	# no painel direito 316x720 sem sobrepor inventario/skills; no
+	# expand do iPhone sobra altura embaixo, nada se move)
 	if icones.has("vida"):
-		var iv := TextureRect.new(); iv.position = Vector2(12, 148)
-		iv.size = Vector2(26, 26); iv.texture = icones["vida"]
+		var iv := TextureRect.new(); iv.position = Vector2(12, 146)
+		iv.size = Vector2(24, 24); iv.texture = icones["vida"]
 		iv.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		iv.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		dir.add_child(iv)
-	bar_hp = _barra(dir, Vector2(44, 150), Vector2(260, 22), Color(0.88, 0.12, 0.14))
-	lbl_hp = _label(dir, "", Vector2(44, 151), 15)
-	lbl_hp.size = Vector2(260, 20)
+	bar_hp = _barra(dir, Vector2(44, 147), Vector2(260, 20), Color(0.88, 0.12, 0.14))
+	lbl_hp = _label(dir, "", Vector2(44, 148), 15)
+	lbl_hp.size = Vector2(260, 18)
 	lbl_hp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if icones.has("mana"):
-		var im := TextureRect.new(); im.position = Vector2(12, 176)
-		im.size = Vector2(26, 26); im.texture = icones["mana"]
+		var im := TextureRect.new(); im.position = Vector2(12, 170)
+		im.size = Vector2(24, 24); im.texture = icones["mana"]
 		im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		im.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		dir.add_child(im)
-	bar_mp = _barra(dir, Vector2(44, 178), Vector2(260, 20), Color(0.15, 0.42, 1.0))
-	lbl_mp = _label(dir, "", Vector2(44, 179), 14)
-	lbl_mp.size = Vector2(260, 18)
+	bar_mp = _barra(dir, Vector2(44, 171), Vector2(260, 18), Color(0.15, 0.42, 1.0))
+	lbl_mp = _label(dir, "", Vector2(44, 172), 14)
+	lbl_mp.size = Vector2(260, 16)
 	lbl_mp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bar_xp = _barra(dir, Vector2(44, 202), Vector2(260, 10), Color(0.55, 0.35, 0.95))
-	lbl_xp = _label(dir, "", Vector2(44, 213), 12, Color(0.85, 0.80, 1))
-	lbl_ouro = _label(dir, "", Vector2(170, 213), 13, Color(1, 0.88, 0.45))
-	# equipamento em slots
-	_cabecalho(dir, "Equipamento", 234)
+	bar_xp = _barra(dir, Vector2(44, 192), Vector2(260, 8), Color(0.55, 0.35, 0.95))
+	lbl_xp = _label(dir, "", Vector2(44, 201), 12, Color(0.85, 0.80, 1))
+	lbl_ouro = _label(dir, "", Vector2(170, 201), 13, Color(1, 0.88, 0.45))
+	# equipamento em 8 slots (4x2, 60px): arma/escudo/armadura/capacete,
+	# calca/bota/anel/mochila — rotulo do slot aparece quando vazio
+	_cabecalho(dir, "Equipamento", 220)
 	var slots_eq := [["arma", "Arma"], ["escudo", "Escudo"],
-		["armadura", "Armadura"], ["mochila", "Mochila"]]
+		["armadura", "Armadura"], ["capacete", "Capacete"],
+		["calca", "Calca"], ["bota", "Bota"], ["anel", "Anel"],
+		["mochila", "Mochila"]]
+	equip_slots.clear()
 	for i in slots_eq.size():
-		var slot := _slot(dir, Vector2(14 + i * 74, 260), 66)
+		var slot := _slot(dir,
+			Vector2(14 + (i % 4) * 74, 246 + (i / 4) * 64), 60)
+		slot["rotulo"] = slots_eq[i][1]
 		equip_slots[slots_eq[i][0]] = slot
-	# inventario em grade 5x3 (tocar usa consumivel/comida)
-	_cabecalho(dir, "Inventario", 332)
+	# inventario em grade 5x3 (tocar: equipavel equipa, usavel usa)
+	_cabecalho(dir, "Inventario", 376)
 	inv_slots.clear()
 	for i in 15:
-		var slot2 := _slot(dir, Vector2(14 + (i % 5) * 59, 358 + (i / 5) * 59), 54)
+		var slot2 := _slot(dir, Vector2(14 + (i % 5) * 59, 402 + (i / 5) * 53), 48)
 		inv_slots.append(slot2)
 		var idx := i
 		(slot2["btn"] as Button).pressed.connect(func() -> void:
 			_usar_slot_inventario(idx))
-	lbl_inv = _label(dir, "", Vector2(14, 538), 12, Color(0.9, 0.88, 0.8))
-	# skills com barras de progresso
-	_cabecalho(dir, "Skills", 558)
+	lbl_inv = _label(dir, "", Vector2(14, 558), 12, Color(0.9, 0.88, 0.8))
+	# skills com barras de progresso (7 linhas de 16px: termina em ~710)
+	_cabecalho(dir, "Skills", 576)
 	skill_rows.clear()
 	for i in SistemasScript.SKILLS.size():
-		var y := 584.0 + i * 19.0
-		var l := _label(dir, "", Vector2(14, y), 13)
-		l.size = Vector2(128, 17)
-		var b := _barra(dir, Vector2(146, y + 2), Vector2(158, 12),
+		var y := 602.0 + i * 16.0
+		var l := _label(dir, "", Vector2(14, y), 12)
+		l.size = Vector2(128, 15)
+		var b := _barra(dir, Vector2(146, y + 2), Vector2(158, 11),
 			Color(0.35, 0.80, 0.40))
 		skill_rows.append({"lbl": l, "bar": b})
 	# ---------- esquerda: missoes + battle list ----------
@@ -2708,12 +3089,13 @@ func _build_mapa_grande(_layer: CanvasLayer) -> void:
 	titulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lbl_mapa_titulo = titulo
 	mapa_grande = MapaGrande.new(); mapa_grande.jogo = self
+	mapa_grande.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	mapa_grande.mouse_filter = Control.MOUSE_FILTER_STOP
 	mapa_grande.gui_input.connect(_mapa_input)
 	mapa_overlay.add_child(mapa_grande)
 	_anchor(mapa_grande, 0, 0, 1, 1, 24, 80, -24, -64)
 	var legenda := _label(mapa_overlay,
-		"Arrastar: mover mapa · Toque: marcador (toque de novo apaga) · Vermelho: hunt + respawn dos animais · Dourado: cidade/NPC · ! quest · z-/z+: andar",
+		"Arrastar: mover mapa · Toque: marcador (toque de novo apaga) · Vermelho: hunt + respawn · Dourado: cidade/NPC · Roxo: cidade subterranea (z8-15, no andar dela) · ! quest · z-/z+: andar",
 		Vector2(24, 0), 15, Color(0.95, 0.92, 0.82))
 	legenda.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	legenda.offset_left = 24; legenda.offset_top = -52
@@ -2812,9 +3194,14 @@ func _refresh_hud(force := false) -> void:
 
 Criaturas eliminadas: %d" % [
 		sis.quest_atual(), int(j["kills"])]
-	lbl_minimap.text = "%s · andar %d" % [
-		mapa.cidade_mais_perto(int(p_pos.x), int(p_pos.y)) if andar == 7
-		else MapaScript.BIOMA_NOME[maxi(cur_bioma, 0)], andar]
+	var lugar := ""
+	if andar == 7:
+		lugar = mapa.cidade_mais_perto(int(p_pos.x), int(p_pos.y))
+	elif andar > 7:
+		lugar = _cidade_subterranea_perto(int(p_pos.x), int(p_pos.y), andar)
+	if lugar == "":
+		lugar = MapaScript.BIOMA_NOME[maxi(cur_bioma, 0)]
+	lbl_minimap.text = "%s · andar %d" % [lugar, andar]
 	if lbl_btn_pocao:
 		lbl_btn_pocao.text = "Pocao x%d" % sis.mochila_contar("pocao_vida")
 	if lbl_btn_pao:
@@ -2870,7 +3257,7 @@ Criaturas eliminadas: %d" % [
 		slot["item"] = item_id
 		(slot["icon"] as TextureRect).texture = _icon_item(item_id)
 		(slot["nome"] as Label).text = _nome_curto(item_id) \
-			if item_id != "" else "(vazio)"
+			if item_id != "" else String(slot.get("rotulo", "(vazio)"))
 		(slot["qty"] as Label).text = ""
 	for i in inv_slots.size():
 		var slot2: Dictionary = inv_slots[i]
@@ -2969,8 +3356,16 @@ func _process(delta: float) -> void:
 	if Input.is_key_pressed(KEY_MINUS) or Input.is_key_pressed(KEY_KP_SUBTRACT):
 		tile_px = clampf(tile_px - delta * 22.0, 30.0, 58.0); grade_tile = Vector2i(-99, -99)
 	minimap_t -= delta
-	if mapa_carregando:
-		_bake_fatia()  # ~6ms/frame: mapa assa sem travar botoes/pan
+	# v15: base do mapa assa em background desde o inicio (~3ms/frame
+	# fora do mapa). Com o mapa aberto, orcamento maior; se a base do
+	# andar aberto ainda falta, ela vai primeiro e o detalhe espera.
+	if mapa_aberto and not mapa_base_tex.has(mapa_andar):
+		_bake_base_fatia(14.0)
+	else:
+		_bake_base_fatia(2.0 if mapa_aberto and mapa_carregando \
+			else 6.0 if mapa_aberto else 3.0)
+		if mapa_carregando:
+			_bake_fatia()  # ~6ms/frame: detalhe sem travar botoes/pan
 	if mapa_aberto:
 		# v14.1: mapa aberto nao redesenha mundo/minimapa por baixo nem o
 		# mapa todo frame (era o "lento/travando dentro do mapa")
@@ -3057,7 +3452,9 @@ func _atualizar_bioma(force := false) -> void:
 	if regiao == "" or (regiao == cur_regiao and not force):
 		return
 	cur_regiao = regiao
-	var cidade: String = mapa.cidade_mais_perto(int(p_pos.x), int(p_pos.y)) if andar == 7 else ""
+	var cidade: String = mapa.cidade_mais_perto(int(p_pos.x), int(p_pos.y)) \
+		if andar == 7 else _cidade_subterranea_perto(
+			int(p_pos.x), int(p_pos.y), andar)
 	_log("Regiao: %s%s (z%d)" % [regiao,
 		" - " + cidade if cidade != "" and regiao != "Cidade" else "", andar])
 
@@ -3112,6 +3509,7 @@ func _atualizar_npcs(delta: float) -> void:
 	for n in npcs:
 		if not bool(n.get("anda", false)):
 			continue
+		var nz := int(n.get("andar", 7))
 		var pos: Vector2 = n["pos"]
 		var alvo: Vector2 = n["alvo"]
 		if pos.distance_to(alvo) < 0.4:
@@ -3122,12 +3520,12 @@ func _atualizar_npcs(delta: float) -> void:
 				var raio := rng.randf_range(3.0, 16.0)
 				var cand: Vector2 = (n["casa_pos"] as Vector2) \
 					+ Vector2(cos(ang), sin(ang)) * raio
-				if mapa.andavel(int(cand.x), int(cand.y), 7):
+				if mapa.andavel(int(cand.x), int(cand.y), nz):
 					n["alvo"] = cand
 		else:
 			var passo := (alvo - pos).normalized() * 1.6 * delta
 			var novo := pos + passo
-			if mapa.andavel(int(novo.x), int(novo.y), 7):
+			if mapa.andavel(int(novo.x), int(novo.y), nz):
 				n["pos"] = novo
 			else:
 				n["alvo"] = pos
@@ -3287,15 +3685,36 @@ func _usar_slot_inventario(idx: int) -> void:
 	if item_id == "":
 		return
 	var def: Dictionary = SistemasScript.item_def(item_id)
-	if String(def.get("tipo", "")) in ["consumivel", "comida"]:
+	var tipo := String(def.get("tipo", ""))
+	if tipo in ["consumivel", "comida"]:
 		_usar_consumivel(item_id)
-	elif String(def.get("tipo", "")).begins_with("arma") \
-			or String(def.get("tipo", "")) in ["armadura", "escudo", "container"]:
+	elif tipo.begins_with("arma") or tipo in ["armadura", "escudo",
+			"container", "capacete", "calca", "bota", "anel",
+			"livro_magia"]:  # livro de magia equipa no slot escudo
+		# equipavel (incl. gerado cat_*): equipa no slot do tipo
 		if sis.equipar(item_id):
 			_log("Equipou %s." % SistemasScript.nome_item(item_id))
 			inv_assinatura = ""
 			_refresh_hud(true)
 			_save()
+		else:
+			_log("Nao deu pra equipar %s." % SistemasScript.nome_item(item_id))
+	elif tipo in ["bebida", "ferramenta", "chave",
+			"decoracao", "addon", "imbuement", "livro"] \
+			or item_id.begins_with("cat_"):
+		# usavel gerado: sistemas resolve e devolve a mensagem
+		var r: Dictionary = sis.usar_item(item_id)
+		var msg := String(r.get("msg", r.get("mensagem",
+			r.get("motivo", ""))))
+		if msg != "":
+			_log(msg)
+		elif bool(r.get("ok", false)):
+			_log("Usou %s." % SistemasScript.nome_item(item_id))
+		else:
+			_log("%s nao usavel aqui." % SistemasScript.nome_item(item_id))
+		inv_assinatura = ""
+		_refresh_hud(true)
+		_save()
 	else:
 		_log("%s (venda no comerciante)." % SistemasScript.nome_item(item_id))
 

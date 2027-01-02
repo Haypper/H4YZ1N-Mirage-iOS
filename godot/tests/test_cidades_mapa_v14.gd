@@ -18,10 +18,10 @@ func _init() -> void:
 	check(jogo.pronto, "main pronto")
 	check(jogo.MapaScript.CIDADES.size() == 18,
 		"18 cidades, veio %d" % jogo.MapaScript.CIDADES.size())
-	check(jogo.SistemasScript.NPCS.size() == 42,
-		"42 NPCs trade/quest, veio %d" % jogo.SistemasScript.NPCS.size())
-	check(jogo.SistemasScript.QUESTS.size() == 47,
-		"47 quests, veio %d" % jogo.SistemasScript.QUESTS.size())
+	check(jogo.SistemasScript.NPCS.size() == 66,
+		"66 NPCs trade/quest (42 superficie + 24 subterraneos), veio %d" % jogo.SistemasScript.NPCS.size())
+	check(jogo.SistemasScript.QUESTS.size() == 63,
+		"63 quests (47 superficie + 16 subterraneas), veio %d" % jogo.SistemasScript.QUESTS.size())
 	for cidade in jogo.MapaScript.CIDADES:
 		var nome := String(cidade[0])
 		check(jogo.sis.npcs_da_cidade(nome).size() >= 2,

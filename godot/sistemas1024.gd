@@ -143,6 +143,177 @@ const ITENS := {
 }
 # container -> [slots, peso_max kg]
 const CONTAINERS := {"sacola": [8, 25.0], "mochila_grande": [24, 90.0]}
+# ---------------- catalogo grande gerado (v15, deterministico) ----------------
+# 1.978 itens gerados por formula (sem listar um a um): nome PT-BR original
+# base + material/meio + epiteto, stats/preco/peso escalando pelo indice.
+# ID estavel parseavel: cat_<prefixo>_<indice 000..qtd-1> (ex cat_arma_000).
+# categoria -> [qtd, prefixo_id, pool_meio, bases[[nome, tipo], ...],
+#   preco0, preco_faixa, peso0, peso_faixa, empilha,
+#   atk0, atk_faixa, def0, def_faixa, cura0, cura_faixa, mana0, mana_faixa]
+const CAT_EPITETOS := ["do Vale", "da Miragem", "do Fundo", "da Caverna",
+    "do Rio", "da Serra", "do Porto", "da Neve", "do Pantano", "do Vulcao",
+    "das Dunas", "do Lago", "da Floresta", "da Capital", "das Minas",
+    "do Abismo", "dos Tumulos", "da Aurora", "do Crepusculo", "da Vigia",
+    "da Costa", "do Campo", "das Colinas", "do Norte"]
+const CAT_MEIOS := {
+    "mineral": ["Ferro", "Aco", "Bronze", "Cobre", "Prata", "Ouro", "Cristal",
+        "Obsidiana", "Osso", "Gelo", "Fogo", "Sombra", "Luz", "Pedra", "Marfim",
+        "Ametista", "Esmeralda", "Rubi", "Madeira", "Couro"],
+    "tecido": ["Linho", "La", "Couro", "Seda", "Veludo", "Algodao", "Pele",
+        "Escama", "Malha", "Cristal", "Osso", "Madeira", "Ferro", "Aco", "Prata",
+        "Ouro", "Sombra", "Gelo", "Fogo", "Pluma"],
+    "criatura": ["Lobo", "Urso", "Aranha", "Dragao", "Goblin", "Orc", "Troll",
+        "Vampiro", "Fantasma", "Cristal", "Gelo", "Fogo", "Pantano", "Neve",
+        "Deserto", "Caverna", "Rio", "Serra", "Vulcao", "Lago"],
+    "comida": ["Cogumelo", "Erva", "Mel", "Queijo", "Peixe", "Carne", "Fruta",
+        "Raiz", "Flor", "Noz", "Grao", "Leite", "Ovo", "Pimenta", "Sal",
+        "Acucar", "Milho", "Batata", "Tomate", "Cebola"],
+    "bebida": ["Laranja", "Uva", "Maca", "Limao", "Hortela", "Morango",
+        "Abacaxi", "Manga", "Pera", "Pessego", "Mel", "Canela", "Gengibre",
+        "Erva", "Flor", "Raiz", "Coco", "Banana", "Maracuja", "Goiaba"],
+    "papel": ["Couro", "Linho", "Madeira", "Cristal", "Sombra", "Luz", "Fogo",
+        "Gelo", "Pedra", "Osso", "Prata", "Ouro", "Cobre", "Ferro", "Aco",
+        "Veludo", "Seda", "Marfim", "Ametista", "Rubi"],
+    "geral": ["Ferro", "Madeira", "Couro", "Cristal", "Pedra", "Osso", "Prata",
+        "Ouro", "Cobre", "Bronze", "Aco", "Sombra", "Luz", "Gelo", "Fogo",
+        "Marfim", "Ametista", "Esmeralda", "Rubi", "Veludo"],
+}
+const CATALOGO := {
+    "armas": [536, "arma", "mineral",
+        [["Espada", "arma_espada"], ["Lamina", "arma_espada"],
+         ["Sabre", "arma_espada"], ["Adaga", "arma_espada"],
+         ["Espadao", "arma_espada"], ["Machado", "arma_machado"],
+         ["Machadinha", "arma_machado"], ["Machado Duplo", "arma_machado"],
+         ["Foice", "arma_machado"], ["Alabarda", "arma_machado"],
+         ["Clava", "arma_clava"], ["Maca", "arma_clava"],
+         ["Martelo", "arma_clava"], ["Mangual", "arma_clava"],
+         ["Porrete", "arma_clava"], ["Arco", "arma_distancia"],
+         ["Arco Longo", "arma_distancia"], ["Besta", "arma_distancia"],
+         ["Funda", "arma_distancia"], ["Zarabatana", "arma_distancia"],
+         ["Cajado", "arma_magia"], ["Varinha", "arma_magia"],
+         ["Cetro", "arma_magia"], ["Orbe", "arma_magia"]],
+        80, 17920, 0.8, 5.2, 1, 8, 87, 0, 6, 0, 0, 0, 0],
+    "armaduras": [166, "armadura", "tecido",
+        [["Armadura", "armadura"], ["Cota", "armadura"], ["Peitoral", "armadura"],
+         ["Tunica", "armadura"], ["Manto", "armadura"], ["Couraca", "armadura"],
+         ["Gibao", "armadura"], ["Veste", "armadura"], ["Colete", "armadura"],
+         ["Casaco", "armadura"], ["Armadura Leve", "armadura"],
+         ["Armadura Pesada", "armadura"], ["Peitoral Largo", "armadura"],
+         ["Manto Longo", "armadura"]],
+        60, 14940, 2.0, 14.0, 1, 0, 0, 2, 40, 0, 0, 0, 0],
+    "capacetes": [144, "capacete", "mineral",
+        [["Elmo", "capacete"], ["Capacete", "capacete"], ["Capuz", "capacete"],
+         ["Coroa", "capacete"], ["Tiara", "capacete"], ["Mascara", "capacete"],
+         ["Chapeu", "capacete"], ["Diadema", "capacete"], ["Bandana", "capacete"],
+         ["Casco", "capacete"], ["Gorro", "capacete"], ["Elmo Fechado", "capacete"]],
+        40, 7960, 0.5, 3.5, 1, 0, 0, 1, 21, 0, 0, 0, 0],
+    "escudos_livros": [117, "escudo_livro", "mineral",
+        [["Escudo", "escudo"], ["Broquel", "escudo"], ["Escudo Torre", "escudo"],
+         ["Escudo Redondo", "escudo"], ["Escudo Largo", "escudo"],
+         ["Pavese", "escudo"], ["Livro Arcano", "livro_magia"],
+         ["Tomo", "livro_magia"], ["Grimorio", "livro_magia"],
+         ["Codice", "livro_magia"], ["Manual Arcano", "livro_magia"],
+         ["Livro Runico", "livro_magia"]],
+        50, 9950, 0.8, 7.2, 1, 2, 38, 2, 28, 0, 0, 0, 0],
+    "botas": [69, "bota", "tecido",
+        [["Botas", "bota"], ["Botina", "bota"], ["Coturno", "bota"],
+         ["Sandalia", "bota"], ["Sapato", "bota"], ["Bota Alta", "bota"],
+         ["Bota Curta", "bota"], ["Botas Leves", "bota"],
+         ["Botas Pesadas", "bota"], ["Sandalia Alta", "bota"]],
+        30, 4970, 0.4, 2.6, 1, 0, 0, 1, 13, 0, 0, 0, 0],
+    "calcas": [68, "calca", "tecido",
+        [["Calca", "calca"], ["Calcao", "calca"], ["Calca Larga", "calca"],
+         ["Calca Justa", "calca"], ["Calca Curta", "calca"],
+         ["Calca Longa", "calca"], ["Saia Longa", "calca"],
+         ["Saia Curta", "calca"], ["Calca Reforcada", "calca"],
+         ["Saia Reforcada", "calca"]],
+        30, 5970, 0.5, 3.5, 1, 0, 0, 1, 15, 0, 0, 0, 0],
+    "aneis": [58, "anel", "mineral",
+        [["Anel", "anel"], ["Alianca", "anel"], ["Sinete", "anel"],
+         ["Anel Largo", "anel"], ["Anel Fino", "anel"], ["Anel Duplo", "anel"],
+         ["Aro", "anel"], ["Anel Alto", "anel"]],
+        100, 11900, 0.05, 0.45, 1, 0, 18, 0, 10, 0, 0, 0, 0],
+    "produtos_criatura": [120, "produto_criatura", "criatura",
+        [["Pele", "loot"], ["Presa", "loot"], ["Garra", "loot"],
+         ["Chifre", "loot"], ["Escama", "loot"], ["Pena", "loot"],
+         ["Osso", "loot"], ["Olho", "loot"], ["Asa", "loot"], ["Cauda", "loot"],
+         ["Veneno", "loot"], ["Teia", "loot"], ["Couro", "loot"],
+         ["Dente", "loot"], ["Pelagem", "loot"], ["Pluma", "loot"]],
+        10, 2490, 0.1, 1.9, 50, 0, 0, 0, 0, 0, 0, 0, 0],
+    "comidas": [80, "comida", "comida",
+        [["Sopa", "comida"], ["Assado", "comida"], ["Torta", "comida"],
+         ["Bolo", "comida"], ["Pao", "comida"], ["Queijo", "comida"],
+         ["Ensopado", "comida"], ["Salada", "comida"], ["Doce", "comida"],
+         ["Biscoito", "comida"], ["Carne", "comida"], ["Peixe", "comida"],
+         ["Fruta", "comida"], ["Mingau", "comida"], ["Pastel", "comida"],
+         ["Farofa", "comida"]],
+        5, 395, 0.2, 0.8, 50, 0, 0, 0, 0, 15, 305, 0, 40],
+    "bebidas": [60, "bebida", "bebida",
+        [["Suco", "bebida"], ["Cha", "bebida"], ["Cafe", "bebida"],
+         ["Refresco", "bebida"], ["Tonico", "bebida"], ["Elixir", "bebida"],
+         ["Caldo", "bebida"], ["Garapa", "bebida"], ["Licor", "bebida"],
+         ["Infusao", "bebida"], ["Hidromel", "bebida"], ["Vinho", "bebida"],
+         ["Cerveja", "bebida"], ["Leite", "bebida"]],
+        5, 345, 0.2, 0.8, 50, 0, 0, 0, 0, 0, 80, 10, 250],
+    "ferramentas": [80, "ferramenta", "mineral",
+        [["Picareta", "ferramenta"], ["Pa", "ferramenta"],
+         ["Enxada", "ferramenta"], ["Martelo", "ferramenta"],
+         ["Alicate", "ferramenta"], ["Serra", "ferramenta"],
+         ["Tesoura", "ferramenta"], ["Rede", "ferramenta"],
+         ["Armadilha", "ferramenta"], ["Lamparina", "ferramenta"],
+         ["Balde", "ferramenta"], ["Faca", "ferramenta"],
+         ["Machado Lenheiro", "ferramenta"], ["Vara Longa", "ferramenta"],
+         ["Corda Grossa", "ferramenta"], ["Foice Curta", "ferramenta"]],
+        30, 2970, 0.5, 4.5, 10, 0, 0, 0, 0, 0, 0, 0, 0],
+    "chaves": [60, "chave", "mineral",
+        [["Chave", "chave"], ["Chave Grande", "chave"],
+         ["Chave Pequena", "chave"], ["Chave Dupla", "chave"],
+         ["Chave Mestra", "chave"], ["Chave Antiga", "chave"],
+         ["Chave Nova", "chave"], ["Chave Longa", "chave"],
+         ["Chave Curta", "chave"], ["Chave Redonda", "chave"]],
+        50, 4950, 0.1, 0.9, 20, 0, 0, 0, 0, 0, 0, 0, 0],
+    "itens_quest": [80, "item_quest", "geral",
+        [["Fragmento", "quest"], ["Reliquia", "quest"], ["Amuleto", "quest"],
+         ["Selo", "quest"], ["Estandarte", "quest"], ["Coroa Partida", "quest"],
+         ["Totem", "quest"], ["Idolo", "quest"], ["Pedra Angular", "quest"],
+         ["Medalhao", "quest"], ["Urna", "quest"],
+         ["Chifre Cerimonial", "quest"], ["Espelho Antigo", "quest"],
+         ["Mapa Rasgado", "quest"]],
+        100, 9900, 0.3, 4.7, 10, 0, 0, 0, 0, 0, 0, 0, 0],
+    "decoracao": [100, "decoracao", "geral",
+        [["Tapete", "decoracao"], ["Mesa", "decoracao"],
+         ["Cadeira", "decoracao"], ["Estante", "decoracao"],
+         ["Quadro", "decoracao"], ["Vaso", "decoracao"],
+         ["Estatua", "decoracao"], ["Bau", "decoracao"], ["Cama", "decoracao"],
+         ["Almofada", "decoracao"], ["Cortina", "decoracao"],
+         ["Espelho", "decoracao"], ["Relogio", "decoracao"],
+         ["Trofeu", "decoracao"], ["Banco", "decoracao"],
+         ["Prateleira", "decoracao"]],
+        100, 7900, 1.0, 19.0, 5, 0, 0, 0, 0, 0, 0, 0, 0],
+    "addons": [60, "addon", "tecido",
+        [["Capa", "addon"], ["Cachecol", "addon"], ["Oculos", "addon"],
+         ["Ombreira", "addon"], ["Aura", "addon"], ["Mascara Festiva", "addon"],
+         ["Chapeu Festivo", "addon"], ["Luvas Festivas", "addon"],
+         ["Capa Curta", "addon"], ["Capa Longa", "addon"],
+         ["Coroa Floral", "addon"], ["Asa Cosmetica", "addon"],
+         ["Rabo Cosmetico", "addon"], ["Chifre Decorativo", "addon"]],
+        200, 11800, 0.2, 1.8, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+    "imbuements": [80, "imbuement", "mineral",
+        [["Imbuicao", "imbuement"], ["Essencia", "imbuement"],
+         ["Runa", "imbuement"], ["Cristal Arcano", "imbuement"],
+         ["Oleo Arcano", "imbuement"], ["Po Arcano", "imbuement"],
+         ["Fragmento Poderoso", "imbuement"], ["Selo Forjado", "imbuement"],
+         ["Gema Arcana", "imbuement"], ["Nucleo Arcano", "imbuement"]],
+        150, 8850, 0.1, 0.9, 20, 2, 28, 0, 0, 0, 0, 0, 0],
+    "livros_papeis": [100, "livro_papel", "papel",
+        [["Livro", "livro"], ["Cronica", "livro"], ["Tratado", "livro"],
+         ["Diario", "livro"], ["Romance", "livro"], ["Bestiario", "livro"],
+         ["Atlas", "livro"], ["Pergaminho", "papel"], ["Carta", "papel"],
+         ["Mapa", "papel"], ["Receita", "papel"], ["Bilhete", "papel"],
+         ["Pagina", "papel"], ["Folha", "papel"]],
+        20, 1980, 0.2, 1.8, 20, 0, 0, 0, 0, 0, 0, 0, 0],
+}
+
 
 # ---------------- monstros ----------------
 # id -> [nome, hunt, andar_min, andar_max, hp, dano_min, dano_max, defesa,
@@ -404,12 +575,126 @@ const NPCS := {
     "alquimista_sul": ["Cida do Frasco", "Porto do Sul", "Alquimista",
         ["loot"], 1.15, 1.05, ["pocao_mana", "pocao_mana_grande", "pocao_vida"],
         "Teia grossa filtra remedio melhor que pano. Traga das aranhas da costa."],
+    # cidades subterraneas z8-z15 (v15): 3 NPCs por cidade
+    "ferreiro_cavernas": ["Dario da Picareta", "Cidade das Cavernas", "Ferreiro",
+        ["loot", "arma_espada", "arma_machado", "arma_clava", "arma_distancia", "arma_magia", "armadura", "capacete", "escudo", "livro_magia", "bota", "calca", "anel", "ferramenta", "imbuement"], 1.1, 1.0,
+        ["espada_curta", "escudo_madeira", "pocao_vida", "cat_arma_053", "cat_capacete_014"],
+        "Aqui embaixo aco bom vale mais que ouro. Traga minerio e saia armado."],
+    "mercadora_cavernas": ["Lina do Tunel", "Cidade das Cavernas", "Mercadora",
+        ["loot", "comida", "bebida", "ferramenta", "chave", "decoracao", "addon", "livro", "papel", "anel", "capacete", "bota", "calca", "quest"], 1.1, 1.0,
+        ["pao", "pocao_vida", "sacola", "cat_comida_008", "cat_chave_006"],
+        "Tunel escuro, balcao claro: preco justo e comida quente pra quem desce."],
+    "guarda_cavernas": ["Guarda Breno", "Cidade das Cavernas", "Guarda",
+        ["loot", "arma_espada", "arma_machado", "arma_clava", "armadura", "capacete", "escudo", "calca", "bota"], 1.05, 1.05,
+        ["espada_curta", "escudo_madeira", "pocao_vida", "cat_calca_007"],
+        "Esqueleto nao passa da minha esquina. Capacete e escudo, sempre."],
+    "mineiro_pedra_funda": ["Seu Orlando", "Vila da Pedra Funda", "Mineiro",
+        ["loot", "ferramenta", "capacete", "bota", "chave"], 1.2, 1.0,
+        ["sacola", "pocao_vida", "cat_ferramenta_016", "cat_produto_criatura_024"],
+        "Pedra funda guarda ferro e goblin. Ferramenta boa eu compro e vendo."],
+    "mercadora_pedra_funda": ["Tais da Pedra", "Vila da Pedra Funda", "Mercadora",
+        ["loot", "comida", "bebida", "ferramenta", "chave", "decoracao", "addon", "livro", "papel", "anel", "capacete", "bota", "calca", "quest"], 1.15, 1.0,
+        ["pocao_vida", "pocao_mana", "pao", "cat_bota_014", "cat_decoracao_020"],
+        "Bota gasta rapido na pedra. Troca aqui antes de furar o pe."],
+    "alquimista_pedra_funda": ["Nilo do Frasco Fundo", "Vila da Pedra Funda", "Alquimista",
+        ["loot", "bebida", "comida", "imbuement", "livro", "papel", "anel", "livro_magia"], 1.15, 1.05,
+        ["pocao_mana", "pocao_vida", "cat_bebida_012", "cat_imbuement_016"],
+        "Olho de aranha e teia grossa viram remedio no meu frasco. Traga com cuidado."],
+    "ferreira_masmorras": ["Rute Bigorna Funda", "Cidade das Masmorras", "Ferreira",
+        ["loot", "arma_espada", "arma_machado", "arma_clava", "arma_distancia", "arma_magia", "armadura", "capacete", "escudo", "livro_magia", "bota", "calca", "anel", "ferramenta", "imbuement"], 1.2, 1.05,
+        ["espada_longa", "cota_malha", "pocao_vida_grande", "cat_arma_160", "cat_armadura_050"],
+        "Orc respeita armadura bem feita. A minha aguenta troll e cavaleiro morto."],
+    "guarda_masmorras": ["Capitao Ivo das Grades", "Cidade das Masmorras", "Capitao da Guarda",
+        ["loot", "arma_espada", "arma_machado", "arma_clava", "armadura", "capacete", "escudo", "calca", "bota"], 1.1, 1.05,
+        ["espada_longa", "escudo_ferro", "pocao_vida", "cat_escudo_livro_035", "cat_capacete_043"],
+        "Grade fechada, rua segura. Machado orc quebrado eu compro como prova."],
+    "sacerdote_masmorras": ["Padre Tomas do Subsolo", "Cidade das Masmorras", "Sacerdote",
+        ["loot", "livro", "papel", "bebida", "comida", "addon"], 1.0, 1.0,
+        ["pocao_vida", "pocao_mana", "cat_livro_papel_030", "cat_bebida_018"],
+        "Quem desce sem preparo volta em oracao. Leve pocao e um livro pra alma."],
+    "mercador_porto_sem_sol": ["Caio Sem Sol", "Porto Sem Sol", "Mercador",
+        ["loot", "comida", "bebida", "ferramenta", "chave", "decoracao", "addon", "livro", "papel", "anel", "capacete", "bota", "calca", "quest"], 1.2, 1.05,
+        ["sacola", "carne_assada", "pocao_vida", "cat_chave_024", "cat_decoracao_040"],
+        "Porto sem sol, preco com luz: chave, decoracao e loot giram rapido aqui."],
+    "marinheira_porto_sem_sol": ["Velha Marta da Mare Negra", "Porto Sem Sol", "Marinheira",
+        ["loot", "ferramenta", "chave", "comida", "bebida", "decoracao"], 1.15, 1.0,
+        ["pao", "pocao_vida", "sacola", "cat_ferramenta_032", "cat_comida_032"],
+        "Mare negra nao perdoa corda podre. Ferramenta boa salva barco e gente."],
+    "taverneiro_porto_sem_sol": ["Seu Hugo da Caneca", "Porto Sem Sol", "Taverneiro",
+        ["loot", "comida", "bebida", "decoracao"], 1.1, 0.95,
+        ["pao", "carne_assada", "pocao_mana", "cat_bebida_024", "cat_comida_036"],
+        "Caneca cheia e sopa quente: o resto do subsolo que espere la fora."],
+    "coveiro_tumulos": ["Seu Abel Coveiro", "Cidade dos Tumulos", "Coveiro",
+        ["loot", "livro", "papel", "decoracao", "addon", "chave"], 1.15, 1.0,
+        ["pocao_vida", "sacola", "cat_livro_papel_050", "cat_chave_030"],
+        "Tumulo quieto e cidade viva. Ectoplasma eu compro, fantasma eu dispenso."],
+    "alquimista_tumulos": ["Vera do Ectoplasma", "Cidade dos Tumulos", "Alquimista",
+        ["loot", "bebida", "comida", "imbuement", "livro", "papel", "anel", "livro_magia"], 1.25, 1.05,
+        ["pocao_mana_grande", "pocao_vida_grande", "cat_imbuement_040", "cat_anel_029"],
+        "Presa de vampiro e gema sombria: ingrediente raro, preco raro."],
+    "guarda_tumulos": ["Guarda Selma", "Cidade dos Tumulos", "Guarda",
+        ["loot", "arma_espada", "arma_machado", "arma_clava", "armadura", "capacete", "escudo", "calca", "bota"], 1.15, 1.05,
+        ["espada_longa", "escudo_ferro", "pocao_vida_grande", "cat_armadura_083", "cat_capacete_072"],
+        "Morto que anda nao entra. Armadura e capacete bons eu vendo aqui."],
+    "maga_cristal": ["Luna do Cristal", "Vila de Cristal", "Maga",
+        ["loot", "livro_magia", "livro", "papel", "anel", "imbuement", "arma_magia"], 1.2, 1.1,
+        ["cajado_miragem", "pocao_mana_grande", "cat_escudo_livro_076", "cat_anel_038"],
+        "Cristal guarda magia antiga. Livro arcano e anel bom voce acha comigo."],
+    "ferreiro_cristal": ["Enzo Lapidado", "Vila de Cristal", "Ferreiro",
+        ["loot", "arma_espada", "arma_machado", "arma_clava", "arma_distancia", "arma_magia", "armadura", "capacete", "escudo", "livro_magia", "bota", "calca", "anel", "ferramenta", "imbuement"], 1.25, 1.05,
+        ["lamina_cristal", "pocao_vida_grande", "cat_arma_348", "cat_armadura_108"],
+        "Lamina de cristal corta gelo e orgulho. Traga cristal da gruta que eu pago."],
+    "mercadora_cristal": ["Iris da Gruta", "Vila de Cristal", "Mercadora",
+        ["loot", "comida", "bebida", "ferramenta", "chave", "decoracao", "addon", "livro", "papel", "anel", "capacete", "bota", "calca", "quest"], 1.2, 1.05,
+        ["mochila_grande", "pocao_vida_grande", "cat_addon_039", "cat_decoracao_065"],
+        "Gruta bonita, bolso cheio: addon e decoracao de cristal vendem bem."],
+    "ferreiro_abismo": ["Breno da Forja Negra", "Forja do Abismo", "Ferreiro",
+        ["loot", "arma_espada", "arma_machado", "arma_clava", "arma_distancia", "arma_magia", "armadura", "capacete", "escudo", "livro_magia", "bota", "calca", "anel", "ferramenta", "imbuement"], 1.3, 1.1,
+        ["armadura_placas", "espada_longa", "pocao_vida_grande", "cat_arma_402", "cat_capacete_108"],
+        "Forja do abismo nao esfria nunca. Chifre de demonio vira cabo de lamina."],
+    "mineira_abismo": ["Dora do Magma", "Forja do Abismo", "Mineira",
+        ["loot", "ferramenta", "capacete", "bota", "chave", "imbuement"], 1.3, 1.05,
+        ["pocao_vida_grande", "sacola", "cat_ferramenta_060", "cat_produto_criatura_090"],
+        "Magma de um lado, minerio do outro. Picareta boa decide quem volta."],
+    "encantador_abismo": ["Silas das Runas", "Forja do Abismo", "Encantador",
+        ["loot", "imbuement", "anel", "livro_magia", "livro", "addon", "arma_magia"], 1.3, 1.1,
+        ["pocao_mana_grande", "cat_imbuement_060", "cat_anel_044"],
+        "Imbuicao boa faz lamina cantar. Traga essencia que eu deixo sua arma viva."],
+    "mercador_fundo": ["Otavio do Fundo", "Capital do Fundo", "Mercador",
+        ["loot", "comida", "bebida", "ferramenta", "chave", "decoracao", "addon", "livro", "papel", "anel", "capacete", "bota", "calca", "quest"], 1.4, 1.1,
+        ["mochila_grande", "pocao_vida_grande", "pocao_mana_grande", "cat_item_quest_068", "cat_decoracao_085"],
+        "No fundo tudo e raro e tudo tem preco. Reliquia e decoracao eu compro bem."],
+    "ferreira_fundo": ["Marta do Ultimo Aco", "Capital do Fundo", "Ferreira",
+        ["loot", "arma_espada", "arma_machado", "arma_clava", "arma_distancia", "arma_magia", "armadura", "capacete", "escudo", "livro_magia", "bota", "calca", "anel", "ferramenta", "imbuement"], 1.4, 1.1,
+        ["lamina_cristal", "armadura_placas", "escudo_ferro", "cat_arma_455", "cat_armadura_141"],
+        "Ultimo aco, ultima forja antes do Guardiao. Equipe-se como quem vai voltar."],
+    "capita_fundo": ["Capita Aurora do Fundo", "Capital do Fundo", "Capita da Guarda",
+        ["loot", "arma_espada", "arma_machado", "arma_clava", "armadura", "capacete", "escudo", "calca", "bota", "anel", "livro_magia"], 1.3, 1.1,
+        ["espada_longa", "cota_malha", "pocao_vida_grande", "cat_escudo_livro_099", "cat_anel_049"],
+        "A Capital do Fundo nao cai enquanto eu estiver de pe. Traga prova dos bosses."],
 }
 const CIDADES := ["Capital Miragem", "Cidade da Neve", "Cidade da Floresta",
     "Vila do Porto", "Forja do Vulcao", "Oasis do Sul", "Porto do Pantano",
     "Vila das Colinas", "Cidade do Rio", "Porto da Costa", "Vila do Campo",
     "Cidade das Minas", "Vila do Norte", "Cidade da Praia", "Vila da Serra",
-    "Cidade do Lago", "Cidade das Dunas", "Porto do Sul"]
+    "Cidade do Lago", "Cidade das Dunas", "Porto do Sul",
+    "Cidade das Cavernas", "Vila da Pedra Funda", "Cidade das Masmorras",
+    "Porto Sem Sol", "Cidade dos Tumulos", "Vila de Cristal",
+    "Forja do Abismo", "Capital do Fundo"]
+# cidade -> andar (superficie z7; subterraneas z8-z15) p/ tier de loja/quest
+const CIDADE_ANDAR := {"Capital Miragem": 7, "Cidade da Neve": 7,
+    "Cidade da Floresta": 7, "Vila do Porto": 7, "Forja do Vulcao": 7,
+    "Oasis do Sul": 7, "Porto do Pantano": 7, "Vila das Colinas": 7,
+    "Cidade do Rio": 7, "Porto da Costa": 7, "Vila do Campo": 7,
+    "Cidade das Minas": 7, "Vila do Norte": 7, "Cidade da Praia": 7,
+    "Vila da Serra": 7, "Cidade do Lago": 7, "Cidade das Dunas": 7,
+    "Porto do Sul": 7, "Cidade das Cavernas": 8, "Vila da Pedra Funda": 9,
+    "Cidade das Masmorras": 10, "Porto Sem Sol": 11, "Cidade dos Tumulos": 12,
+    "Vila de Cristal": 13, "Forja do Abismo": 14, "Capital do Fundo": 15}
+const CIDADES_SUBTERRANEAS := [["Cidade das Cavernas", 8],
+    ["Vila da Pedra Funda", 9], ["Cidade das Masmorras", 10],
+    ["Porto Sem Sol", 11], ["Cidade dos Tumulos", 12], ["Vila de Cristal", 13],
+    ["Forja do Abismo", 14], ["Capital do Fundo", 15]]
 
 # ---------------- quests (1 por cidade + final do fundo) ----------------
 # [id, titulo, cidade, npc_id, descricao, tipo(coletar|matar), alvo, qtd,
@@ -558,6 +843,55 @@ const QUESTS := [
     ["sec_sul", "Teia da Costa", "Porto do Sul", "alquimista_sul",
      "Cida filtra remedio com teia grossa das aranhas da costa do sul.",
      "coletar", "teia", 12, 2200, 1900, "pocao_mana_grande", 3, 13, ""],
+    # subterraneas z8-z15 (v15): 2 por cidade, nivel_min 6 -> 70
+    ["q_sub8_asas", "Asas da Cidade das Cavernas", "Cidade das Cavernas", "mercadora_cavernas",
+     "Lina remenda rede e vela com asa de morcego das cavernas rasas. Cace morcegos no z8 e entregue na Cidade das Cavernas.",
+     "coletar", "asa_morcego", 10, 600, 550, "cat_comida_008", 3, 6, ""],
+    ["q_sub8_esqueletos", "Esqueletos na Esquina", "Cidade das Cavernas", "guarda_cavernas",
+     "O Guarda Breno quer a esquina da Cidade das Cavernas livre de esqueletos que descem das galerias do z8.",
+     "matar", "esqueleto", 8, 700, 650, "cat_capacete_014", 1, 8, ""],
+    ["q_sub9_ferro", "Ferro da Pedra Funda", "Vila da Pedra Funda", "mineiro_pedra_funda",
+     "Seu Orlando paga bem por minerio de ferro dos goblins mineiros do z9, perto da Vila da Pedra Funda.",
+     "coletar", "minerio_ferro", 12, 1200, 1100, "cat_ferramenta_016", 1, 12, ""],
+    ["q_sub9_aranhas", "Aranhas da Galeria Funda", "Vila da Pedra Funda", "alquimista_pedra_funda",
+     "Aranha de caverna tomou a galeria do z9 e Nilo precisa do caminho livre pra colher ingrediente.",
+     "matar", "aranha_caverna", 6, 1500, 1400, "cat_bebida_012", 3, 16, ""],
+    ["q_sub10_machados", "Machados Orc Quebrados", "Cidade das Masmorras", "ferreira_masmorras",
+     "Rute derrete machado orc quebrado pra reforjar a guarda da Cidade das Masmorras, no z10.",
+     "coletar", "machado_quebrado", 6, 3500, 3200, "cat_arma_160", 1, 22, ""],
+    ["q_sub10_trolls", "Trolls na Muralha", "Cidade das Masmorras", "guarda_masmorras",
+     "Trolls do z10 estao batendo na muralha da Cidade das Masmorras. O Capitao Ivo pede que voce quebre o cerco.",
+     "matar", "troll", 5, 4200, 3900, "cat_armadura_050", 1, 26, ""],
+    ["q_sub11_chifres", "Chifres do Porto Sem Sol", "Porto Sem Sol", "mercador_porto_sem_sol",
+     "Caio vende chifre de minotauro do z11 pra caravana que sobe. Traga chifres inteiros pro Porto Sem Sol.",
+     "coletar", "chifre_minotauro", 4, 6000, 5500, "cat_chave_024", 1, 30, ""],
+    ["q_sub11_cavaleiros", "Cavaleiros Mortos do Cais", "Porto Sem Sol", "marinheira_porto_sem_sol",
+     "Cavaleiro morto-vivo do z11 rondando o cais do Porto Sem Sol espanta barco e gente. Marta quer o cais livre.",
+     "matar", "cavaleiro_morto_vivo", 5, 7000, 6500, "cat_escudo_livro_047", 1, 34, ""],
+    ["q_sub12_ectoplasma", "Ectoplasma pros Tumulos", "Cidade dos Tumulos", "coveiro_tumulos",
+     "Seu Abel usa ectoplasma frio do z12 pra selar tumulo que nao quer ficar fechado na Cidade dos Tumulos.",
+     "coletar", "ectoplasma", 8, 9000, 8500, "cat_livro_papel_050", 1, 38, ""],
+    ["q_sub12_vampiros", "Vampiros da Cidade dos Tumulos", "Cidade dos Tumulos", "alquimista_tumulos",
+     "Vampiros do z12 estao cacando perto da Cidade dos Tumulos. Vera paga por presa e por rua segura de novo.",
+     "matar", "vampiro", 5, 11000, 10000, "cat_anel_029", 1, 42, ""],
+    ["q_sub13_cristal", "Cristal da Vila de Cristal", "Vila de Cristal", "maga_cristal",
+     "Luna precisa de cristal da miragem do z13 pra manter a luz da Vila de Cristal acesa na gruta.",
+     "coletar", "cristal_miragem", 6, 16000, 15000, "cat_escudo_livro_076", 1, 48, ""],
+    ["q_sub13_dragao", "Dragao Jovem na Gruta", "Vila de Cristal", "ferreiro_cristal",
+     "Dragao jovem do z13 fez ninho perto da Vila de Cristal. Enzo quer a gruta livre pra minerar em paz.",
+     "matar", "dragao_jovem", 3, 20000, 18500, "cat_arma_348", 1, 52, ""],
+    ["q_sub14_chifres", "Chifres pra Imbuicao", "Forja do Abismo", "encantador_abismo",
+     "Silas mói chifre de demonio do z14 pra imbuicao forte na Forja do Abismo. Traga chifres inteiros.",
+     "coletar", "chifre_demonio", 6, 28000, 26000, "cat_imbuement_060", 2, 58, ""],
+    ["q_sub14_dragao_lava", "Dragao de Lava no Abismo", "Forja do Abismo", "ferreiro_abismo",
+     "Dragao de lava do z14 ameaca a Forja do Abismo. Breno pede que voce enfrente a fera antes da proxima fornada.",
+     "matar", "dragao_lava", 2, 34000, 32000, "cat_capacete_108", 1, 62, ""],
+    ["q_sub15_escamas", "Escamas do Anciao", "Capital do Fundo", "mercador_fundo",
+     "Otavio paga fortuna por escama do Dragao Anciao do z15, reliquia maior da Capital do Fundo.",
+     "coletar", "escama_anciao", 2, 50000, 45000, "cat_decoracao_085", 1, 68, ""],
+    ["q_sub15_guardiao", "O Guardiao Visto do Fundo", "Capital do Fundo", "capita_fundo",
+     "A Capita Aurora guarda a Capital do Fundo do Guardiao da Miragem, no z15. Derrote ele e volte com a prova.",
+     "matar", "guardiao_miragem", 1, 70000, 60000, "cat_arma_455", 1, 70, ""],
 ]
 
 # ---------------- magias do jogador (nomes nossos) ----------------
@@ -627,7 +961,8 @@ var jogador := {}
 var mochila: Array = []       # [{id, qtd}] ou [{id, qtd:1, conteudo:[...]}]
 var capacidade := CAPACIDADE_SLOTS
 var equipamento := {"arma": "espada_curta", "armadura": "tunica",
-    "escudo": "escudo_madeira", "mochila": ""}
+    "escudo": "escudo_madeira", "mochila": "", "capacete": "",
+    "calca": "", "bota": "", "anel": ""}
 var skill_xp: Array = [0, 0, 0, 0, 0, 0, 0]
 var quests_estado := {}       # id -> {estado, progresso}
 var quests_feitas: Array = [] # ids entregues (compat sistemas2048)
@@ -645,12 +980,15 @@ var _efeitos: Array = []      # [{tipo, dano_tick, restante, tick_cd, fonte}]
 var _saciedade := 0.0         # segundos de regen de comida
 var _dist_acumulada := 0.0
 var _tempo := 0.0
+var _cd_ferramenta := 0.0
+var _livros_lidos: Array = []  # ids de livro ja lidos (xp so na 1a leitura)
 
 func _init() -> void:
     rng.seed = 2027
     jogador = {"nome": "H4YZ1N", "nivel": 1, "xp": 0, "hp": 150, "hp_max": 150,
         "mp": 50, "mp_max": 50, "ouro": 100, "pos": Vector2(1024, 1040),
-        "andar": 7, "mortes": 0, "kills": 0, "vocacao": ""}
+        "andar": 7, "mortes": 0, "kills": 0, "vocacao": "",
+        "addon": "", "imbuement": {}}
     mochila_adicionar("pocao_vida", 3)
     mochila_adicionar("pao", 2)
 
@@ -662,17 +1000,109 @@ func definir_posicao_jogador(pos: Vector2, andar: int) -> void:
     jogador["andar"] = andar
 
 # ---------------- catalogos ----------------
+## Contagem EXATA de itens gerados por categoria (total 1.978).
+static func catalogo_contagem() -> Dictionary:
+    var saida := {}
+    for categoria in CATALOGO.keys():
+        saida[String(categoria)] = int(CATALOGO[categoria][0])
+    return saida
+
+static func catalogo_id(categoria: String, indice: int) -> String:
+    if not CATALOGO.has(categoria):
+        return ""
+    var qtd := int(CATALOGO[categoria][0])
+    if indice < 0 or indice >= qtd:
+        return ""
+    return "cat_%s_%03d" % [String(CATALOGO[categoria][1]), indice]
+
+## Linha crua [nome, preco, empilha, peso, tipo, ataque, defesa, cura, mana]
+## de item fixo OU gerado; [] se nao existe. Todo acesso a item passa aqui.
+static func _item_raw(id: String) -> Array:
+    if ITENS.has(id):
+        return ITENS[id]
+    if not id.begins_with("cat_"):
+        return []
+    var resto := id.substr(4)
+    var corte := resto.rfind("_")
+    if corte <= 0:
+        return []
+    var prefixo := resto.substr(0, corte)
+    var idx_txt := resto.substr(corte + 1)
+    if not idx_txt.is_valid_int() or idx_txt.length() != 3:
+        return []
+    var indice := int(idx_txt)
+    for categoria in CATALOGO.keys():
+        var cfg: Array = CATALOGO[categoria]
+        if String(cfg[1]) != prefixo:
+            continue
+        var qtd := int(cfg[0])
+        if indice < 0 or indice >= qtd or "%03d" % indice != idx_txt:
+            return []
+        var bases: Array = cfg[3]
+        var meios: Array = CAT_MEIOS[String(cfg[2])]
+        var total_comb := bases.size() * meios.size() * CAT_EPITETOS.size()
+        # permutacao deterministica (101 coprimo do total): nome unico na
+        # categoria e base/material/epiteto variando em toda a faixa
+        var p := (indice * 101 + 37) % total_comb
+        var base: Array = bases[p % bases.size()]
+        var meio := String(meios[(p / bases.size()) % meios.size()])
+        var epiteto := String(CAT_EPITETOS[(p / (bases.size() * meios.size()))
+            % CAT_EPITETOS.size()])
+        var frac := float(indice) / float(maxi(1, qtd - 1))
+        return ["%s de %s %s" % [String(base[0]), meio, epiteto],
+            int(cfg[4]) + int(round(pow(frac, 1.5) * float(cfg[5]))),
+            int(cfg[8]),
+            snappedf(float(cfg[6]) + frac * float(cfg[7]), 0.01),
+            String(base[1]),
+            int(cfg[9]) + int(round(frac * float(cfg[10]))),
+            int(cfg[11]) + int(round(frac * float(cfg[12]))),
+            int(cfg[13]) + int(round(frac * float(cfg[14]))),
+            int(cfg[15]) + int(round(frac * float(cfg[16])))]
+    return []
+
+static func item_existe(id: String) -> bool:
+    return not _item_raw(id).is_empty()
+
+static func item_categoria(id: String) -> String:
+    if ITENS.has(id) or not id.begins_with("cat_"):
+        return ""
+    var resto := id.substr(4)
+    var corte := resto.rfind("_")
+    if corte <= 0:
+        return ""
+    var prefixo := resto.substr(0, corte)
+    for categoria in CATALOGO.keys():
+        if String(CATALOGO[categoria][1]) == prefixo:
+            return String(categoria)
+    return ""
+
+static func item_tier(id: String) -> int:  # 0..9 pelo indice; fixo = 0
+    var categoria := item_categoria(id)
+    if categoria == "":
+        return 0
+    var qtd := int(CATALOGO[categoria][0])
+    var indice := int(id.substr(id.rfind("_") + 1))
+    return clampi(int(float(indice) / float(maxi(1, qtd - 1)) * 9.999), 0, 9)
+
 static func item_def(id: String) -> Dictionary:
-    if not ITENS.has(id):
+    var r := _item_raw(id)
+    if r.is_empty():
         return {}
-    var r: Array = ITENS[id]
+    var tipo := String(r[4])
+    var tier := item_tier(id)
     return {"id": id, "nome": String(r[0]), "preco": int(r[1]),
-        "empilha": int(r[2]), "peso": float(r[3]), "tipo": String(r[4]),
+        "empilha": int(r[2]), "peso": float(r[3]), "tipo": tipo,
         "ataque": int(r[5]), "defesa": int(r[6]), "cura": int(r[7]),
-        "mana": int(r[8])}
+        "mana": int(r[8]), "categoria": item_categoria(id), "tier": tier,
+        "gerado": id.begins_with("cat_"),
+        "xp": (5 + tier * 5) if tipo == "livro" else
+            ((3 + tier * 3) if tipo == "papel" else 0),
+        "buff_ataque": int(r[5]) if tipo == "imbuement" else 0,
+        "duracao": (120.0 + float(tier) * 30.0) if tipo == "imbuement" else 0.0}
 
 static func nome_item(id: String) -> String:
-    return String(ITENS[id][0]) if ITENS.has(id) else id
+    var r := _item_raw(id)
+    return String(r[0]) if not r.is_empty() else id
 
 static func monstro_def(id: String) -> Dictionary:
     id = String(ALIAS_MONSTRO.get(id, id))
@@ -698,14 +1128,94 @@ static func hunt_def(id: String) -> Dictionary:
         "andar_max": int(r[2]), "nivel_recomendado": int(r[3]),
         "descricao": String(r[4]), "monstros": (r[5] as Array).duplicate()}
 
+static func _hash_texto(txt: String) -> int:
+    var h := 5381
+    for i in txt.length():
+        h = ((h * 33) + txt.unicode_at(i)) & 0x7fffffff
+    return h
+
+static func _categorias_npc(profissao: String) -> Array:
+    var pr := profissao.to_lower()
+    if pr.contains("ferreir"):
+        return ["armas", "armaduras", "capacetes", "escudos_livros", "botas",
+            "calcas", "ferramentas", "imbuements"]
+    if pr.contains("alquimist") or pr.contains("encantador") \
+            or pr.contains("maga") or pr.contains("vidente"):
+        return ["bebidas", "imbuements", "aneis", "livros_papeis",
+            "produtos_criatura", "comidas", "escudos_livros"]
+    if pr.contains("mineir") or pr.contains("mina"):
+        return ["ferramentas", "produtos_criatura", "capacetes", "botas",
+            "chaves", "comidas"]
+    if pr.contains("cacad") or pr.contains("arqueir") or pr.contains("guia") \
+            or pr.contains("lenhador"):
+        return ["armas", "botas", "ferramentas", "produtos_criatura",
+            "comidas", "calcas"]
+    if pr.contains("taverneiro") or pr.contains("fazendeir") \
+            or pr.contains("pescad"):
+        return ["comidas", "bebidas", "ferramentas", "decoracao",
+            "produtos_criatura"]
+    if pr.contains("banqueiro") or pr.contains("prefeit"):
+        return ["aneis", "decoracao", "livros_papeis", "addons", "chaves",
+            "itens_quest"]
+    if pr.contains("marinheir"):
+        return ["ferramentas", "comidas", "bebidas", "chaves", "decoracao",
+            "produtos_criatura"]
+    if pr.contains("sacerdote") or pr.contains("coveiro") or pr.contains("ancia"):
+        return ["bebidas", "comidas", "livros_papeis", "addons", "aneis",
+            "imbuements"]
+    if pr.contains("guarda") or pr.contains("capita"):
+        return ["armas", "armaduras", "capacetes", "escudos_livros", "calcas",
+            "botas"]
+    return ["comidas", "bebidas", "ferramentas", "chaves", "decoracao",
+        "addons", "aneis", "capacetes", "botas", "calcas", "livros_papeis",
+        "itens_quest"]
+
+## ~24 itens gerados rotativos deterministicos por NPC: categoria pela
+## profissao, tier pelo andar da cidade (subterranea vende tier maior).
+static func _vende_gerados_npc(npc_id: String, profissao: String,
+        cidade: String) -> Array:
+    var andar := int(CIDADE_ANDAR.get(cidade, 7))
+    var frac_base := clampf(float(andar - 7) / 8.0, 0.0, 1.0) * 0.82
+    var categorias := _categorias_npc(profissao)
+    var saida: Array = []
+    for i in 24:
+        var categoria := String(categorias[i % categorias.size()])
+        var qtd := int(CATALOGO[categoria][0])
+        var pseudo := float(_hash_texto(npc_id + "|" + categoria + "|"
+            + str(i)) % 1000) / 1000.0
+        var frac := clampf(frac_base + pseudo * 0.16, 0.0, 1.0)
+        var indice := clampi(int(round(frac * float(qtd - 1))), 0, qtd - 1)
+        var item_id := catalogo_id(categoria, indice)
+        var guarda := 0
+        while saida.has(item_id) and guarda < qtd:
+            indice = (indice + 1) % qtd
+            item_id = catalogo_id(categoria, indice)
+            guarda += 1
+        saida.append(item_id)
+    return saida
+
 static func npc_def(id: String) -> Dictionary:
     if not NPCS.has(id):
         return {}
     var r: Array = NPCS[id]
+    var vende: Array = (r[6] as Array).duplicate()
+    if not vende.is_empty():  # quem nao vende nada (Ancia) segue sem loja
+        for gerado in _vende_gerados_npc(id, String(r[2]), String(r[1])):
+            if not vende.has(gerado):
+                vende.append(gerado)
+    var compra: Array = (r[3] as Array).duplicate()
+    if not compra.is_empty():
+        # NPC compra de volta os tipos que ele mesmo vende (incl. gerados)
+        for item_id in vende:
+            var tipo := String(item_def(String(item_id)).get("tipo", ""))
+            if tipo != "" and not compra.has(tipo):
+                compra.append(tipo)
+    var andar := int(CIDADE_ANDAR.get(String(r[1]), 7))
     return {"id": id, "nome": String(r[0]), "cidade": String(r[1]),
-        "profissao": String(r[2]), "compra_tipos": (r[3] as Array).duplicate(),
+        "profissao": String(r[2]), "compra_tipos": compra,
         "mult_venda": float(r[4]), "mult_compra": float(r[5]),
-        "vende": (r[6] as Array).duplicate(), "fala": String(r[7])}
+        "vende": vende, "fala": String(r[7]), "andar": andar,
+        "subterranea": andar > 7}
 
 static func quest_def(id: String) -> Dictionary:
     for q in QUESTS:
@@ -865,7 +1375,7 @@ func peso_total() -> float:
     var total := _peso_slots(mochila)
     for slot in equipamento.keys():
         var id := String(equipamento[slot])
-        if ITENS.has(id):
+        if item_existe(id):
             total += float(item_def(id)["peso"])
     return total
 
@@ -883,7 +1393,7 @@ func mochila_contar(id: String) -> int:
 
 ## Adiciona respeitando empilhamento, slots e peso. Devolve quanto coube.
 func mochila_adicionar_parcial(id: String, qtd: int) -> int:
-    if not ITENS.has(id) or qtd <= 0:
+    if not item_existe(id) or qtd <= 0:
         return 0
     if id == "moeda":  # moeda vira ouro direto, nao ocupa slot
         _mudar_ouro(qtd)
@@ -923,7 +1433,7 @@ func mochila_adicionar_parcial(id: String, qtd: int) -> int:
 
 func mochila_adicionar(id: String, qtd: int) -> bool:
     # tudo-ou-nada: confere antes pra nao entrar metade sem querer
-    if not ITENS.has(id) or qtd <= 0:
+    if not item_existe(id) or qtd <= 0:
         return false
     if id == "moeda":
         return mochila_adicionar_parcial(id, qtd) == qtd
@@ -973,7 +1483,7 @@ func indice_container(item_id: String) -> int:
 ## Guarda item dentro da sacola/mochila que esta no slot dado da mochila.
 ## Pegue o slot com indice_container() na hora de usar.
 func guardar_na_sacola(slot_sacola: int, id: String, qtd: int) -> bool:
-    if slot_sacola < 0 or slot_sacola >= mochila.size() or not ITENS.has(id):
+    if slot_sacola < 0 or slot_sacola >= mochila.size() or not item_existe(id):
         return false
     var sacola: Dictionary = mochila[slot_sacola]
     if not sacola.has("conteudo") or not CONTAINERS.has(String(sacola["id"])):
@@ -1037,13 +1547,20 @@ func resumo_mochila() -> String:
 # ---------------- equipamento / consumivel ----------------
 func ataque_total() -> int:
     var arma := String(equipamento.get("arma", ""))
-    return int(item_def(arma).get("ataque", 5)) if ITENS.has(arma) else 5
+    var total := int(item_def(arma).get("ataque", 5)) if item_existe(arma) else 5
+    var anel := String(equipamento.get("anel", ""))
+    if item_existe(anel):
+        total += int(item_def(anel)["ataque"])
+    var imb: Dictionary = jogador.get("imbuement", {})
+    if not imb.is_empty() and float(imb.get("restante", 0.0)) > 0.0:
+        total += int(imb.get("ataque", 0))
+    return total
 
 func defesa_total() -> int:
     var total := 0
-    for slot in ["armadura", "escudo"]:
+    for slot in ["armadura", "escudo", "capacete", "calca", "bota", "anel"]:
         var id := String(equipamento.get(slot, ""))
-        if ITENS.has(id):
+        if item_existe(id):
             total += int(item_def(id)["defesa"])
     return total
 
@@ -1053,8 +1570,10 @@ func _slot_do_item(id: String) -> String:
         return "arma"
     if tipo == "armadura":
         return "armadura"
-    if tipo == "escudo":
+    if tipo == "escudo" or tipo == "livro_magia":
         return "escudo"
+    if tipo in ["capacete", "calca", "bota", "anel"]:
+        return tipo
     if tipo == "container" and id == "mochila_grande":
         return "mochila"
     return ""
@@ -1067,52 +1586,125 @@ func equipar(id: String) -> bool:
     if not mochila_remover(id, 1):
         return false
     equipamento[slot] = id
-    if antigo != "" and ITENS.has(antigo):
+    if antigo != "" and item_existe(antigo):
         mochila_adicionar_parcial(antigo, 1)
     return true
+
+func _item_gerado_andar(categoria: String, andar: int) -> String:
+    var qtd := int(CATALOGO[categoria][0])
+    var frac_base := clampf(float(andar - 7) / 8.0, 0.0, 1.0) * 0.75
+    var frac := clampf(frac_base + rng.randf() * 0.25, 0.0, 1.0)
+    return catalogo_id(categoria,
+        clampi(int(round(frac * float(qtd - 1))), 0, qtd - 1))
 
 func usar_item(id: String) -> Dictionary:
     var d := item_def(id)
     if d.is_empty() or mochila_contar(id) < 1:
-        return {"ok": false, "motivo": "sem_item"}
+        return {"ok": false, "motivo": "sem_item", "msg": "Voce nao tem esse item."}
     var tipo := String(d["tipo"])
-    if tipo == "consumivel":
-        if int(d["cura"]) > 0 and int(jogador["hp"]) >= int(jogador["hp_max"]):
-            return {"ok": false, "motivo": "hp_cheio"}
-        if int(d["mana"]) > 0 and int(jogador["mp"]) >= int(jogador["mp_max"]):
-            return {"ok": false, "motivo": "mp_cheio"}
+    var nome := String(d["nome"])
+    if _slot_do_item(id) != "":
+        if equipar(id):
+            return {"ok": true, "equipado": id, "msg": "Equipou " + nome + "."}
+        return {"ok": false, "motivo": "nao_equipou", "msg": "Nao deu pra equipar."}
+    if tipo == "consumivel" or tipo == "comida" or tipo == "bebida":
+        var cura := int(d["cura"])
+        var mana := int(d["mana"])
+        if tipo == "comida" and cura <= 0:  # pao/carne fixos
+            cura = 60 if id == "carne_assada" else 25
+        var precisa_hp := cura > 0 and int(jogador["hp"]) < int(jogador["hp_max"])
+        var precisa_mp := mana > 0 and int(jogador["mp"]) < int(jogador["mp_max"])
+        if not precisa_hp and not precisa_mp:
+            return {"ok": false, "motivo": "hp_cheio" if cura > 0 else "mp_cheio",
+                "msg": "Voce ja esta cheio."}
         mochila_remover(id, 1)
-        jogador["hp"] = mini(int(jogador["hp_max"]), int(jogador["hp"]) + int(d["cura"]))
-        jogador["mp"] = mini(int(jogador["mp_max"]), int(jogador["mp"]) + int(d["mana"]))
-        return {"ok": true, "cura": int(d["cura"]), "mana": int(d["mana"])}
-    if tipo == "comida":
-        # comida cura na hora (v10.2: Felipe nao conseguia se curar)
-        var cura_comida := 60 if id == "carne_assada" else 25
-        if int(jogador["hp"]) >= int(jogador["hp_max"]):
-            return {"ok": false, "motivo": "hp_cheio"}
+        jogador["hp"] = mini(int(jogador["hp_max"]), int(jogador["hp"]) + cura)
+        jogador["mp"] = mini(int(jogador["mp_max"]), int(jogador["mp"]) + mana)
+        if tipo == "comida":
+            _saciedade = 60.0 + float(int(d["tier"])) * 15.0
+        return {"ok": true, "cura": cura, "mana": mana,
+            "saciedade_s": _saciedade, "msg": "Usou " + nome + "."}
+    if tipo == "ferramenta":
+        if _cd_ferramenta > 0.0:
+            return {"ok": false, "motivo": "cooldown",
+                "restante": _cd_ferramenta,
+                "msg": "Ferramenta descansando: %.0fs." % ceilf(_cd_ferramenta)}
+        var ganho := _item_gerado_andar("produtos_criatura",
+            int(jogador["andar"]))
+        if mochila_adicionar_parcial(ganho, 1) < 1:
+            return {"ok": false, "motivo": "sem_espaco_ou_peso",
+                "msg": "Mochila cheia: nao coube o material."}
+        _cd_ferramenta = 5.0
+        return {"ok": true, "item_ganho": ganho, "qtd": 1,
+            "msg": "Com %s voce rendeu %s." % [nome, nome_item(ganho)]}
+    if tipo == "chave":
         mochila_remover(id, 1)
-        jogador["hp"] = mini(int(jogador["hp_max"]),
-            int(jogador["hp"]) + cura_comida)
-        _saciedade = 120.0 if id == "carne_assada" else 60.0
-        return {"ok": true, "cura": cura_comida, "saciedade_s": _saciedade}
-    return {"ok": false, "motivo": "nao_usavel"}
+        var ouro := maxi(20, int(d["preco"]) * 3 / 4)
+        _mudar_ouro(ouro)
+        var achado := _item_gerado_andar("produtos_criatura",
+            int(jogador["andar"]))
+        var entrou := mochila_adicionar_parcial(achado, 1)
+        return {"ok": true, "ouro": ouro,
+            "item_ganho": achado if entrou > 0 else "",
+            "msg": "A chave abriu um bau esquecido: +%d de ouro%s." % [ouro,
+                (" e " + nome_item(achado)) if entrou > 0 else ""]}
+    if tipo == "decoracao":
+        if not bool(casa.get("propria", false)):
+            return {"ok": false, "motivo": "sem_casa",
+                "msg": "Sem casa propria nao da pra decorar. Compre uma casa primeiro."}
+        mochila_remover(id, 1)
+        (casa["moveis"] as Array).append(id)
+        return {"ok": true, "movel": id,
+            "msg": nome + " agora decora sua casa."}
+    if tipo == "addon":
+        var anterior := String(jogador.get("addon", ""))
+        mochila_remover(id, 1)
+        jogador["addon"] = id
+        if anterior != "" and anterior != id:
+            mochila_adicionar_parcial(anterior, 1)
+        return {"ok": true, "addon": id, "msg": "Addon equipado: " + nome + "."}
+    if tipo == "imbuement":
+        mochila_remover(id, 1)
+        jogador["imbuement"] = {"id": id, "ataque": int(d["buff_ataque"]),
+            "restante": float(d["duracao"])}
+        return {"ok": true, "buff_ataque": int(d["buff_ataque"]),
+            "restante": float(d["duracao"]),
+            "msg": "%s imbuida: +%d de ataque por %.0fs." % [nome,
+                int(d["buff_ataque"]), float(d["duracao"])]}
+    if tipo == "livro":
+        if _livros_lidos.has(id):
+            return {"ok": true, "xp": 0,
+                "msg": "Voce rele " + nome + ". Nada de novo dessa vez."}
+        _livros_lidos.append(id)
+        ganhar_xp_jogador(int(d["xp"]))
+        return {"ok": true, "xp": int(d["xp"]),
+            "msg": "Leu %s: +%d de XP." % [nome, int(d["xp"])]}
+    if tipo == "papel":
+        mochila_remover(id, 1)
+        ganhar_xp_jogador(int(d["xp"]))
+        return {"ok": true, "xp": int(d["xp"]),
+            "msg": "Leu %s: +%d de XP." % [nome, int(d["xp"])]}
+    return {"ok": false, "motivo": "nao_usavel",
+        "msg": nome + " nao se usa assim."}
 
 # ---------------- trade ----------------
 static func preco_compra(id: String) -> int:  # jogador comprando (base)
-    return int(ITENS[id][1]) if ITENS.has(id) else 0
+    var r := _item_raw(id)
+    return int(r[1]) if not r.is_empty() else 0
 
 static func preco_venda(id: String) -> int:  # jogador vendendo (base 60%)
-    return maxi(1, int(ITENS[id][1]) * 6 / 10) if ITENS.has(id) else 0
+    var r := _item_raw(id)
+    return maxi(1, int(r[1]) * 6 / 10) if not r.is_empty() else 0
 
 func preco_compra_npc(npc_id: String, item_id: String) -> int:
     var npc := npc_def(npc_id)
-    if npc.is_empty() or not ITENS.has(item_id):
+    if npc.is_empty() or not item_existe(item_id):
         return 0
     return maxi(1, int(round(float(preco_compra(item_id)) * float(npc["mult_compra"]))))
 
 func preco_venda_npc(npc_id: String, item_id: String) -> int:
     var npc := npc_def(npc_id)
-    if npc.is_empty() or not ITENS.has(item_id):
+    if npc.is_empty() or not item_existe(item_id):
         return 0
     if not (npc["compra_tipos"] as Array).has(String(item_def(item_id)["tipo"])):
         return 0
@@ -1128,6 +1720,10 @@ func catalogo_npc(npc_id: String) -> Array:
         saida.append({"id": String(item_id), "nome": nome_item(String(item_id)),
             "preco": preco_compra_npc(npc_id, String(item_id)),
             "peso": float(def["peso"]), "tipo": String(def["tipo"]),
+            "ataque": int(def["ataque"]), "defesa": int(def["defesa"]),
+            "cura": int(def["cura"]), "mana": int(def["mana"]),
+            "categoria": String(def["categoria"]), "tier": int(def["tier"]),
+            "gerado": bool(def["gerado"]),
             "preco_venda": preco_venda_npc(npc_id, String(item_id)),
             "tenho": mochila_contar(String(item_id))})
     return saida
@@ -1192,6 +1788,20 @@ func rolar_loot(monstro_id: String, andar: int) -> Array:
             if String(linha[0]) == "moeda":
                 q = maxi(1, int(float(q) * bonus))
             saida.append([String(linha[0]), q])
+    # v15: produto de criatura gerado (comum) e equipamento gerado (raro),
+    # tier pelo andar: subsolo fundo dropa item de tier maior
+    if rng.randf() < 0.35:
+        saida.append([_item_gerado_andar("produtos_criatura", andar),
+            rng.randi_range(1, 2)])
+    var chance_equip := 0.02 + maxf(0.0, float(andar - 7)) * 0.006
+    if bool(monstro_def(id).get("boss", false)):
+        chance_equip += 0.04
+    if rng.randf() < chance_equip:
+        var categorias_equip := ["armas", "armaduras", "capacetes",
+            "escudos_livros", "botas", "calcas", "aneis"]
+        saida.append([_item_gerado_andar(
+            String(categorias_equip[rng.randi_range(0,
+                categorias_equip.size() - 1)]), andar), 1])
     return saida
 
 ## Pega o loot do corpo idx respeitando peso/slots. Devolve o que sobrou.
@@ -1356,10 +1966,11 @@ func _matar_monstro(m: Dictionary, eventos: Array) -> void:
     var xp := int(m["xp"])
     ganhar_xp_jogador(xp)
     var loot := rolar_loot(String(m["id"]), int(m["andar"]))
-    if not loot.is_empty():
-        corpos.append({"pos": m["pos"], "andar": int(m["andar"]),
-            "itens": loot, "expira": CORPO_EXPIRA, "de": String(m["id"])})
-        loot_no_corpo.emit(corpos.size() - 1)
+    # corpo sempre existe (mesmo sem loot): classico do genero e o teste
+    # de integracao nao depende da sorte da rolagem
+    corpos.append({"pos": m["pos"], "andar": int(m["andar"]),
+        "itens": loot, "expira": CORPO_EXPIRA, "de": String(m["id"])})
+    loot_no_corpo.emit(corpos.size() - 1)
     _registrar_morte_quest(String(m["id"]))
     monstro_morreu.emit(int(m["uid"]), String(m["id"]), xp)
     eventos.append({"tipo": "monstro_morreu", "uid": int(m["uid"]),
@@ -1505,6 +2116,15 @@ func atualizar(delta: float) -> Array:
         return eventos
     _tempo += delta
     _cd_ataque = maxf(0.0, _cd_ataque - delta)
+    _cd_ferramenta = maxf(0.0, _cd_ferramenta - delta)
+    var imb: Dictionary = jogador.get("imbuement", {})
+    if not imb.is_empty():
+        imb["restante"] = float(imb.get("restante", 0.0)) - delta
+        if float(imb["restante"]) <= 0.0:
+            jogador["imbuement"] = {}
+            eventos.append({"tipo": "imbuement_fim", "id": String(imb.get("id", ""))})
+        else:
+            jogador["imbuement"] = imb
     for id in _cds_magia.keys():
         _cds_magia[id] = maxf(0.0, float(_cds_magia[id]) - delta)
     # regen (comida acelera, estilo classico)
@@ -1731,7 +2351,12 @@ func serializar() -> Dictionary:
             "mp": int(jogador["mp"]), "ouro": int(jogador["ouro"]),
             "x": (jogador["pos"] as Vector2).x, "z": (jogador["pos"] as Vector2).y,
             "andar": int(jogador["andar"]), "mortes": int(jogador["mortes"]),
-            "kills": int(jogador["kills"])},
+            "kills": int(jogador["kills"]),
+            "addon": String(jogador.get("addon", "")),
+            "imbuement": (jogador.get("imbuement", {}) as Dictionary).duplicate()},
+        "addon": String(jogador.get("addon", "")),
+        "imbuement": (jogador.get("imbuement", {}) as Dictionary).duplicate(),
+        "livros_lidos": _livros_lidos.duplicate(),
         "mochila": mochila.duplicate(true),
         "equipamento": equipamento.duplicate(),
         "skill_xp": skill_xp.duplicate(),
@@ -1761,9 +2386,20 @@ func desserializar(dados: Dictionary) -> bool:
             int(jogador["mp_max"]))
     if dados.get("mochila") is Array:
         mochila = (dados["mochila"] as Array).duplicate(true)
+    # save antigo sem slots novos: reseta p/ padrao e mescla o que veio
+    equipamento = {"arma": "espada_curta", "armadura": "tunica",
+        "escudo": "escudo_madeira", "mochila": "", "capacete": "",
+        "calca": "", "bota": "", "anel": ""}
     if dados.get("equipamento") is Dictionary:
         for slot in (dados["equipamento"] as Dictionary).keys():
-            equipamento[String(slot)] = String(dados["equipamento"][slot])
+            if equipamento.has(String(slot)):
+                equipamento[String(slot)] = String(dados["equipamento"][slot])
+    jogador["addon"] = String(dados.get("addon", j.get("addon", "")))
+    var imb_salvo: Variant = dados.get("imbuement", j.get("imbuement", {}))
+    jogador["imbuement"] = (imb_salvo as Dictionary).duplicate() \
+        if imb_salvo is Dictionary else {}
+    if dados.get("livros_lidos") is Array:
+        _livros_lidos = (dados["livros_lidos"] as Array).duplicate()
     if dados.get("skill_xp") is Array \
             and (dados["skill_xp"] as Array).size() == SKILLS.size():
         skill_xp = []
