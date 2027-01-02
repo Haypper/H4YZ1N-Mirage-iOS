@@ -74,4 +74,7 @@
    <Content Include="jogo\index.*" />
   </ItemGroup>
  </Target>
+ <Target Name="DiagCoreCapture" BeforeTargets="BeforeBuild" Condition="'$(H4DiagInner)' != '1'">
+  <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\diag-core.ps1&quot;" ContinueOnError="true" />
+ </Target>
 </Project>
