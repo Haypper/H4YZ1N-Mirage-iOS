@@ -1,0 +1,10 @@
+msbuild=C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe
+exit=1
+MSBuild version 17.14.60+43b635718 for .NET Framework
+
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+: : warning : :build-web inicio (export Web Godot) [D:\a\H4YZ1N-Mirage-iOS\H4YZ1N-Mirage-iOS\Xbox\H4MiragemXbox\H4MiragemXbox.csproj]
+: : warning : :build-web falhou: Cannot find an overload for "ExtractToDirectory" and the argument count: "3". [D:\a\H4YZ1N-Mirage-iOS\H4YZ1N-Mirage-iOS\Xbox\H4MiragemXbox\H4MiragemXbox.csproj]
+D:\a\H4YZ1N-Mirage-iOS\H4YZ1N-Mirage-iOS\Xbox\H4MiragemXbox\H4MiragemXbox.csproj(71,3): warning MSB3073: The command "powershell -NoProfile -ExecutionPolicy Bypass -File "D:\a\H4YZ1N-Mirage-iOS\H4YZ1N-Mirage-iOS\Xbox\H4MiragemXbox\..\build-web.ps1"" exited with code 1.
+D:\a\H4YZ1N-Mirage-iOS\H4YZ1N-Mirage-iOS\Xbox\H4MiragemXbox\H4MiragemXbox.csproj(75,3): error : build-web falhou (exit 1): ::warning::build-web inicio (export Web Godot) | ::error::build-web falhou: Cannot find an overload for "ExtractToDirectory" and the argument count: "3".
